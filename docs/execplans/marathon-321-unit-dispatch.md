@@ -133,13 +133,32 @@ The Testing row in 8217398852 identifies a separate error boundary in the
 attempt imported by this dispatch branch. Release coverage alone cannot
 exercise a recording failure. Keep the existing port and scripted World.
 
-- [ ] Interrupt during the running check and fail the recording callback.
+- [x] Interrupt during the running check and fail the recording callback.
   Require one cancelled preservation, original exception identity and only the
   operation and type in its note. Also fail recording after a successful
   removal. The recording error alone must propagate. Check each release and the
   removal count in both cases. Limit the addition to 45 test lines.
-- [ ] Remove the recording protection alone in a private copy. Only the
+- [x] Remove the recording protection alone in a private copy. Only the
   interrupted case must fail between passes. Repeat the focused suites,
   CodeScene and seven gates. Refresh the saved check. No runtime change or new
   reason is authorized. Keep the prior controls if either release is missed or
   the initiating exception changes.
+
+### EP-U6. Record partial work under competing failures
+
+Review 8219745803 confirmed EP-U5 at 86f37bcb and identified the missing
+failed-removal variant. All 56 focused checks and seven gates passed with 3,418
+tests, 743 skips and six snapshots. CodeScene found no issue. Only interruption
+failed without recording protection. Review and downstream adoption remain
+separate from these results.
+
+- [ ] Extend the scripted batch suite by at most 35 lines. If removal returns
+  a failure after one member, propagate the recorder exception. If removal
+  itself raises after listing two members, propagate that original exception
+  and annotate it. Both records must report failure and only the first member.
+  The last listed member is uncertain on an exception. Require one record, one
+  attempted removal and one release of each guard. No runtime change.
+- [ ] In a private copy retain the uncertain last member. Require only the
+  raised case to fail between passes. Repeat focused checks, CodeScene, seven
+  gates and review. Keep EP-U5 separately reproducible if the fixture cannot
+  distinguish these exits.
