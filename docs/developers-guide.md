@@ -2073,6 +2073,49 @@ store directories and checks for overlaps. It assumes one trusted
 administrative inventory. The current code permits one case and cannot yet
 transfer custody to another case.
 
+The test-only `managed_podman_inventory.coordinate` entry point takes the
+current main checkout and SHA-256 pin from one independent trusted source. Only
+fixtures supply this source. Never derive authority from a local digest file,
+the command line or an environment variable. Under directory exclusion, compare
+the bounded original `inventory.json` with the live file identity, current pin
+and canonical record. Recheck before spending first use and on each live
+session verification. Include the session directory identity, main and common
+Git directories, recovery roots and all five stores for each case. Pending
+cases still constrain store overlap. They cannot be provisioned. Once admitted,
+even refused case selection spends this session. These checks assume
+cooperating administrators and cannot observe changes restored between checks.
+Use the lower-level session constructor only for metadata tests.
+
+Use `managed_podman_worker` only for the fixed acknowledgement probe. An
+admission belongs to one live phase. Before sending a release packet, repeat
+the grant, journal, source and receipt checks. Use `managed_podman_limits` with
+the existing capacity reader for every distinct device and controller ancestor,
+then check the actual worker settings. Connect a fresh local sequenced-packet
+socket from the worker so that the kernel reports the connecting process. Both
+ends share the same PID and user namespaces. A pre-existing socket pair would
+identify the creator.
+
+A release can take effect even if its reply is lost. Never retry. Bind
+cancellation to the retained process descriptor. Require observed exit and
+empty original boundaries before recording a successful probe. Cancellation
+cannot produce a successful result. Process tests use actual children with
+synthetic service and resource observations. They do not establish supervised
+Podman execution, engine retirement or a working installed service.
+
+Constructing an `Admission` leaves the dispatch untouched. Call `begin()` once
+inside the phase callback before starting the worker. This consumes the
+dispatch before validation and binds the admission only after all checks pass.
+Restored capacity cannot revive a refused dispatch.
+
+A supervised chain requires an admission and positive retirement for every
+phase. Only metadata tests may advance a plain chain with a digest alone.
+Worker affinity and ancestor capacity are separate from controller headroom.
+The pilot requires exact membership in the service group and keeps the entire
+original set of boundary handles. Endpoints belong only to cooperating peers. A
+retained duplicate may delay EOF until timeout. Close-on-exec alone does not
+prevent inheritance across a fork. Loss of the controller after delivery may
+prevent the reply even though the probe observed the release.
+
 The companion `managed_podman_phases` module consumes each in-memory step
 before the operation. It binds the resulting observation digest or full ID to
 the previous receipt and journal intent. A failed step remains spent.
@@ -2099,3 +2142,19 @@ restart. Losing a marker cannot establish first use. Check every historical
 retirement budget again immediately before recording an intent, even when the
 controller is still held. An orphan retirement is invalid evidence and cannot
 turn into a confirmation.
+
+### Pilot handle lifetime
+
+The supervised fixture transfers ownership immediately at acquisition through
+the optional callback in `managed_capability_fixture`. The ordinary fixture
+retains its exit-stack cleanup. Only the supervised worker registers handles
+with its private epoll instance. It requires the same slot and open file
+description for every poll, release, cancellation and retirement. Once a
+registration fails, restoring the original handle cannot authorize the worker.
+At teardown close only slots whose registration still matches. Keep the poller
+alive until these checks finish.
+
+This requires exclusive ownership throughout each check and use. It cannot
+detect a substitution restored between checks. An unsupported poll operation
+blocks the trial. Synthetic event descriptors do not qualify native service
+boundaries.
