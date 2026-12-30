@@ -1,11 +1,12 @@
-"""Check the lease launcher's standard streams in process and end to end.
+"""Check lease launcher standard streams in process and end to end.
 
 Exercise ``write_units`` and ``write_diagnostic`` in ``rust_cleanup.lease_streams``,
 ``rust_cleanup.lease_workload``, and the installed ``rust-cleanup-lease`` command.
 The ``--print-units`` output preserves the bytes of non-UTF-8 names. Missing or
 closed standard error drops diagnostics, and a broken stream is closed.
 A refusal keeps its status even when its single line cannot be written.
-Unleased builds retain their locks and no lock file becomes a standard stream.
+Unleased builds retain their locks, no lock file becomes a standard stream, and
+an import cannot occupy a stream that was absent when Python started.
 """
 
 import contextlib
@@ -71,11 +72,14 @@ class _Streams(typ.NamedTuple):
 _CAPTURE = _Streams()
 
 
+_LAUNCHER = str(Path(sys.executable).with_name("rust-cleanup-lease"))
+
+
 def _launch(
     tmp_path: Path,
     *words: str,
     streams: _Streams = _CAPTURE,
-    under: tuple[str, ...] = (),
+    invocation: tuple[str, ...] = (_LAUNCHER,),
 ) -> subprocess.CompletedProcess[bytes]:
     """Run the launcher from a workspace whose name is not UTF-8.
 
@@ -95,8 +99,7 @@ def _launch(
     (tools / "cargo").chmod(0o700)
     search = f"{tools}{os.pathsep}{os.environ['PATH']}"
     variables = {"XDG_STATE_HOME": str(state), "PYTHONIOENCODING": "utf-8:strict"}
-    launcher = str(Path(sys.executable).with_name("rust-cleanup-lease"))
-    command = [*under, launcher, *words]
+    command = [*invocation, *words]
     return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - the launcher and fixed words.
         command,
         cwd=workspace,
@@ -106,6 +109,20 @@ def _launch(
         check=False,
         timeout=60,
     )
+
+
+def _python_entrypoint(tmp_path: Path, source: str) -> Path:
+    """Write a small executable Python entry point for descriptor probes.
+
+    Returns
+    -------
+    pathlib.Path
+        The executable entry point in ``tmp_path``.
+    """
+    path = tmp_path / "entrypoint"
+    path.write_text(f"#!{sys.executable}\n{source}", encoding="utf-8")
+    path.chmod(0o700)
+    return path
 
 
 @contextlib.contextmanager
@@ -208,6 +225,83 @@ def test_descriptors_are_kept_open_before_the_exec(
     assert order == ["keep_standard_descriptors_open", "replace_process"], order
 
 
+def test_an_import_opened_file_in_a_missing_standard_slot_is_replaced(
+    tmp_path: Path,
+) -> None:
+    """An inheritable import file cannot replace a caller's missing stream."""
+    imported_file = tmp_path / "imported-runtime-file"
+    imported_file.write_text("imported", encoding="utf-8")
+    module = tmp_path / "occupy_missing_stream.py"
+    module.write_text(
+        "import os\n"
+        "import sys\n"
+        "\n"
+        "descriptor = os.open(sys.argv[1], os.O_RDONLY)\n"
+        "if descriptor != 0:\n"
+        "    os.dup2(descriptor, 0)\n"
+        "    os.close(descriptor)\n"
+        "os.set_inheritable(0, True)\n",
+        encoding="utf-8",
+    )
+    entrypoint = _python_entrypoint(
+        tmp_path,
+        "import os\nimport sys\n\nassert sys.__stdin__ is None\n"
+        "sys.path.insert(0, sys.argv[2])\nimport occupy_missing_stream\n"
+        "from rust_cleanup.lease_streams import keep_standard_descriptors_open\n\n"
+        "keep_standard_descriptors_open()\nprint(os.readlink('/proc/self/fd/0'))\n",
+    )
+    under = ("/bin/sh", "-c", 'exec "$@" 0<&-', "sh")
+
+    done = _launch(
+        tmp_path,
+        str(imported_file),
+        str(tmp_path),
+        invocation=(*under, str(entrypoint)),
+    )
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout.strip() == b"/dev/null", done.stdout
+
+
+def test_python_stream_redirection_preserves_inherited_caller_descriptors(
+    tmp_path: Path,
+) -> None:
+    """Setting current Python streams to None does not hide their originals."""
+    input_file = tmp_path / "caller-input"
+    input_file.write_bytes(b"caller input")
+    entrypoint = _python_entrypoint(
+        tmp_path,
+        "import os\n"
+        "import sys\n"
+        "\n"
+        "before = tuple(os.fstat(number) for number in range(3))\n"
+        "assert all((sys.__stdin__, sys.__stdout__, sys.__stderr__))\n"
+        "sys.stdin = sys.stdout = sys.stderr = None\n"
+        "from rust_cleanup.lease_streams import keep_standard_descriptors_open\n"
+        "keep_standard_descriptors_open()\n"
+        "after = tuple(os.fstat(number) for number in range(3))\n"
+        "original = tuple((item.st_dev, item.st_ino) for item in before)\n"
+        "repaired = tuple((item.st_dev, item.st_ino) for item in after)\n"
+        "assert original == repaired\n"
+        "os.write(1, b'preserved')\n",
+    )
+    under = (
+        "/bin/sh",
+        "-c",
+        'input=$1; shift; exec "$@" 0<"$input"',
+        "sh",
+        str(input_file),
+    )
+
+    done = _launch(
+        tmp_path,
+        invocation=(*under, str(entrypoint)),
+    )
+
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == b"preserved", done.stdout
+
+
 def test_a_refusal_is_one_line_and_keeps_its_status_unwritten(tmp_path: Path) -> None:
     """A dead standard error changes nothing a caller can act on."""
     words = ("--", *_refused_build(tmp_path))
@@ -253,7 +347,7 @@ def test_without_standard_error_nothing_reaches_standard_output(
                 *before,
                 *words,
                 streams=_Streams(stdout=stdout),
-                under=_NO_STDERR,
+                invocation=(*_NO_STDERR, _LAUNCHER),
             )
             for before in (("--",), _UNLEASED)
         )
@@ -278,7 +372,7 @@ def test_a_workload_never_gets_a_lock_as_a_standard_descriptor(
     closing = " ".join(_CLOSING[number] for number in missing)
     under = ("/bin/sh", "-c", f'exec "$@" {closing}', "sh")
 
-    done = _launch(tmp_path, *words, under=under)
+    done = _launch(tmp_path, *words, invocation=(*under, _LAUNCHER))
 
     assert done.returncode == 0, done.stderr
     held = json.loads((tmp_path / "state" / "descriptors").read_text("utf-8"))
@@ -290,6 +384,13 @@ def test_print_units_with_no_standard_output_says_nothing(tmp_path: Path) -> Non
     """There is nowhere to write the units, which is not a failure."""
     under = ("/bin/sh", "-c", 'exec "$@" 1>&-', "sh")
 
-    done = _launch(tmp_path, "--print-units", "--", "cargo", "build", under=under)
+    done = _launch(
+        tmp_path,
+        "--print-units",
+        "--",
+        "cargo",
+        "build",
+        invocation=(*under, _LAUNCHER),
+    )
 
     assert done.returncode == 0, done.stderr

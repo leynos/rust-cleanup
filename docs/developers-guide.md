@@ -311,11 +311,13 @@ Tests script the ports instead of patching module attributes.
   the workload and maps a start failure to its shell-style status.
   `lease_streams.py` owns the launcher's standard streams: it gives a missing
   descriptor 0, 1, or 2 to the null device, keeps the three open across the
-  exec, writes diagnostics, and writes the `--print-units` bytes. `main` fills
-  the missing descriptors before it opens anything, because the next open takes
-  the lowest free number, and a lease lock opened as standard error would be
-  written into and released by the workload. `lease_refusal.py` and
-  `lease_workload.py` write through `lease_streams.write_diagnostic`, and
+  exec, writes diagnostics, and writes the `--print-units` bytes. It checks
+  Python's original `sys.__stdin__`, `sys.__stdout__`, and `sys.__stderr__`
+  references because an import can occupy a descriptor that was absent at
+  startup. `main` fills missing descriptors before it opens lease files. The
+  next open takes the lowest free number, and a lease lock opened as standard
+  error would be written into and released by the workload. `lease_refusal.py`
+  and `lease_workload.py` write through `lease_streams.write_diagnostic`, and
   `lease_streams.py` depends on `render.py`. `atomic_publish.py` owns the
   temporary-write and exclusive-link helpers shared by the marker and sidecar
   writers.
