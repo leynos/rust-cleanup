@@ -1131,7 +1131,7 @@ the existing query boundary and
 [Python 3.14 realpath](https://docs.python.org/3.14/library/os.path.html#os.path.realpath)
 with `ALLOW_MISSING`. Keep departed and doubly refused processes unchanged.
 
-- [ ] Build a private directory loop and a missing component. Require UNKNOWN
+- [x] Build a private directory loop and a missing component. Require UNKNOWN
   for a loop outside the directory, MATCH for an already matching argument, and
   NO_MATCH for the unrelated missing name. Establish the failure before repair.
   Exercise a refused link and the real argument file. Check that directory
@@ -1151,3 +1151,30 @@ inside loop. Both restorations passed all three filesystem controls, including
 the unrelated missing path. The reader left the four directory modification
 times, paths, program and command bytes unchanged. The two Python files changed
 by 45 lines including the controls.
+
+### EP-M2 part 1. Keep reader failures at the observation boundary
+
+At cb57b19f all seven gates passed with 3,090 passes, 693 skips and six
+snapshots. Review 8220170460 confirmed the loop repair. The PR126 rehearsal
+with this head passed 245 focused cases. The four omissions each failed one
+directed check between passes. Review and published adoption remain open.
+
+The reader's strict resolver requires an existing name. The cached argument
+resolver allows partial answers on errors. Neither supplies the missing-only
+contract. Extend ProcReader with a dedicated program lookup and process
+directory close for this query. Keep the strict directory lookup, table
+enumeration, lock checks and unrelated readers unchanged. A close failure is
+not evidence of departure. The descriptor must be released once even when
+reading fails. Unexpected non-OS errors still propagate.
+
+- [ ] Exercise an unrelated absolute argument with a refused resolver and a
+  programming error. Require UNKNOWN and propagation respectively. On a real
+  descriptor report a departure or permission error after closing. Neither may
+  permit removal. Check closure on success, refused link and failure. Establish
+  the previous result before repair. Retain the real loop controls.
+- [ ] Place closure outside the link exceptions. Retain literal matches and
+  ALLOW_MISSING. Limit the change to 90 Python lines. Challenge the resolver
+  and close handling independently in private copies between passes. Recheck
+  process and inventory suites, CodeScene, seven gates and review. Rejoin PR126
+  only after this repair settles. Restore the prior pair if a literal match or
+  uncertainty stops vetoing the attempt.
