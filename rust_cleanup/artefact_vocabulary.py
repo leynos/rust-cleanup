@@ -1,9 +1,9 @@
 """Fixed vocabularies of the combined cleanup in design section 11.
 
 The records and plans that carry them are in
-:mod:`rust_cleanup.artefact_contracts`. In the command they serve a dry run's
-preview, and :class:`PreservationReason` also says why an inventory lists no
-groups; a real run removes no group.
+:mod:`rust_cleanup.artefact_contracts`. The preview and guarded execution share
+these states. :class:`PreservationReason` also says why an inventory lists
+no groups.
 """
 
 import dataclasses

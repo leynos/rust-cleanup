@@ -105,7 +105,9 @@ def test_the_inventory_lists_every_generated_property() -> None:
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
         and any(
-            ast.unparse(mark).partition("(")[0].endswith("given")
+            # A pytest-bdd Given step supplies a fixture, never generated data.
+            (name := ast.unparse(mark).partition("(")[0]).endswith("given")
+            and name != "pytest_bdd.given"
             for mark in node.decorator_list
         )
     ]

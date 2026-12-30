@@ -3,7 +3,7 @@
 This module renders the artefact part of a dry run's report, after the lines of
 :mod:`rust_cleanup.render`. :func:`render_preview` writes to standard output
 the summary of an :class:`~rust_cleanup.artefact_preview.ArtefactPreview`: how
-many old groups a later release could remove, their size, and what would be
+many old groups eligible for guarded removal, their size, and what would be
 kept or was not examined. With ``verbose`` it first names each target with
 planned groups, and each group. :data:`PHRASES` holds the text for every reason
 a group or target is kept.
@@ -187,17 +187,14 @@ def _lines(preview: ArtefactPreview, *, verbose: bool) -> cabc.Iterator[str]:
     str
         One line, with the names in it as they are.
     """
-    yield (
-        "Artefact preview: this release removes none of these. "
-        "It removes only whole targets."
-    )
+    yield "Artefact preview: dry run only. No groups were removed."
     if verbose:
         yield from _group_lines(preview.planned, preview.judged_at)
     planned = len(preview.planned)
     targets = len({record.group.target for record in preview.planned})
     size = _size(preview.estimated_bytes)
     yield (
-        f"  Old groups a later release could remove: {planned}, "
+        f"  Old groups eligible for guarded removal: {planned}, "
         f"in {targets} kept target(s)"
     )
     yield f"  Estimated size of those files: {size} (not a measure of space freed)"
@@ -219,3 +216,15 @@ def render_preview(preview: ArtefactPreview, *, verbose: bool) -> None:
     """
     for line in _lines(preview, verbose=verbose):
         print(shown(line, sys.stdout))
+
+
+def render_groups(records: tuple[contracts.GroupDisposition, ...]) -> None:
+    """Show normal-mode group outcomes separately from whole targets."""
+    from rust_cleanup.artefact_contracts import GroupCounts
+
+    counts = GroupCounts.from_dispositions(records)
+    print(
+        f"Normal-mode artefact groups: {len(records)} planned, "
+        f"{counts.completed} completed, {counts.failed} failed, "
+        f"{counts.preserved} preserved."
+    )

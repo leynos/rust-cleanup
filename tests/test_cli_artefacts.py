@@ -1,7 +1,7 @@
 """The artefact options of ``rust-cleanup``, run through the command.
 
 Expected values are literals written from the precedence table of the 2.2.1
-plan. Nothing here removes an artefact: this release cannot.
+plan. Only an explicit request enables group removal.
 """
 
 import os
@@ -128,44 +128,31 @@ def test_the_age_option_outranks_the_file_and_enables_nothing(
     assert used == (False, days), f"{option} over {file_line!r}"
 
 
-_NOTICE = (
-    "rust-cleanup: artefact cleanup is not available in this release; "
-    "only whole targets are removed\n"
-)
-_AGE = "--artefact-stale-after"
-
-
 @pytest.mark.usefixtures("isolate_xdg")
 @pytest.mark.parametrize(
-    ("asked", "said"),
+    ("options", "requested"),
     [
-        (("", (_ON,)), _NOTICE),
-        (("", (f"{_ON}=true",)), _NOTICE),
-        (("", (_AGE, "7d")), _NOTICE),
-        (("", (_ON, _AGE, "7d")), _NOTICE),
-        (("enabled = false", (_AGE, "7d")), _NOTICE),
-        (("", (f"{_AGE}=7d",)), _NOTICE),
-        (("", ()), ""),
-        (('enabled = true\nstale_after = "7d"', ()), ""),
-        (("", (_OFF,)), ""),
-        (("", (_OFF, _AGE, "7d")), ""),
-        (("", ("--dry-run", _ON)), ""),
-        (("", ("--dry-run", _AGE, "7d")), ""),
+        ((_ON,), True),
+        ((f"{_ON}=true",), True),
+        ((_AGE, "7d"), False),
+        ((_ON, _AGE, "7d"), True),
+        ((), False),
+        ((_OFF,), False),
+        ((_OFF, _AGE, "7d"), False),
+        (("--dry-run", _ON), False),
     ],
 )
-def test_a_real_run_answers_a_request_for_artefact_cleanup(
-    tmp_path: Path,
-    capsys: pytest.CaptureFixture[str],
-    asked: tuple[str, tuple[str, ...]],
-    said: str,
+def test_only_an_explicit_request_enables_mutation(
+    tmp_path: Path, options: tuple[str, ...], *, requested: bool
 ) -> None:
-    """``INV-real-run``: asking is answered; a file or a dry run is not."""
-    file_line, options = asked
-    _policy_of(_command(tmp_path, f"[cleanup.artefacts]\n{file_line}", *options))
-
-    lines = capsys.readouterr().err.splitlines(keepends=True)
-    words = "".join(x for x in lines if not x.startswith("rust-cleanup-event "))
-    assert words == said, f"{options} over {file_line!r}"
+    """A file or an age alone cannot authorize group removal."""
+    argv = _command(tmp_path, "[cleanup.artefacts]\nenabled = true", *options)
+    empty = CleanupOutcome(
+        scanned=0, deleted=0, unresolved_pressure=False, filesystems=()
+    )
+    with mock.patch.object(cli, "cleanup_scan_roots", return_value=empty) as run:
+        assert cli.main(argv) == 0, "the command failed"
+    assert run.call_args.args[1].prune_groups is requested, options
 
 
 @pytest.mark.usefixtures("isolate_xdg")
@@ -302,10 +289,10 @@ def _files(target: Path) -> set[str]:
 
 
 @pytest.mark.usefixtures("isolate_xdg")
-def test_this_release_removes_no_artefact_group_from_a_kept_target(
+def test_an_age_alone_removes_no_group_from_a_kept_target(
     tmp_path: Path,
 ) -> None:
-    """Old groups of both layouts survive; replace this when they are pruned.
+    """An age without a switch leaves both layouts alone.
 
     A real sweep, with the shortest age, over targets kept for their recent
     activity. The groups are ones the age rule selects, and an old target
@@ -325,7 +312,7 @@ def test_this_release_removes_no_artefact_group_from_a_kept_target(
         entry.startswith("debug/build/") and entry.count("/") == 3 for entry in selected
     ), "no per-unit group"
 
-    status = _sweep_quiet_disk(["--artefact-stale-after", "1d", _ON, str(tmp_path)])
+    status = _sweep_quiet_disk(["--artefact-stale-after", "1d", str(tmp_path)])
 
     assert status == 0, "the sweep failed"
     assert not control.exists(), "the sweep removed nothing, so proves nothing"

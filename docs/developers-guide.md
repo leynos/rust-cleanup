@@ -485,19 +485,43 @@ Tests script the ports instead of patching module attributes.
   counts as activity. A call with `None` for the status means that something
   could not be read and the entries are not the complete set. The collector's
   errors propagate. A collector costs one extra `lstat` per file; in the
-  command, only a dry run's preview supplies one. `tests/legacy_activity.py` is
-  a frozen copy of the earlier walk, kept until roadmap 2.1.2 is merged. It
-  shares `entered_directories` and the marker name with production.
-  `tests/activity_trees.py` draws the trees on which the two walks are
-  compared, and `tests/listing_probe.py` counts, in a child process, the
-  directories one planning sweep lists. The probe uses one synthetic filesystem
-  and stops at the first `filesystem_decision` start event. A missing event
-  fails the measurement.
+  command, both preview and explicit group reclamation supply one.
+  `tests/legacy_activity.py` is a frozen copy of the earlier walk, kept until
+  roadmap 2.1.2 is merged. It shares `entered_directories` and the marker name
+  with production. `tests/activity_trees.py` draws the trees on which the two
+  walks are compared, and `tests/listing_probe.py` counts, in a child process,
+  the directories one planning sweep lists. The probe uses one synthetic
+  filesystem and stops at the first `filesystem_decision` start event. A
+  missing event fails the measurement.
 - `runs_within` (`running_programs.py`) says whether a process's executable
   lies below a directory, under ADR 001 A6. Only the group attempt calls it;
   `tests/test_unreached_modules.py` follows the imports of every console entry
-  point and fails if one reaches it. Name there each module built ahead of its
-  first caller.
+  point. Only the cleaner may reach the guarded group path.
+- Use `group_attempt._guarded` only around the profile guard. On a failed
+  operation its exit stack delivers the original exception to the guard once. A
+  secondary release error must leave that exception and its reason intact. This
+  does not guarantee release through repeated asynchronous interruption.
+- Use `group_attempt.preserve_primary` only for group recording, warning and
+  lease release during unwinding. Without a primary exception the error must
+  propagate. Otherwise keep the original exception and attach only the
+  operation and secondary exception type. Never put paths or exception text in
+  the note.
+- The group callback consumes one observation per remover entry, including
+  a refused first call. Use `refresh_usage(after_group=True)` after profile
+  release, while the outer hold clock still runs. Buffer warnings until both
+  guards have unwound. The normal plan has no recovery watermark. Failure to
+  measure stops further mutation on this filesystem and withholds its mode
+  write. A pre-entry refusal or a copied reason consumes no observation.
+- `GroupExecution` partitions the final selection by filesystem once.
+  `run_batch` claims the planned unit and checks the handle and every live
+  target mapping. A mismatched lease preserves the batch. Only the record
+  callback appends outcomes. Reuse it for progress even on interruption. Keep
+  profile stops keyed by target and profile across interleaved groups. No more
+  than 512 positions run under one lease. At five seconds no new group may
+  begin. Already started attempts finish under their guards.
+  `Reclaimer.deletion_checks` supplies the same live adapters to both paths.
+  The default `CleanupRun.prune_groups` is false. A command sets it only on
+  explicit opt-in. The current mutation path is limited to normal mode.
 - `attempt_group` (`group_attempt.py`) attempts one planned group and says what
   its outcome stops: nothing, the profile, or the target, by Table 2 of the
   3.1.2 plan. Its `AttemptPorts` default to the production guard, second
@@ -712,8 +736,13 @@ In a dry run with the strategy enabled the sweep plans through
 `artefact_preview.PreviewPlanner`, which plans whole targets as `Planner` does
 and collects groups on the same walk; it judges candidates with
 `Planner.open_plan`, `Planner.judge`, and `planning.record_verdicts`.
-`artefact_selection` settles a reclaim unit's state, keeps each unit's groups
-together (`unit_batched`), and records what the run's budget keeps (`planned`).
+`PreviewPlanner.freeze` completes every filesystem plan before finalizing the
+shared group budget. Its `FixedSelection` retains the original candidates and
+unit names of the winners. Use those observations for revalidation. Looking up
+identities again to construct the plan could adopt replacements. The whole-only
+path still measures and processes each filesystem in turn. `artefact_selection`
+settles a reclaim unit's state, keeps each unit's groups together
+(`unit_batched`), and records what the run's budget keeps (`planned`).
 `render_artefacts.render_preview` prints the result, and requires the keyword
 `verbose`. A new `PreservationReason` needs a phrase there, or
 `tests/test_artefact_preview_output.py` fails.
@@ -722,12 +751,12 @@ together (`unit_batched`), and records what the run's budget keeps (`planned`).
 
 `rust_cleanup.profile_guard.profile_guard` holds every lock of one profile for
 the length of a `with` block, and yields `acquired`, `busy`, `unsupported`, or
-`unknown` with the reason to keep. No command calls it yet. It is not proof of
-safety: design §11.6 says when Cargo holds no lock, and what else the guard
-cannot see. Its `current()` maps `FileNotFoundError` and `NotADirectoryError`
-from either the path walk or the post-listing lock stat to false; permission
-failures and other read errors remain errors. A missing original path cannot
-establish a current identity.
+`unknown` with the reason to keep. The normal-mode batch enters it through
+`attempt_group`. Design §11.6 describes which Cargo operations can proceed
+without these locks and what else the guard cannot see. Its `current()` maps
+`FileNotFoundError` and `NotADirectoryError` from either the path walk or the
+post-listing lock stat to false. Permission failures and other read errors
+remain errors. A missing original path cannot establish a current identity.
 
 The order of locks is the build-tree lease, then the guard. A build takes its
 lease and then Cargo's locks, and may wait for either; the cleaner waits for
@@ -1288,6 +1317,15 @@ lock again in the existing group order. Only then may the directory stage
 remove empty owned directories. Never call either stage independently of the
 outer guard and descriptor cleanup.
 
+## Recording an interrupted sweep
+
+The sweep constructs its reclaimer after the planner so both use the same
+probe, registry and evidence sources. Keep the two reclaim calls inside
+`_reclaim_with_receipts`. Its finalizer records decisions even when an attempt
+raises. Only a normal return can advance to the filesystem outcome and mode
+persistence. Neither the constructor nor the receipt writer may start another
+inventory or retry a deletion.
+
 ## Shared spelling configuration
 
 Run `make spelling` to enforce en-GB-oxendict spelling. The shared
@@ -1424,3 +1462,17 @@ The private `_project` in `tests/test_batch_boundaries.py` derives one expected
 result from a target's history under a uniform attempt outcome. Use it only for
 that generated test. It deliberately recomputes each prefix independently of
 the dispatcher's stop tables.
+
+### Behavioural tests for the combined command
+
+The dev group supplies `pytest-bdd>=9.0.1`. Run
+`uv run --group dev pytest tests/test_combined_reclamation.py` for the
+scenarios in `tests/features/`. The step decorators register functions during
+import. Ruff keeps their annotations available at runtime because pytest-bdd
+inspects them. Vulture ignores the `pytest_bdd.given`, `pytest_bdd.when` and
+`pytest_bdd.then` decorators because the runner calls the registered steps.
+
+The generated normal sweeps reuse the private group builder and registry. Keep
+the winner and prefix oracles in the two test modules. Both use the same byte
+checks for retained and removed members. The oracle derives expected attempts
+from fixture ages and names without consulting the execution records.

@@ -28,20 +28,17 @@ from rust_cleanup.render_artefacts import PHRASES, render_preview
 if typ.TYPE_CHECKING:
     from syrupy.assertion import SnapshotAssertion
 
-_HEADING = (
-    "Artefact preview: this release removes none of these. "
-    "It removes only whole targets."
-)
+_HEADING = "Artefact preview: dry run only. No groups were removed."
 _NOTHING = (
     _HEADING,
-    "  Old groups a later release could remove: 0, in 0 kept target(s)",
+    "  Old groups eligible for guarded removal: 0, in 0 kept target(s)",
     "  Estimated size of those files: 0 B (not a measure of space freed)",
     "  Old groups it would keep, by reason: 0",
     "  Entries not recognized as groups, and kept: 0",
 )
 _SUMMARY = (
     _HEADING,
-    "  Old groups a later release could remove: 3, in 2 kept target(s)",
+    "  Old groups eligible for guarded removal: 3, in 2 kept target(s)",
     "  Estimated size of those files: 3.2 GiB (not a measure of space freed)",
     "  Old groups it would keep, by reason: 28",
     "    22: a build might not restore this kind of file",

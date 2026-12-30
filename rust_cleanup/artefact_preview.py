@@ -1,4 +1,4 @@
-"""Plan, in a dry run only, which old artefact groups a later release could remove.
+"""Plan whole targets and retained groups in one read-only pass.
 
 :class:`PreviewPlanner` stands in for :class:`rust_cleanup.planning.Planner`. It
 plans the same whole targets, and adds one walk's worth of grouping: each target
@@ -63,7 +63,7 @@ class ArtefactPreview:
     Attributes
     ----------
     planned : tuple[GroupDisposition, ...]
-        Groups a later release could remove, filesystem by filesystem in
+        Groups the combined sweep can attempt, filesystem by filesystem in
         unit-batched order.
     preserved : collections.abc.Mapping[PreservationReason, int]
         How many old groups would be kept, by reason.
@@ -112,8 +112,33 @@ def _veto(states: set[str | None]) -> PreservationReason | None:
     return next((why for state, why in _UNIT_STATES.items() if state in states), None)
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class FixedSelection:
+    """The whole plans and final group choices for one invocation.
+
+    Attributes
+    ----------
+    filesystems : tuple[plans.FilesystemPlan, ...]
+        Whole operations in execution order, with their live diagnostics.
+    preview : ArtefactPreview
+        The frozen group choices, after every filesystem used the budget.
+    targets : collections.abc.Mapping
+        The original candidate for each retained group target.
+    units : collections.abc.Mapping
+        The reclaim unit observed when each group target was planned.
+    invocation : Invocation
+        Shared age and mount evidence for this pass.
+    """
+
+    filesystems: tuple[plans.FilesystemPlan, ...]
+    preview: ArtefactPreview
+    targets: cabc.Mapping[Path, reclaim.TargetCandidate]
+    units: cabc.Mapping[Path, Path]
+    invocation: Invocation
+
+
 class PreviewPlanner:
-    """A planner that also records what old groups a later release could remove."""
+    """A planner that also records what old groups the combined sweep can attempt."""
 
     def __init__(
         self,
@@ -156,6 +181,33 @@ class PreviewPlanner:
             inventory_getter=lambda target: TargetInventory(target, None),
         )
         return unwalked.snapshot(targets)
+
+    def freeze(
+        self, snapshot: CandidateSnapshot, unidentified: cabc.Sized
+    ) -> FixedSelection:
+        """Finish all planning before a later filesystem can displace a group.
+
+        Returns
+        -------
+        FixedSelection
+            For example, with a one-group budget only the oldest group across
+            all filesystems remains available for execution.
+        """
+        grouped = snapshot.grouped
+        filesystems = tuple(
+            self.plan(identity, grouped[identity])
+            for identity in sorted(grouped, key=plans.filesystem_sort_key)
+        )
+        preview = self.result(unidentified)
+        selected = {record.group.target for record in preview.planned}
+        targets = {
+            item.path: item
+            for candidates in grouped.values()
+            for item in candidates
+            if item.path in selected
+        }
+        units = {path: self._units[path] for path in selected}
+        return FixedSelection(filesystems, preview, targets, units, self._invocation)
 
     def plan(
         self,

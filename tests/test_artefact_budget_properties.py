@@ -2,7 +2,7 @@
 
 import gc
 import tracemalloc
-from itertools import starmap
+from itertools import permutations, starmap
 from pathlib import Path, PurePosixPath
 
 from artefact_trees import Records, assembled, collected, per_unit
@@ -153,3 +153,23 @@ def test_a_budget_short_of_what_is_retained_drops_something(
 
     assert not kept.dropped, "the fixture did not fit the default budget"
     assert short.dropped, f"{after - before} bytes retained, and charged less"
+
+
+@given(uses=st.permutations(range(3)))
+def test_identical_offers_in_every_order(uses: list[int]) -> None:
+    """Only numeric last use decides among these three distinct target records."""
+    offers = tuple(_inventory(i, [(used, 0, 1)]) for i, used in enumerate(uses))
+    for cap in range(5):
+        for order in permutations(offers):
+            budget = inventories.GroupBudget(max_groups=cap)
+            for inventory in order:
+                budget.offer(inventory)
+            results = budget.finish()
+            assert len(results) == len(offers), results
+            for original, result in zip(order, results, strict=True):
+                # The timestamps are a permutation of 0, 1, 2, hence their ranks.
+                kept = original.groups[0].last_used < cap
+                assert result.target == original.target, result
+                assert result.groups == (original.groups if kept else ()), result
+                omitted = dict(result.preserved_groups).get(Reason.RUN_GROUP_CAP, 0)
+                assert omitted == int(not kept), result

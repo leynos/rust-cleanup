@@ -1,7 +1,8 @@
-"""No console entry point reaches a module that is not yet connected.
+"""Only the cleaner may depend directly on group removal.
 
-The import graph is read from the source, so a path that no test runs counts
-too: imports inside functions, and strings that name a module.
+Follow explicit module dependencies including imports inside functions.
+The package facade re-exports the cleaner for every importer. Implicit
+package initialization alone says nothing about who can dispatch a sweep.
 """
 
 import ast
@@ -13,8 +14,8 @@ import pytest
 
 ROOT = Path(__file__).parents[1]
 PACKAGE = "rust_cleanup"
-# Modules built ahead of their first caller. Name each as it arrives.
-UNCONNECTED = tuple(
+# These destructive modules may only be reached through the cleanup command.
+GUARDED = tuple(
     f"{PACKAGE}.{name}"
     for name in (
         "anchored",
@@ -78,14 +79,14 @@ def _reached(root: Path, start: str) -> set[str]:
     Returns
     -------
     set[str]
-        Dotted names, ``start`` and each parent package among them.
+        Explicit module names below the package, including ``start``.
     """
     seen: set[str] = set()
-    pending = [start]
+    pending = list(_named(root, start)) if start == PACKAGE else [start]
     while pending:
         name = pending.pop()
         parts = name.split(".")
-        for length in range(1, len(parts) + 1):
+        for length in range(2, len(parts) + 1):
             module = ".".join(parts[:length])
             if parts[0] != PACKAGE or module in seen:
                 continue
@@ -108,10 +109,13 @@ def _complaints(root: Path, entry: str, unconnected: tuple[str, ...]) -> list[st
     return missing + [f"reaches {m}" for m in unconnected if m in reached]
 
 
-@pytest.mark.parametrize("script", ENTRY_POINTS)
-def test_no_console_entry_point_reaches_an_unconnected_module(script: str) -> None:
-    """Each entry of ``[project.scripts]`` is followed."""
-    assert not _complaints(ROOT, ENTRY_POINTS[script], UNCONNECTED), "connected early"
+def test_guarded_cleanup_is_reachable_only_from_the_cleaner() -> None:
+    """Check the module edges independently of package initialization."""
+    assert not _complaints(ROOT, ENTRY_POINTS["rust-cleanup-lease"], GUARDED), (
+        "the launcher gained a removal path"
+    )
+    reached = _reached(ROOT, ENTRY_POINTS["rust-cleanup"].partition(":")[0])
+    assert set(GUARDED) <= reached, set(GUARDED) - reached
 
 
 @pytest.mark.parametrize(
@@ -121,10 +125,10 @@ def test_no_console_entry_point_reaches_an_unconnected_module(script: str) -> No
 @pytest.mark.parametrize(
     "planted",
     [
-        "\n\ndef _later():\n    from rust_cleanup import running_programs\n",
-        "\n\ndef _later():\n    import rust_cleanup.running_programs\n",
-        "\nfrom .running_programs import runs_within\n",
-        '\nLATER = "rust_cleanup.running_programs:runs_within"\n',
+        "\n\ndef _later():\n    from rust_cleanup import planted_module\n",
+        "\n\ndef _later():\n    import rust_cleanup.planted_module\n",
+        "\nfrom .planted_module import runs_within\n",
+        '\nLATER = "rust_cleanup.planted_module:runs_within"\n',
     ],
     ids=["from-package", "import", "relative", "string"],
 )
@@ -133,12 +137,13 @@ def test_a_planted_import_is_found(
 ) -> None:
     """The control: the same check on a copy that does import it."""
     shutil.copytree(ROOT / PACKAGE, tmp_path / PACKAGE)
+    (tmp_path / PACKAGE / "planted_module.py").touch()
     with (tmp_path / PACKAGE / f"{module}.py").open("a", encoding="utf-8") as source:
         source.write(planted)
 
-    found = _complaints(tmp_path, ENTRY_POINTS[script], UNCONNECTED)
+    found = _complaints(tmp_path, ENTRY_POINTS[script], (f"{PACKAGE}.planted_module",))
 
-    assert found == [f"reaches {PACKAGE}.running_programs"], "the plant was missed"
+    assert found == [f"reaches {PACKAGE}.planted_module"], "the plant was missed"
 
 
 def test_a_listed_module_that_does_not_exist_is_reported() -> None:

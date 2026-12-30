@@ -4,7 +4,7 @@ Only what the :class:`~rust_cleanup.group_relisting.CheckedGroup` lists is
 removed, each member by name in its parent's handle and only while it is still
 what was listed. Outputs go before the fingerprint, so that a removal stopped
 part way leaves what a later build recovers from; directories follow the files.
-No command calls this yet.
+Only the guarded group path may invoke it.
 
 The guarantee is A3's and no more: nothing excludes a process that takes no
 lock between a member's check and its unlink.

@@ -1,13 +1,13 @@
 # serializer version: 1
 # name: test_verbose_names_each_target_and_group
   '''
-  Artefact preview: this release removes none of these. It removes only whole targets.
+  Artefact preview: dry run only. No groups were removed.
     Target work/app/target: 2 old group(s), about 1.4 MiB
     Planned group, not removed: work/app/target/debug/.fingerprint/serde-4ee1367aad25fba0 (not used for 9 days)
     Planned group, not removed: work/app/target/debug/.fingerprint/syn-fedcba9876543210 (not used for 3 days)
     Target work/lib/target: 1 old group(s), about 2.0 KiB
     Planned group, not removed: work/lib/target/debug/.fingerprint/log-0123456789abcdef (not used for 1 day)
-    Old groups a later release could remove: 3, in 2 kept target(s)
+    Old groups eligible for guarded removal: 3, in 2 kept target(s)
     Estimated size of those files: 1.4 MiB (not a measure of space freed)
     Old groups it would keep, by reason: 8
       5: a build may be using this build tree

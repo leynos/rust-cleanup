@@ -9,6 +9,7 @@ on:
       - .github/workflows/cargo-witness.yml
       - Makefile
       - docs/design/cargo-lock-matrix.json
+      - rust_cleanup/active_build.py
       - rust_cleanup/anchored.py
       - rust_cleanup/artefact_*.py
       - rust_cleanup/atime_mounts.py
@@ -22,6 +23,8 @@ on:
       - rust_cleanup/holding.py
       - rust_cleanup/mount_table.py
       - rust_cleanup/profile_guard*.py
+      - rust_cleanup/proc_reader.py
+      - rust_cleanup/running_programs.py
       - tests/attempt_support.py
       - tests/held_process.py
       - tests/cargo_witness_*.py

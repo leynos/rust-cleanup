@@ -295,7 +295,17 @@ class Reclaimer:
             The finding of the first failed check, or ``None`` when
             the candidate may be deleted.
         """
-        checks = DeletionChecks(
+        return self.deletion_checks().protection(plan, candidate)
+
+    def deletion_checks(self) -> DeletionChecks:
+        """Bind the live checks shared by whole targets and groups.
+
+        Returns
+        -------
+        DeletionChecks
+            The same adapters for both strategies, including fresh inspection.
+        """
+        return DeletionChecks(
             detector_factory=self.detector_factory,
             lock_probe=self.lock_probe,
             path_identity=self.path_identity,
@@ -305,7 +315,6 @@ class Reclaimer:
             roots=self.roots,
             mount_check=self.mount_check,
         )
-        return checks.protection(plan, candidate)
 
     def record_outcome(self, plan: FilesystemPlan) -> None:
         """Report the recovery outcome of one completed plan.

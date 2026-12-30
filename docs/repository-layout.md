@@ -29,21 +29,19 @@ of an option.
   `artefact_kinds.py` and `artefact_inventory.py` say which may be removed. In
   a dry run, `artefact_preview.py` runs them on the walk that plans whole
   targets, `artefact_selection.py` settles each reclaim unit and orders what
-  the run's budget keeps, and `render_artefacts.py` prints the preview. Nothing
-  removes a group.
+  the run's budget keeps, and `render_artefacts.py` prints group summaries.
 - `profile_guard.py` holds one profile's Cargo locks, and `anchored.py` walks
   below a directory by handle; `group_relisting.py` lists a planned group again
   under that guard, and `group_surroundings.py` asks again about the
   directories above its members; `group_removal.py` removes what was listed.
-  The command calls none of them.
+  `group_execution.py` dispatches the fixed plan through `group_batch.py`,
+  which binds each group to the acquired unit and enforces stop scopes.
 - `active_build.py`, `proc_inspection.py`, `proc_exit.py`,
   `proc_reader.py`, `exec_or_exit.py`, `exit_retry.py`, `path_containment.py`,
   `path_resolution.py`, and `cargo_locks.py` protect live build output.
   `running_programs.py` says whether a program below a directory is running.
   `group_attempt.py` composes that and the other checks with the removal of one
-  artefact group; no command calls it yet. `group_batch.py` applies the unit
-  lease and remembers stopped targets and profiles across one fixed sequence of
-  attempts.
+  artefact group.
 - `sweep.py`, `sweep_registry.py`, `reclaim.py`, `reclamation.py`,
   `deletion_checks.py`, and `filesystem.py` coordinate and revalidate deletion.
   `filesystem.py` also declares the two deletion ports, `DirectoryDeleter` and

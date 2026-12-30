@@ -32,6 +32,7 @@ dev = [
     "cmd-mox>=0.2.0,<0.3",
     "crosshair-tool==0.0.118",
     "z3-solver==5.5.0.0",
+    "pytest-bdd>=9.0.1",
 ]
 
 [tool.ruff]
@@ -105,6 +106,10 @@ extend-ignore = [
 # CrossHair silently skips a contract whose annotations are imported only for
 # type checking, so harnesses import them at run time.
 "tests/contracts/*.py" = ["TC001", "TC002", "TC003"]
+
+[tool.ruff.lint.flake8-type-checking]
+# pytest-bdd inspects step annotations at runtime on Python 3.14.
+runtime-evaluated-decorators = ["pytest_bdd.given", "pytest_bdd.when", "pytest_bdd.then"]
 
 [tool.ruff.lint.flake8-import-conventions]
 # Declare the banned `from` imports.
@@ -357,7 +362,8 @@ ignore_names = [
     "active_build_detector", "usage_getter", "identity_getter", "events",
     "correlation",
 ]
-ignore_decorators = ["@rule", "@initialize"]
+# pytest-bdd registers these step functions during module import.
+ignore_decorators = ["@rule", "@initialize", "@pytest_bdd.given", "@pytest_bdd.when", "@pytest_bdd.then"]
 min_confidence = 60
 
 [tool.mutmut]
@@ -777,7 +783,7 @@ reason = "The examples are the inputs that refuted a contract, kept apart from t
 members = ["scripts/verify_contracts.py", "scripts/spread_contracts.py"]
 reason = "Each script declares its own uv metadata, which must be in the file it describes."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/lease_unleased.py", "tests/attempt_support.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
+members = ["rust_cleanup/lease_unleased.py", "tests/attempt_support.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py", "rust_cleanup/group_execution.py"]
 reason = "An import block matches by shape alone; the five modules share no behaviour."
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/durability.py", "tests/test_group_containers.py"]
@@ -813,6 +819,10 @@ members = ["tests/test_group_removal.py", "tests/test_proc_exit_retry.py"]
 reason = "One call of a parametrized arrangement, in unrelated tests."
 
 [[tool.duplication_gate.allow]]
+members = ["rust_cleanup/group_batch.py", "rust_cleanup/group_execution.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "tests/test_lease_workflow_support.py", "tests/test_normal_group_interrupt.py", "tests/test_workload_baseline.py"]
+reason = "The seven TYPE_CHECKING blocks declare separate caller dependencies. Moving imports to a shared module would couple runtime telemetry and guarded removal to pytest fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
 members = ["rust_cleanup/artefact_manifest.py", "tests/attempt_support.py"]
 reason = "Only the type-checking imports match. Sharing these would couple production manifest types to a pytest failure injector. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
@@ -835,5 +845,5 @@ members = ["rust_cleanup/group_batch.py", "rust_cleanup/group_attempt.py", "rust
 reason = "Only typing imports match. A shared runtime import module would couple dispatch to reporting. See docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/group_batch.py", "tests/test_batch_boundaries.py"]
+members = ["rust_cleanup/group_batch.py", "tests/test_normal_group_interrupt.py", "tests/test_batch_boundaries.py"]
 reason = "Typing imports for the real and scripted guard share no behaviour. See docs/developers-guide.md#import-duplication-follow-up."

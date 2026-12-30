@@ -24,6 +24,7 @@ import typing as typ
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
+    from rust_cleanup.artefact_contracts import GroupDisposition
     from rust_cleanup.artefact_preview import ArtefactPreview
     from rust_cleanup.discovery import Omission
     from rust_cleanup.pressure import FilesystemIdentity, Mode
@@ -206,6 +207,8 @@ class CleanupOutcome:
         Effective scan roots this sweep walked.
     leftovers : LeftoverReport
         What became of the holding directories of stopped removals.
+    group_records : tuple[GroupDisposition, ...]
+        Terminal group outcomes for an explicit normal-mode run.
     artefacts : ArtefactPreview | None
         What a dry run would plan for old artefact groups, or ``None``.
     omitted : int
@@ -223,6 +226,7 @@ class CleanupOutcome:
     omissions: tuple[Omission, ...] = ()
     leftovers: LeftoverReport = dataclasses.field(default_factory=LeftoverReport)
     artefacts: ArtefactPreview | None = None
+    group_records: tuple[GroupDisposition, ...] = ()
 
     @property
     def omitted(self) -> int:

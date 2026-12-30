@@ -738,8 +738,9 @@ it does not replace current whole-target safety checks with a new model.
 
 ## 11. Proposed combined target and artefact cleanup
 
-This section is accepted design. Only its dry-run preview is implemented: the
-current command removes no artefact.
+This section is accepted design. The command previews both strategies and can
+execute the combined plan in normal mode with `--artefacts`. Pressure dispatch
+and default activation remain separate qualification steps.
 [ADR 001](adr-001-combined-target-and-artefact-cleanup.md) records the accepted
 architectural choice. The [implementation roadmap](roadmap.md) orders its
 delivery and compatibility gates.
@@ -1021,7 +1022,7 @@ flowchart TD
     Guard -->|Yes| Mutation[Remove allowed outputs then fingerprint metadata]
     Guard -->|No| Preserve[Record preservation and advance]
     Preserve --> Groups
-    Mutation --> Measure[Remeasure after a mutating attempt in pressure mode]
+    Mutation --> Measure[Remeasure after every group removal attempt]
     Measure --> Next{Recovery established or usage failed?}
     Next -->|Yes| Report
     Next -->|No| Groups
@@ -1284,8 +1285,8 @@ compiler does. A program of any profile is seen, so a build for a triple, whose
 build script is the host's, is too. ADR 001 A3's promise applies to the rest: a
 later build recovers.
 
-The attempt on one group (2026-12-26, roadmap 3.1.2) is `attempt_group`, and no
-command calls it yet. It asks the target's identity, scope, evidence and mount,
+The opt-in normal-mode sweep calls `attempt_group` for each admitted group
+under its unit lease. It asks the target's identity, scope, evidence and mount,
 and the access-time class, before the guard; under it a fresh process
 inspection, the running programs of the target, the second listing and the time
 spent; then it removes. A removal stopped part way is reported `failed` with
@@ -1515,6 +1516,12 @@ be provisional. Omit it even when an earlier error already popped another path.
 This lower bound can undercount removed members and affected targets. Use
 failure itself to require a fresh pressure measurement. An exception before
 entry preserves the group. Returned refusals keep their ordinary semantics.
+
+Offer the stopped prefix to the receipt sink once even during cancellation. If
+recording also raises, preserve the initiating exception and attach the
+secondary exception type as a note. A receipt failure alone propagates. An
+unrelated exception already being handled by the caller does not change this
+rule.
 
 Add bounded artefact inventory and deletion event operations and aggregate
 counters to the existing emitter. Verbose human output can name group members;
