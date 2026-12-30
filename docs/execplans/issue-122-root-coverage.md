@@ -434,16 +434,16 @@ and stays changed, its observations must be absent at the end of discovery. A
 valid spelling on the next invocation permits a new scan. The model cannot
 observe changes reversed between checks.
 
-- [ ] Generate a sequence of walks over private roots. Replace a parent
-  before a walk, at its end or during a subsequent walk. Require no widened
+- [x] Generate a sequence of walks over private roots. Replace a parent
+  before a walk, at its end or before a subsequent walk. Require no widened
   traversal, an incomplete scan, exactly the unchanged candidates and a
   successful restored scan. Omit the final recheck in a private copy and
   require detection.
-- [ ] Generate repeated moves of a target or holding during real exclusion.
+- [x] Generate repeated moves of a target or holding during real exclusion.
   Check the moved contents each time and reclaim after restoring the name.
   Remove the held-name check in isolation and require the holding control to
   fail between passing runs. Never follow a redirect outside the fixture.
-- [ ] Check the inventory, snapshots, CodeScene and all gates. Keep the prior
+- [x] Check the inventory, snapshots, CodeScene and all gates. Keep the prior
   receipts and stop if a positive control cannot reclaim or an omission is
   missed. This cannot establish native or installed service acceptance.
 
@@ -478,19 +478,19 @@ CLI straight to the selected-name function. Both paths must construct the same
 sweep exactly once. Keep the existing walk, lock, lease and reporting sequence.
 No other caller can select an alternate path through run options.
 
-- [ ] Remove the flag and document the selection boundary. Exercise a direct
+- [x] Remove the flag and document the selection boundary. Exercise a direct
   alias, a changed CLI name and empty selection. In a private copy route the
   CLI through the public entry point. The changed-name test must fail between
   passes. Preserve original bytes outside the selected roots.
-- [ ] Pass a keyword-only stability predicate through the existing scan
+- [x] Pass a keyword-only stability predicate through the existing scan
   checks. Default to the real filesystem check at all three observations.
   Supply a deterministic predicate only in the synthetic accounting test.
   Remove its patch of the private predicate. Repeat both generated schedules
   from M3. Retain the limitation on changes reversed within one walk.
-- [ ] Compare the focused tests before and after, CodeScene and seven ordered
-  gates. Check hosted results and request another assessment of the complete
-  change. Restore the earlier boundary if direct aliases fail or a redirected
-  root receives credit. This change confers no deployment authority.
+- [x] Compare the focused tests before and after, CodeScene and seven ordered
+  gates. Request another assessment of the complete change. Restore the earlier
+  boundary if direct aliases fail or a redirected root receives credit. This
+  change confers no deployment authority.
 
 M3 passed the seven gates at a152e079 with 2,084 tests, 513 skips and six
 snapshots. For M4 the initial focused suite passed 220 cases. The substitution
@@ -508,11 +508,11 @@ snapshots. Retain the existing mount omission receipt before the completeness
 gate and its bounded retention. A failed sweep grants no authority to remove
 build output. The corrected installed service witness remains separate.
 
-- [ ] Reuse the existing walk observer scoped to each generated example.
+- [x] Reuse the existing walk observer scoped to each generated example.
   Compare the exact ordered root, project and target visits against the
   fixture. Retain assertions about submitted roots, surviving candidates,
   protected bytes and the restored positive control. Budget 15 test lines.
-- [ ] In a private copy walk an additional sibling inside the temporary
+- [x] In a private copy walk an additional sibling inside the temporary
   fixture without returning its observations. Require the new visit check alone
   to fail between passes. Repeat the redirection and receipt tests, CodeScene,
   seven gates and review. Maintain the within-walk limitation. Restore the
@@ -522,3 +522,17 @@ The 43 focused tests passed. Walking the private sibling without including its
 candidates failed the ordered directory assertion. The generated case passed
 both before the change and after restoration. This control narrows the
 traversal claim to the observed generated schedules.
+
+### M5 source evidence and remaining qualification
+
+M4 at 6a00f95e and M5 at 86e37240 each passed the seven gates with 2,085 tests,
+513 skips and six snapshots. The final substitution, accounting, coverage and
+receipt suites passed 55 cases and one snapshot. The sibling omission control
+failed between passes. CodeScene found no new issue. Assessment 8220194457
+identified an outdated persistence statement in the sweep and guide. Correct
+both. A mount omission receipt may precede abandonment. This cannot authorize
+target reclamation or a mode write.
+
+- [ ] Reconcile final hosted checks and review. Repeat the corrected wheel
+  and isolated Podman service witness before claiming service acceptance.
+  Preserve the limitation on changes restored inside a walk.
