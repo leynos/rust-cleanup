@@ -118,3 +118,11 @@ identical record arrives before cancellation finishes.
   repaired six cases to reject it between passing runs. Repeat focused timeline
   and matrix tests, CodeScene and the seven gates. The earlier serial receipt
   remains historical. No change to runtime or custody follows.
+
+Review 8215949148 requires an independent oracle because cancellation returns
+no command outcome. Use the existing adapter in the directed test support
+module to capture each original execution unchanged. Only interruption tests
+need this view. Freeze the records of every captured instance during the second
+reading. After unwinding require exactly one instance, one sample and one
+record for the intended target and layout. Compare with the handwritten prefix
+and physical survivors. Repeat both timing controls.
