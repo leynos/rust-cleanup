@@ -147,3 +147,30 @@ for that final read, even a zero-byte packet reports truncated ancillary data
 when the buffer has no ancillary space. Both extra-reply controls now pass.
 This is a dedicated, single-use test channel. Keep all account and service
 actions disabled.
+
+## Composition review 8211741367
+
+At 77e51447 all seven gates passed with 4627 tests, 810 skips and sixteen
+snapshots. The 61 packet cases include an empty sequence packet followed by a
+conflicting report. The second lint repair records just the repeated call to
+the existing worker peer check in the reader and handshake control.
+
+Preserve the worker release path. Keep a duplicate of the controller endpoint
+until the same child reports after acknowledgement. Require bounded EOF,
+original child exit with a successful status and positive original retirement.
+Use real connected children and retained handles. Challenge missing and extra
+reports, a held peer, truncation, ancillary data and stale bindings.
+
+Consume each step before dispatch. Recheck independent engine and image facts,
+the live administrative inventory, exact chain prefix and original handles
+before each release and after retirement. Only the controller derives a result.
+Include failures after every durable phase and after the original creation
+record. Require the same pending attempt and no later dispatch. Reject a
+reconstructed chain even if its stored bytes are valid.
+
+Inspection consumes the final opportunity. Require a fresh invocation and
+generation with capacity across the entire active history. Recheck the full
+earlier set and inspection worker after the absence response. Challenge delayed
+population, cancellation, missing original handles and a reused invocation. No
+retirement generation may be written even by a passing synthetic run. The host
+engine and actual work creators remain unqualified.
