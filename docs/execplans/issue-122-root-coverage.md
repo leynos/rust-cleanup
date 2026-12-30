@@ -353,10 +353,12 @@ Selection-time alias rejection alone cannot prevent it.
 
 For selected canonical path R and any candidate P, only the original R can
 confer authority. If resolving R no longer gives R, discard that root's
-observations and abandon all mutation. Resolve P for containment against the
-frozen set and retain live scope checks. A pair of name checks cannot exclude
-an adversarial swap and restoration within one walk. Do not claim universal
-race freedom or add a second traversal. Keep explicit replacement, holding
+observations and abandon reclamation. Existing mount-omission receipts and
+their bounded retention still apply to abandoned sweeps under the design
+document’s mount receipt contract. Resolve P for containment against the frozen
+set and retain live scope checks. A pair of name checks cannot exclude an
+adversarial swap and restoration within one walk. Do not claim universal race
+freedom or add a second traversal. Keep explicit replacement, holding
 exclusions and built-in absence semantics. Use the existing discovery failure
 and abandonment ports. Explain any additional helper in the developer guide.
 Keep test trees and receipts isolated as in M1.
@@ -497,3 +499,21 @@ names under the lock failed the CLI redirection test. Passing unresolved
 aliases to the sweep failed the direct test. Dropping the final check or the
 held name check still failed the corresponding generated schedule. Each control
 passed before and after its private change.
+
+## M5. Observe the actual directories entered during substitutions
+
+Review 8219540085 distinguishes the root argument from the directories walked.
+At 6a00f95e the seven gates passed with 2,085 tests, 513 skips and six
+snapshots. Retain the existing mount omission receipt before the completeness
+gate and its bounded retention. A failed sweep grants no authority to remove
+build output. The corrected installed service witness remains separate.
+
+- [ ] Reuse the existing walk observer scoped to each generated example.
+  Compare the exact ordered root, project and target visits against the
+  fixture. Retain assertions about submitted roots, surviving candidates,
+  protected bytes and the restored positive control. Budget 15 test lines.
+- [ ] In a private copy walk an additional sibling inside the temporary
+  fixture without returning its observations. Require the new visit check alone
+  to fail between passes. Repeat the redirection and receipt tests, CodeScene,
+  seven gates and review. Maintain the within-walk limitation. Restore the
+  original test if the observer changes the walk.
