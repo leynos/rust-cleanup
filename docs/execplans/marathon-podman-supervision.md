@@ -324,3 +324,35 @@ further work before closing EP-S3.
 
 Allow 120 further net lines in existing test modules for these review repairs.
 The unchanged system boundary excludes live managers, accounts and engines.
+
+## Refused admission and recovery review 8213510672
+
+The first capacity check can raise after the chain has retained its dispatch
+object. A callback that recovered capacity and verified that object succeeded
+in the private negative control. The expected refusal did not occur. A check
+that merely rejects an unobserved digest after the callback cannot exclude this
+path.
+
+- [ ] EP-S12 before EP-S11. Make construction inert and spend the phase
+  explicitly before validation. Verify the original inputs before binding the
+  current worker. A failed check leaves no way to create or verify an admission
+  for that dispatch. A callback catching the refusal and returning a valid
+  digest must still leave the operation spent, the intent pending and the
+  receipt directory empty. Try the same object and another new one after
+  restoring capacity. Retain the positive connected-worker controls. Move
+  descendant call sites to the explicit command when carrying this change.
+- [ ] Exercise a first registration loss during verification, then restore
+  the slot before attempting release over the still-connected channel. Observe
+  permanent refusal before delivery. Preserve release, cancellation, retirement
+  and cleanup controls for all three slots. A query that polled first could
+  touch a replacement. Make the registration command explicit before each poll.
+  Keep real kernel and socket observations.
+- [ ] Supplement EP-S10 with a single shortfall at each ancestor position
+  and otherwise exact floors. Exercise each resource independently. Keep
+  unknown capacity and actual native admission outside this generated domain.
+
+Allow a further 100 net lines in existing modules for the new refusal and
+restoration controls. Keep the 400-line limit. Review the resulting diff, run
+the focused managed Podman tests and repeat the EP-S3 gates. The architectural
+change stays within the private harness. No new transport, live service or
+engine access follows from it.
