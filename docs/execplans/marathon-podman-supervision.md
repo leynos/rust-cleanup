@@ -229,3 +229,23 @@ separate pollers. Modifying the registration succeeded initially and after
 restoring the same description. A different description at the same number
 failed even with an original duplicate still open. This does not qualify a
 native cgroup or service.
+
+## Review 8212187346
+
+The first nine controls proved retirement could succeed but six refusals failed
+at a later assertion. Require direct evidence at the boundary. After correcting
+the controls, three wrong releases succeeded, three cancellation paths reached
+the recording double, and three retirements passed. No signal was delivered.
+Latch the first observed identity failure for the worker even if the descriptor
+is later restored. Never re-register after a failed check. Keep the
+registration alive through cleanup. Close only handles that still match.
+Explicitly check replacement survival. The check cannot detect an unobserved
+temporary substitution followed by restoration of the same open description.
+Require exclusive control throughout each operation.
+
+Extend the amendment to 260 net code lines for the cleanup checks and their
+negative controls. Retain the single new test module and 400-line file limit.
+Reuse the existing acquisition helpers with an optional ownership callback for
+the supervised worker only. Ordinary fixture callers retain their original
+close policy. Preserve the actual membership, exit and empty-scope checks
+alongside registration.
