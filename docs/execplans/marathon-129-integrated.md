@@ -164,3 +164,9 @@ acquisition, lock listing, recursive removal and redirected unlink. The listing
 control detected an attempted lookup through a dangling entry. PR130 extends
 the native trigger to all three process modules. This closes the source
 operation only. No installed or concurrent command claim follows.
+
+Review 8208417327 accepted the distinction between two lead-reported private
+faults. Adding debug/.cargo-lock to the positive removal listing via
+`_as_listed` produced revalidation-changed three times between passing
+controls. The separate dangling-link lookup exercised external-path handling.
+Neither private run was independently executed by the reviewer.

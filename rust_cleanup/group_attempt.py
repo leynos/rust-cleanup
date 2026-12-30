@@ -248,7 +248,7 @@ def _attempted(
     reason = _target_reason(group, identity, ports)
     if reason is not None:
         return Attempt(_left(planned, reason, completed), Stops.TARGET)
-    with ports.guard(group.target, group.profile) as outcome:
+    with _guarded(ports.guard(group.target, group.profile)) as outcome:
         if outcome.held is None:
             return Attempt(_left(planned, outcome.reason, completed), Stops.PROFILE)
         checked = _checked(planned, outcome.held, ports)
@@ -286,6 +286,32 @@ def preserve_primary(
         if primary is None:
             raise
         primary.add_note(f"{operation} also failed ({type(secondary).__name__})")
+
+
+@contextlib.contextmanager
+def _guarded(
+    guard: contextlib.AbstractContextManager[GuardOutcome],
+) -> cabc.Generator[GuardOutcome]:
+    """Preserve a failed operation even when the profile exit also fails.
+
+    For example, a release error after an interrupted unlink must not turn
+    the cancellation into an ordinary removal error.
+
+    Yields
+    ------
+    GuardOutcome
+        The original acquisition result.
+    """
+    with contextlib.ExitStack() as exits:
+        outcome = exits.enter_context(guard)
+        try:
+            yield outcome
+        except BaseException as primary:
+            # Deliver the actual exception to the guard. ExitStack consumes
+            # its callbacks even on failure, so the outer exit cannot retry.
+            with preserve_primary(primary, "Profile guard release"):
+                exits.__exit__(type(primary), primary, primary.__traceback__)
+            raise
 
 
 def attempt_group(

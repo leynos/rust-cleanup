@@ -183,3 +183,48 @@ reported two fresh artefacts. The binary printed 42. The fixture was removed.
 Elapsed time was 16.008 seconds with peak child resident memory of 117224 KiB.
 This single serial run does not cover managed writers, the installed matrix or
 scheduling. The progress decision remains open.
+
+## Follow-up to review 8208361777
+
+The original EP-N2 receipt distinguishes a failed measurement or outer lease
+release during cancellation from a primary interruption at inner release. It
+does not combine a primary remover interruption with a secondary inner release
+failure. Retain the delivered primary instance and reason across that boundary
+too. With no prior exception a release failure must still propagate. Do not
+infer release after a second asynchronous interrupt. Preserve the original
+guard's entry and exit protocol and limit any adapter to attempt unwinding. Use
+the existing note convention. Add a red control after actual inner release,
+including the first unlink on either side of the syscall, and check the disk
+prefix, confirmed prefix, both releases and getter count.
+
+Before advancing again, exercise generated production selection through
+invalidation with an independent ancestry and unit oracle. Reconcile queued
+writer and lost-lock controls with the original plan. Use private disposable
+trees only. Rerun all seven gates and the installed smoke on the revised
+source. Keep the previous receipts separate, and leave the progress decision
+open. Forward this repair to PR131 after qualification.
+
+## Inner release correction
+
+Source 34861c3741ff97cef2e162041b35317602a50205 passed all seven local gates
+with 3411 tests, 777 skips and six snapshots. Five combined cancellation
+controls failed before the repair. The inner release fault and lost unit veto
+were each detected three times between passing controls. A waiting real lease
+launcher kept its own group while an independent control completed. After the
+launcher exited a second command reclaimed the protected group.
+
+All five certified Cargo versions separately passed the new real sweep test on
+ibara in 74.08 seconds overall. After a gated build lost its lock names to
+clean and rebuild, planning used a real pre-writer snapshot and the attempt
+used fresh inspection. Every group was preserved with active-build. After the
+writer exited, a group was removed and an ordinary build succeeded. This tests
+the composed sweep on disposable crates with a shifted clock. It does not
+establish admission through Buildlimits.
+
+The new installed wheel had SHA-256
+`af29953543ceba487d95f76e66fa1aa1cbc86899605ff8d49cc6ba7f2e46cbac`. The same
+serial XFS procedure again removed seven files and retained 106. The repeat
+build rewrote only debug/smoke.d as in the paired control, with unchanged
+content. Both artefacts were fresh. The binary printed 42. Elapsed time was
+6.877 seconds with peak child resident memory of 116532 KiB. The disposable
+fixture and installation were retired.

@@ -495,6 +495,10 @@ Tests script the ports instead of patching module attributes.
   lies below a directory, under ADR 001 A6. Only the group attempt calls it;
   `tests/test_unreached_modules.py` follows the imports of every console entry
   point. Only the cleaner may reach the guarded group path.
+- Use `group_attempt._guarded` only around the profile guard. On a failed
+  operation its exit stack delivers the original exception to the guard once. A
+  secondary release error must leave that exception and its reason intact. This
+  does not guarantee release through repeated asynchronous interruption.
 - Use `group_attempt.preserve_primary` only for group recording, warning and
   lease release during unwinding. Without a primary exception the error must
   propagate. Otherwise keep the original exception and attach only the
