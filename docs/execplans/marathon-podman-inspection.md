@@ -131,3 +131,19 @@ limit is tighter than the receipt file bound. The positive control is a real
 same-process local socket pair with independent fixture data. It exercises
 neither a released worker nor a manager. Keep EP-I1 open for the remaining
 phase facts and transport challenges.
+
+## Normalized phase facts
+
+The first phase suite had 28 failures before the new input and output types. An
+independently prepared set of five synthetic reports now pins exact field names
+and values. Keep the selected storage, runtime and architecture values local to
+this fixture. Dynamic package and repository identities must come from
+separately collected manifests. The fixture supplies all eventual outputs to a
+pure projection. It cannot predict them in an actual workflow.
+
+A valid absence packet followed by a conflicting reply passed the old reader.
+Require EOF as well as one exact packet. With Linux credential delivery enabled
+for that final read, even a zero-byte packet reports truncated ancillary data
+when the buffer has no ancillary space. Both extra-reply controls now pass.
+This is a dedicated, single-use test channel. Keep all account and service
+actions disabled.

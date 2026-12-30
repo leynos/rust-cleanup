@@ -948,3 +948,7 @@ reason = "Only explicit pytest.fail sentinels match. They independently detect a
 [[tool.duplication_gate.allow]]
 members = ["tests/managed_capability_precreation.py", "tests/managed_podman_journal.py"]
 reason = "Only one require/re.fullmatch statement matches. Source commits and journal attempt tokens intentionally use separate 40- and 32-character grammars; coupling them would share no parsing logic and could confuse identities. Both already reuse the existing require and regular-expression helpers. These unnamed fragments require exact file members. Review any later matching family independently. Scope: docs/execplans/marathon-podman-capability.md#active-head-refusal-and-restart-obligations."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/managed_podman_inspection.py", "tests/test_managed_podman_channel.py"]
+reason = "Both the phase reader and the independent handshake test call the shared worker._peer check. The single call already delegates the complete peer check."

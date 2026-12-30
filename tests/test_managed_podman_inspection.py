@@ -152,3 +152,137 @@ def test_reject_partial_identity() -> None:
     """A short ID cannot be accepted even if both endpoints repeat it."""
     with pytest.raises(ValueError, match="incomplete inspection pin"):
         dataclasses.replace(_EXPECTED, container="3" * 12)
+
+
+_INPUTS = inspection.Inputs(
+    executable="4" * 64,
+    configuration="5" * 64,
+    store="1" * 64,
+    uid=1001,
+    base="6" * 64,
+    recipe="7" * 64,
+    context="8" * 64,
+)
+
+
+_OUTPUTS = inspection.Outputs(
+    base_image="9" * 64,
+    image="2" * 64,
+    configuration="a" * 64,
+    packages="b" * 64,
+    repositories="c" * 64,
+    container="3" * 64,
+)
+
+
+_CONTAINER = {
+    "name": "rc-pilot-" + "b" * 32,
+    "attempt": "b" * 32,
+    "image": "2" * 64,
+    "container": "3" * 64,
+    "network": "none",
+    "namespaces": ["cgroup", "ipc", "network", "pid", "user", "uts"],
+    "privileged": False,
+    "added_capabilities": [],
+    "mounts": [],
+}
+_REPORTS = {
+    "inputs": {
+        "rootless": True,
+        "uid": 1001,
+        "configuration": "5" * 64,
+        "store": "1" * 64,
+        "executable": "4" * 64,
+        "version": "5.8.9",
+        "runtime": "crun",
+        "driver": "overlay",
+        "local": True,
+        "cgroup": "cgroupfs",
+    },
+    "base": {
+        "base": "6" * 64,
+        "base_image": "9" * 64,
+        "platform": "linux/amd64",
+    },
+    "derived": {
+        "base_image": "9" * 64,
+        "recipe": "7" * 64,
+        "context": "8" * 64,
+        "image": "2" * 64,
+        "packages": "b" * 64,
+        "configuration": "a" * 64,
+        "repositories": "c" * 64,
+        "volumes": [],
+    },
+    "created": _CONTAINER,
+    "lifecycle": _CONTAINER | {"pid1": "systemd", "exit": 0},
+}
+
+
+@pytest.mark.parametrize(
+    ("phase", "key", "replacement"),
+    [
+        ("inputs", "rootless", 1),
+        ("inputs", "local", False),
+        ("inputs", "uid", True),
+        ("inputs", "store", "9" * 64),
+        ("inputs", "configuration", "a" * 64),
+        ("inputs", "runtime", "other"),
+        ("base", "platform", "linux/arm64"),
+        ("base", "base", "b" * 64),
+        ("derived", "recipe", "0" * 64),
+        ("derived", "context", "0" * 64),
+        ("derived", "packages", "0" * 64),
+        ("derived", "repositories", "0" * 64),
+        ("derived", "volumes", ["unknown"]),
+        ("created", "image", "9" * 64),
+        ("created", "container", "3" * 12),
+        ("created", "network", "host"),
+        ("created", "mounts", ["host"]),
+        ("created", "privileged", True),
+        ("created", "namespaces", ["pid"]),
+        ("created", "attempt", "4" * 32),
+        ("lifecycle", "pid1", "unknown"),
+        ("lifecycle", "image", "4" * 64),
+        ("lifecycle", "exit", True),
+    ],
+)
+def test_phase_facts(phase: str, key: str, replacement: object) -> None:
+    """Each normalized fact must be present, correctly typed and unchanged."""
+    expected = _INPUTS.facts(phase, _TICKET.attempt, _OUTPUTS)
+    assert json.dumps(expected[key]) != json.dumps(replacement), (phase, key)
+    ticket = dataclasses.replace(_TICKET, phase=phase)
+    check = inspection.Phase(ticket, "e" * 64)
+    binding = json.loads(ticket.message("facts", os.getpid()))
+    report = _REPORTS[phase]
+    for facts in [report, report | {key: replacement}]:
+        data = json.dumps(
+            [binding, "e" * 64, facts], sort_keys=True, separators=(",", ":")
+        ).encode()
+        with _delivered(data) as channel:
+            if facts is report:
+                check.compare(channel, os.getpid(), expected)
+            else:
+                with pytest.raises(ValueError, match="wrong pilot packet"):
+                    check.compare(channel, os.getpid(), expected)
+
+
+@pytest.mark.parametrize("uid", [0, -1, True, 1.0, 2**32 - 1])
+def test_unknown_engine_owner(uid: object) -> None:
+    """Root and ambiguous engine owners cannot be made valid by repetition."""
+    with pytest.raises(ValueError, match="invalid engine owner"):
+        dataclasses.replace(_INPUTS, uid=typ.cast("int", uid))
+
+
+@pytest.mark.parametrize("empty_first", [False, True])
+def test_conflicting_second_reply(*, empty_first: bool) -> None:
+    """A second reply cannot hide behind an apparently valid first one."""
+    reader, writer = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
+    with reader, writer:
+        writer.sendall(_response())
+        if empty_first:
+            writer.send(b"")
+        writer.sendall(_response(exit=0))
+        writer.shutdown(socket.SHUT_WR)
+        with pytest.raises(ValueError, match="trailing pilot reply"):
+            _EXPECTED.compare(reader, os.getpid())
