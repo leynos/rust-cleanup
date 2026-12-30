@@ -159,3 +159,14 @@ passed 133 each. Version 1.100.1 passed 145 with two skips. The negative
 control passed and stable drift skipped. No EP-M4 rebuild cases were included.
 This final receipt changes only the plans. Formal review and required checks
 remain separate.
+
+## Review 8215232270 and shared harness documentation
+
+The source assessment covers the EP-M3 histories and survival cases. The
+programme fault map above still applies. The module documentation check found
+that attempt_support describes only the attempt itself. Explain ORDER as the
+independent operation sequence, Disturbed as the injection boundary, the
+production guard and relisting, and the two meanings of the captured list. Do
+not change the shared test API. Reconcile the PR126 exception wording at the
+same time. Compare executable statements and run the focused histories and
+property tests before repeating all seven local gates and hosted review.
