@@ -178,6 +178,9 @@ def test_controller_references_cannot_grant_new_authority(
     task: Path, intent: dict, *, is_recovery: bool
 ) -> None:
     """Released references and expired recovery contexts cannot begin a fixture."""
+    if is_recovery:
+        with journal.controller(task, _now) as initial:
+            assert not initial.pending(), "unexpected initial history"
     clock = NOW + dt.timedelta(days=3) if is_recovery else NOW
     with contextlib.ExitStack() as stack:
         owned = stack.enter_context(

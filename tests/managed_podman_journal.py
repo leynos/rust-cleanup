@@ -35,6 +35,13 @@ _RETIREMENTS = ("retired.json", *(f"retired-{index}.json" for index in range(1, 
 _FILES = frozenset({"intent.json", "created.json", "container.id", *_RETIREMENTS})
 
 
+class Binding(typ.NamedTuple):
+    """Keep a live case's history across openings without carrying authority."""
+
+    descriptor: int
+    expected: dict[str, set[str]]
+
+
 def _regular(path: Path) -> os.stat_result:
     """Read metadata for owned, unredirected evidence before reading or locking.
 
@@ -87,6 +94,7 @@ class _Journal:
         self.is_recovery = recovery
         self.clock = clock
         self.confirmed: set[str] = set()
+        self.expected: dict[str, set[str]] = {}
 
     def _require_held(self) -> None:
         """Refuse released references and substituted task directories."""
@@ -114,15 +122,25 @@ class _Journal:
         with os.scandir(self.root) as entries:
             names = [entry.name for entry in itertools.islice(entries, _ATTEMPTS + 3)]
         require(len(names) <= _ATTEMPTS + 2, "pilot journal inventory overflow")
+        require(self.confirmed.issubset(names), "missing confirmed attempt")
+        require(self.expected.keys() <= set(names), "missing historical attempt")
         pending = []
         for name in sorted(set(names) - {"scratch.toml", "controller.lock"}):
             require(re.fullmatch(r"[0-9a-f]{32}", name), "unknown pilot journal entry")
             directory = self.root / name
             _value, digest = self._read_intent(name)
-            if (directory / "created.json").exists():
+            if os.path.lexists(directory / "created.json"):
                 original, _ = _read(directory / "created.json")
                 contract.created(original, name, digest)
                 self._retirements(directory, original)
+            else:
+                require(
+                    name not in self.confirmed
+                    and not any(
+                        os.path.lexists(directory / item) for item in _RETIREMENTS
+                    ),
+                    "retirement without creation",
+                )
             if name not in self.confirmed:
                 pending.append(name)
         return tuple(pending)
@@ -140,9 +158,11 @@ class _Journal:
         directory = self.root / attempt
         identity(directory, private=True)
         entries = bounded_reads.scan_entries(directory, len(_FILES) + 1)
-        require(
-            {entry.name for entry in entries} <= _FILES, "unknown pilot attempt entry"
-        )
+        names = {entry.name for entry in entries}
+        require(names <= _FILES, "unknown pilot attempt entry")
+        expected = self.expected.setdefault(attempt, set())
+        require(expected <= names, "missing historical record")
+        expected.update(names)
         value, digest = _read(directory / "intent.json")
         contract.intent(value)
         require(value["attempt"] == attempt, "different pilot attempt identity")
@@ -152,6 +172,8 @@ class _Journal:
         """Sync the original writing descriptor; preserve any failed record."""
         self._require_held()
         identity(directory, private=True)
+        # A failed sync cannot prove that this generation was never used.
+        self.expected.setdefault(directory.name, set()).add(name)
         record(directory / name, value, should_sync=True)
 
     def _retirements(self, directory: Path, original: dict) -> None:
@@ -161,6 +183,20 @@ class _Journal:
             if os.path.lexists(directory / name):
                 retired, _ = _read(directory / name)
                 contract.retirement(retired, original)
+
+    def require_capacity(self, attempts: cabc.Iterable[str]) -> None:
+        """Reserve no credit across calls. Recheck every historical attempt."""
+        self._require_held()
+        for attempt in attempts:
+            directory = self.root / attempt
+            require(
+                any(
+                    key not in self.expected[attempt]
+                    and not os.path.lexists(directory / key)
+                    for key in _RETIREMENTS
+                ),
+                "pilot history exhausted: retirement generations exhausted",
+            )
 
     def begin(self, value: dict) -> str:
         """Publish durable intent before an operation can create an object.
@@ -173,6 +209,7 @@ class _Journal:
         self._require_held()
         require(not self.pending(), "unresolved pilot creation")
         require(not self.is_recovery, "pilot recovery cannot admit work")
+        self.require_capacity(self.confirmed)
         _lease(self.root, self.clock(), recovery=False)
         # Leave no new intent beyond the bounded history a restart can inspect.
         with os.scandir(self.root) as entries:
@@ -201,6 +238,8 @@ class _Journal:
         must freshly establish creator quiescence and original-object absence.
         """
         self.confirmed.discard(attempt)
+        # Validate siblings too. Pending attempts can be confirmed in any order.
+        self.pending()
         _value, digest = self._read_intent(attempt)
         directory = self.root / attempt
         original, _ = _read(directory / "created.json")
@@ -210,7 +249,10 @@ class _Journal:
         retired = original | {"absent": absent, "quiescent": quiescent}
         contract.retirement(retired, original)
         available = [
-            name for name in _RETIREMENTS if not os.path.lexists(directory / name)
+            name
+            for name in _RETIREMENTS
+            if name not in self.expected[attempt]
+            and not os.path.lexists(directory / name)
         ]
         require(available, "pilot retirement generations exhausted")
         self._write(directory, available[0], retired)
@@ -243,7 +285,11 @@ def _lease(root: Path, now: dt.datetime, *, recovery: bool) -> None:
 
 @contextlib.contextmanager
 def controller(
-    root: Path, clock: cabc.Callable[[], dt.datetime], *, recovery: bool = False
+    root: Path,
+    clock: cabc.Callable[[], dt.datetime],
+    *,
+    recovery: bool = False,
+    original: Binding | None = None,
 ) -> cabc.Generator[_Journal]:
     """Acquire real exclusion and refuse expired or unresolved admission.
 
@@ -266,7 +312,14 @@ def controller(
     descriptors = [
         os.open(
             lock,
-            os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK,
+            (
+                os.O_RDONLY
+                if recovery or original is not None
+                else os.O_CREAT | os.O_RDWR
+            )
+            | os.O_NOFOLLOW
+            | os.O_CLOEXEC
+            | os.O_NONBLOCK,
             0o600,
         )
     ]
@@ -277,7 +330,16 @@ def controller(
         require(
             acquired is LeaseStatus.ACQUIRED, "pilot controller busy or unavailable"
         )
+        if original is not None:
+            require(
+                os.path.samestat(
+                    os.fstat(original.descriptor), os.fstat(descriptors[0])
+                ),
+                "different original controller lock",
+            )
         owned = _Journal(root, descriptors, clock, recovery=recovery)
+        if original is not None:
+            owned.expected = original.expected
         owned.pending()
         yield owned
     finally:

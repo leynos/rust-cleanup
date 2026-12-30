@@ -227,9 +227,70 @@ def test_exhausted_generations_revoke_prior_confirmation(
         for _ in range(8):
             owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
         with pytest.raises(ValueError, match="generations exhausted"):
+            owned.begin(_another(intent))
+        with pytest.raises(ValueError, match="generations exhausted"):
             owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
         with pytest.raises(ValueError, match="unresolved"):
             owned.begin(_another(intent))
     assert len(list((task / TOKEN).glob("retired*.json"))) == 8, (
         "history was overwritten"
     )
+
+
+@pytest.mark.parametrize("created", [False, True])
+def test_retirement_requires_live_creation_record(
+    task: Path, intent: dict, *, created: bool
+) -> None:
+    """Never interpret a stray retirement or lost creation as usable history."""
+    with journal.controller(task, _now) as owned:
+        directory = task / owned.begin(intent)
+        if created:
+            owned.created(TOKEN, OBJECT)
+            owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
+            (directory / "created.json").unlink()
+        else:
+            (directory / "retired-4.json").write_bytes(b"{}")
+        reason = "missing historical record" if created else "without creation"
+        with pytest.raises(ValueError, match=reason):
+            owned.pending()
+
+
+def test_missing_confirmed_attempt_refuses_admission(task: Path, intent: dict) -> None:
+    """Losing the directory must not free another generation in a live journal."""
+    with journal.controller(task, _now) as owned:
+        owned.begin(intent)
+        owned.created(TOKEN, OBJECT)
+        owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
+        (task / TOKEN).rename(task.parent / "moved")
+        with pytest.raises(ValueError, match="missing confirmed"):
+            owned.begin(_another(intent))
+
+
+@pytest.mark.parametrize("lost", ["record", "attempt", "intact"])
+def test_confirmation_checks_other_attempts(
+    task: Path, intent: dict, lost: str
+) -> None:
+    """Pending siblings may be confirmed in either order, missing ones may not."""
+    with journal.controller(task, _now) as owned:
+        first = owned.begin(intent)
+        owned.created(first, OBJECT)
+        owned.retired(first, OBJECT, absent=True, quiescent=True)
+        second = owned.begin(_another(intent))
+        owned.created(second, OBJECT)
+    with journal.controller(task, _now) as fresh:
+        if lost == "intact":
+            pending = {first, second}
+            assert set(fresh.pending()) == pending, "inherited a confirmation"
+            for token in (second, first):
+                fresh.retired(token, OBJECT, absent=True, quiescent=True)
+                pending.remove(token)
+                assert set(fresh.pending()) == pending, "incorrect pending history"
+            return
+        if lost == "record":
+            (task / first / "retired.json").unlink()
+        else:
+            (task / first).rename(task.parent / "lost")
+        with pytest.raises(ValueError, match="missing"):
+            fresh.retired(second, OBJECT, absent=True, quiescent=True)
+        assert not (task / second / "retired.json").exists(), "wrote a confirmation"
+        assert second not in fresh.confirmed, "accepted incomplete history"

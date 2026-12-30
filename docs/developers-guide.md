@@ -2256,3 +2256,39 @@ then closes and synchronizes the containing directory. Preserve any failure; a
 later successful sync is not writeback recovery. Default packet callers keep
 their existing write policy. This qualification-only enhancement introduces no
 product dependency or generic container framework.
+
+The test-only module `managed_podman_session` derives the shared recovery
+parent from Git's absolute common directory. Its cooperating launchers hold a
+directory lock and reserve an exclusive session marker. A live bootstrap
+capability requires the original handles and successful synchronization. There
+is no cold reconstruction from anchor bytes. The inventory binds registered
+store directories and checks for overlaps. It assumes one trusted
+administrative inventory. The current code permits one case and cannot yet
+transfer custody to another case.
+
+The companion `managed_podman_phases` module consumes each in-memory step
+before the operation. It binds the resulting observation digest or full ID to
+the previous receipt and journal intent. A failed step remains spent.
+Rechecking a complete prefix cannot prove engine absence or retire a worker.
+Only the eventual fixed pilot composition may supply those observations. These
+helpers are for disposable fixture qualification only. The current CLI still
+refuses to dispatch an engine.
+
+The pilot metadata tests keep the bootstrap anchor and preallocated controller
+lock pinned through the live case. Only the bootstrap creates that lock for a
+session. A later pending-token inspection opens the existing lock read-only,
+retains exclusion and checks both identities. It tolerates lease expiry and
+exhausted confirmation slots but cannot confirm a retirement. Missing or
+malformed history fails inspection. Inventory uses the coordinator's current
+mount table and checks disjoint roots across the complete store list. This
+observation cannot guarantee that a worker sees the same mounts. Worker
+isolation and independent physical verification remain prerequisites.
+
+The pilot's administrative provisioner must separately supply a private session
+directory with a single-use file named `first-use` containing `initial` and a
+newline. A coordinator consumes this grant under exclusion and synchronizes the
+directory before publishing its session marker. Never replace the grant on
+restart. Losing a marker cannot establish first use. Check every historical
+retirement budget again immediately before recording an intent, even when the
+controller is still held. An orphan retirement is invalid evidence and cannot
+turn into a confirmation.
