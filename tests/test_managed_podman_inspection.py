@@ -360,3 +360,37 @@ def test_matching_incomplete_ticket_is_refused(field: str) -> None:
         pytest.raises(ValueError, match=r"incomplete inspection|wrong pilot phase"),
     ):
         inspection.Phase(ticket, "e" * 64).compare(channel, pid, facts, _TURN)
+
+
+_IDENTITIES = ("source", "attempt", "invocation", "intent")
+
+
+@pytest.mark.parametrize(
+    "field",
+    [*_IDENTITIES, "previous", "engine", "store", "image", "container"],
+)
+@given(offset=st.integers(0, 63), invalid=st.sampled_from(("G", "A", "-", "\n")))
+def test_query_identity(field: str, offset: int, invalid: str) -> None:
+    """A short, long or malformed identity cannot enter a query."""
+    ticket = field in _IDENTITIES
+    original = getattr(_TICKET if ticket else _EXPECTED, field)
+    index = offset % len(original)
+    malformed = original[:index] + invalid + original[index + 1 :]
+    label = {"invocation": "worker", "source": "source", "attempt": "attempt"}
+    message = "incomplete inspection " + label.get(field, "pin")
+    for value in (original[:index], original + original[: index + 1], malformed):
+        if ticket:
+            changed = dataclasses.replace(_TICKET, **{field: value})
+            with pytest.raises(ValueError, match=message):
+                dataclasses.replace(_EXPECTED, ticket=changed)
+        else:
+            with pytest.raises(ValueError, match=message):
+                dataclasses.replace(_EXPECTED, **{field: value})
+
+
+def test_query_rejects_creation() -> None:
+    """An otherwise valid creation ticket belongs to another phase."""
+    with pytest.raises(ValueError, match="wrong inspection phase"):
+        dataclasses.replace(
+            _EXPECTED, ticket=dataclasses.replace(_TICKET, phase="created")
+        )

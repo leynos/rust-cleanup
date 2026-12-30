@@ -61,13 +61,36 @@ passed with 4,685 tests, 781 skips and 16 snapshots. CI 52730741840, Act
 8217943626 found two remaining checks. Keep EP-P2 open pending their resolution
 and the separate architecture review.
 
-- [ ] Supply a self-consistent packet and expected ticket with an incomplete
+- [x] Supply a self-consistent packet and expected ticket with an incomplete
   source, attempt, intent, invocation or foreign phase. Establish acceptance
   before repair. Reuse Query's three identity checks and intent check in one
   module-local function for both comparisons. Keep the phase sets distinct. No
   live authority or fallback is added.
-- [ ] With two accepted releases, independently hash the exact bytes sent.
+- [x] With two accepted releases, independently hash the exact bytes sent.
   Compare each digest and require them to differ. Hashing just the JSON in a
   private copy must fail between passes. Repeat direct and inventory checks,
   CodeScene, seven gates and hosted review before adoption into PR151. Retain
   the earlier candidate if valid worker tickets cease to match.
+
+### EP-P4. Challenge each independent inspection input
+
+At 96608e8a all five incomplete but matching tickets were accepted before
+repair. After the repair 78 focused cases and all seven gates passed with 4,690
+tests, 781 skips and 16 snapshots. The digest omission failed the valid control
+between passes. All three hosted jobs passed. Review 8218784639 confirmed both
+corrections. PR151 retained both packet files unchanged in its rehearsal. Keep
+EP-P2 open for the final scope and review check.
+
+The saved testing checks request coverage of Query itself. A phase comparison
+can pass its controls while a Query constructor silently omits the shared
+check. An invalid expected value must be rejected before any channel read. Keep
+the existing packet tests and the known short container example.
+
+- [ ] Generate a wrong width and a non-hexadecimal character independently
+  for each ticket identity and pin. Keep other fields valid. Include a foreign
+  phase. Check the specific refusal. Update the inventory. Limit the change to
+  37 test lines in the existing module.
+- [ ] Remove only the Query ticket check, then omit one pin and the phase
+  check separately in private copies. Each must fail its own control between
+  passes. Repeat packet tests, inventory, CodeScene, seven gates and review.
+  Restore the previous tests on a protocol change. No new runtime or pilot.

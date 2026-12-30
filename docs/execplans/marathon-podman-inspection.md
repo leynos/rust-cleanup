@@ -389,7 +389,7 @@ independent packet oracle when merging that branch into this one. Recount both
 scopes against their actual parents. This costs another gate cycle but
 preserves the live release and interruption controls within budget.
 
-- [ ] Use the existing series fixture and exchange module. After the real
+- [x] Use the existing series fixture and exchange module. After the real
   creation exchange returns, change one digit of its digest. The original
   admission must disagree. Require the spent chain and series, pending intent,
   neither creation record, no next phase and no further dispatch. Remove the
@@ -414,3 +414,19 @@ snapshots. The next join takes the packet comparison and its direct tests
 unchanged from PR156 at 96608e8a97c3f6add47bc2f584dd5319347d359c. All 132
 focused cases passed. Removing admission equality still failed the altered
 reply case between passes. The net Python change remains 1,124 lines.
+
+### EP-I9 independent query checks
+
+At 80ac4e4f all seven gates passed with 4,734 passes, 781 skips and 16
+snapshots. Independent verification of installed run 52740004852 covered 793
+committed inputs, 17 native cases, seven controls and 160 Cargo commands. The
+comparison base was 96608e8a. The workflow used parent 8af693cd, which changed
+only the plan. The first check required the two to agree and failed. Checking
+each independently against its own reference succeeded. Neither the installed
+packet nor review 8219347396 qualifies a managed launch.
+
+Join PR156 at b51016f6. Keep the packet implementation and tests unchanged from
+that parent. The inventory now includes 130 generated functions. All 142
+focused cases passed. Omitting creation equality again failed only the altered
+case between passes. The remaining diff still adds 1,147 Python lines and
+removes 23. Keep EP-I4 open for hosted results and final review.
