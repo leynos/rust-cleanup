@@ -99,3 +99,24 @@ already observed the change. Preserve it without another lookup.
   generated histories, CodeScene and seven gates before joining PR130. Original
   source equivalence applies to EP-U1 only. The caller must adopt this repair.
   No change to global selection or recovery policy follows.
+
+### EP-U4. Distinguish an absent unit from an absent handle
+
+Review 8218109798 accepted the EP-U3 correction at 2b8d18a1. Both mapping
+faults had allowed the release group to run. After repair all 35 focused tests
+and seven gates passed with 3,414 tests, 743 skips and six snapshots. The
+initial PR130 integration passed its 97 focused tests. Review identified two
+additional controls. No change of runtime policy is needed.
+
+- [ ] Attempt with an acquired release-only handle. Require release once,
+  no guard and an unknown lease reason for every position. An absent attribute
+  cannot be replaced with the requested unit. Make that substitution in a
+  private copy and require the new test to fail.
+- [ ] First stop the target for an active build. Resolve another position
+  to a different unit, then restore its original mapping. Check all three
+  reasons, one guard and no removal. Overwriting the first reason must fail
+  between passing runs. Keep the existing narrow-profile control.
+- [ ] Expand the module description to record both stop scopes and which
+  component owns selection. Recheck CodeScene, seven gates and hosted review.
+  Preserve the previous receipt if either fault is missed. Do not repeat the
+  downstream join while the predecessor is under review.
