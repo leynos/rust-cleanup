@@ -1250,7 +1250,7 @@ repeated sweep token never reuses a file; a numeric suffix keeps each sweep's
 byte cap independent. Receipts never contain command lines, environment values,
 or exception text. Exported telemetry keeps path-free counters, including
 `protected_lease_held`, `protected_lease_unknown`, and
-`protected_path_replaced`.
+`protected_path_replaced`, and `protected_lease_custody_pending`.
 
 ### Deploy and rehearse
 
@@ -1417,12 +1417,13 @@ The managed launcher has its own reference:
 rust-cleanup-lease [OPTIONS] -- COMMAND [ARG ...]
 ```
 
-| Option            | Purpose                                                                                         |
-| ----------------- | ----------------------------------------------------------------------------------------------- |
-| `--help`, `-h`    | Display the installed launcher's help.                                                          |
-| `--no-wait`       | Refuse when the cleaner holds an exclusive lease instead of waiting.                            |
-| `--print-units`   | Print the resolved lease units and exit without running the command.                            |
-| `--refusal-fd FD` | Write one bounded `refusal=<class>` line to this writable descriptor when the launcher refuses. |
+| Option               | Purpose                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| `--help`, `-h`       | Display the installed launcher's help.                                                          |
+| `--lease-handoff v1` | Require the trusted direct adapter custody protocol before writers start.                       |
+| `--no-wait`          | Refuse when the cleaner holds an exclusive lease instead of waiting.                            |
+| `--print-units`      | Print the resolved lease units and exit without running the command.                            |
+| `--refusal-fd FD`    | Write one bounded `refusal=<class>` line to this writable descriptor when the launcher refuses. |
 
 The launcher exits 0 for success, the workload's status when it ran, 2 for a
 refusal before the workload started, and the shell's 126 or 127 statuses for an

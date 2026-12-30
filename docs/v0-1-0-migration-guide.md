@@ -79,3 +79,22 @@ Importing the name from `rust_cleanup`, `rust_cleanup.cleanup`, or
 `scan.complete` before relying on `scan.targets`. The
 [users' guide](users-guide.md#migrating-from-find_target_dirs) gives the
 replacement and the errors raised by the removed import paths.
+
+## Opt in to supervised lease custody
+
+Upgrade cleaners before enabling `rust-cleanup-lease --lease-handoff v1`.
+Verify the directly invoked adapter and supervisor together against the
+[contained, uncached v1 agreement](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody).
+Legacy invocation without the option retains inherited process-lifetime leases.
+
+The strict launcher refuses incompatible offers before starting writers. After
+custodian loss, pending links protect outputs against upgraded cleaners,
+although kernel locks may be gone. An older cleaner cannot be assumed to honour
+those links. Detached and shared-cached writers remain outside the v1 scope.
+
+For rollback, disable new strict launches and drain all custody before
+replacing the adapter or custodian implementation. Verify that pending links
+and running writers have retired. The
+[supervised lease trial](users-guide.md#trial-supervised-leases) describes
+matched trials and operator checks. Mixed-version deployment remains a separate
+qualification requirement.

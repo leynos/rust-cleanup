@@ -1505,6 +1505,14 @@ the existing lease acquisition path.
 
 ### Custody implementation boundaries
 
+Custody start-up classifies the inherited offer at the launcher boundary and
+passes that classification through preflight and custody creation. Direct
+callers of `start_custodian` supply an already parsed `OfferKind`. The adapter
+validates descriptor numbers before process creation. Pure custody policy
+decides provenance, cardinality and uniqueness. Descriptor inheritance uses
+explicit legacy-all and strict-distinct policies. The strict start helper
+releases leases and reports refusal before diagnostics.
+
 The ratified contained, uncached v1 path separates offer compatibility in
 `custody_policy.py` from environment translation in `custody_protocol.py`. The
 launcher composes an offer before replacing itself. Only the custodian uses
@@ -1518,22 +1526,24 @@ descriptor closed. On success it returns the open events handle to the
 custodian. `lease_custody.py` owns process supervision. `custody_scope.py`
 validates and polls the original events handle, and `custody_fences.py` creates
 persistent links before the `armed` acknowledgement. `custody_environment.py`
-supplies kernel operations for deterministic tests. `custody_process.py` groups
-the injectable fork, session, descriptor-discovery and diagnostic operations
-used by the supervisor.
+supplies kernel operations for deterministic tests. `custody_diagnostics.py`
+defines the bounded diagnostic vocabulary and selects journal priority.
+`custody_process.py` groups the injectable fork, session, descriptor-discovery
+and diagnostic operations used by the supervisor.
 
-Pass a `CustodyProcess` to `lease_launcher.main` to replace the reporter once.
-The launcher reports a failed custody start only after releasing the leases and
-writing the requested refusal marker. The custodian passes the same reporter
-into scope waiting and fence preparation cleanup. Kernel operations have no
-separate diagnostic sink. `CustodyProcess.notice` is the custodian-local safe
-reporting boundary: an `OSError` from its reporter cannot strand verified
-empty-scope fences or replace an original persistence error. It delegates to
-the same injected reporter, without swallowing programmer errors or process
-interruption. Reuse this boundary for custody lifecycle notices; do not create
-another logging port. The receiver-local `_close_rights` helper aggregates
-close attempts separately from primary validation errors; the existing fence
-cleanup helper aggregates path removals and does not own received rights.
+Pass a `CustodyProcess` through `LaunchDependencies` to `lease_launcher.main`
+to replace the reporter once. The launcher reports a failed custody start only
+after releasing the leases and writing the requested refusal marker. The
+custodian passes the same reporter into scope waiting and fence preparation
+cleanup. Kernel operations have no separate diagnostic sink.
+`CustodyProcess.notice` is the custodian-local safe reporting boundary: an
+`OSError` from its reporter cannot strand verified empty-scope fences or
+replace an original persistence error. It delegates to the same injected
+reporter, without swallowing programmer errors or process interruption. Reuse
+this boundary for custody lifecycle notices; do not create another logging
+port. The receiver-local `_close_rights` helper aggregates close attempts
+separately from primary validation errors; the existing fence cleanup helper
+aggregates path removals and does not own received rights.
 
 The supervisor owns placement and launch gating. The custodian owns registry
 locks and fences. An uncertain read or failed acknowledgement never authorizes
@@ -1620,15 +1630,18 @@ assertion or qualify native Cargo, detached work or the combined successor.
 Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
 `prepare_inherited_descriptors`. Both names identify changes to descriptor
 inheritability. The existing `inherited_descriptors` name remains available for
-legacy callers and also changes inheritance flags. Each preparation function
-fixes its policy, so a caller cannot override the selected mode through a
-keyword argument. `start_custodian` validates once and reports a
-`CustodianStart` endpoint or bounded failure. Protocol constants and envelope
-translation belong to `custody_protocol`. `lease_batch.acquire_all` returns an
-`Acquisition` with one stored `AcquisitionOutcome` for success and refusal. Its
-legacy `status` and three-value unpacking view derive from that outcome without
-storing a second collision flag. `lease_batch.release_all` releases held leases
-in reverse acquisition order, including partial batches unwound after refusal.
+legacy callers and also changes inheritance flags. The two named preparation
+functions supply selection callbacks to the shared rollback transaction. Strict
+preparation owns a fresh device/inode identity set for each offer. Its callback
+selects only the first descriptor per identity. Legacy preparation selects
+every descriptor without allocating that set or querying file identity.
+`start_custodian` validates once and reports a `CustodianStart` endpoint or
+bounded failure. Protocol constants and envelope translation belong to
+`custody_protocol`. `lease_batch.acquire_all` returns an `Acquisition` with one
+stored `AcquisitionOutcome` for success and refusal. Its caller reads `outcome`
+and `leases` directly, without storing a second collision flag.
+`lease_batch.release_all` releases held leases in reverse acquisition order,
+including partial batches unwound after refusal.
 
 `DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
 operations extend that port with persistence and waiting. Tests use the shared
@@ -1648,12 +1661,66 @@ Failed cleanup leaves its remaining pending links visible to the cleaner's
 
 `lease_preflight.inspect_preflight` returns a read-only refusal decision.
 `lease_launcher.main` owns marker reporting. Embedded callers and tests can
-pass an explicit environment and a `CustodyProcess` through the `process`
-parameter. The launcher binds that process to `lease_custody.start_custodian`
-with `functools.partial`. The execution record carries the resulting callable
-into the strict path and uses `process.report` for diagnostics. `_run_strict`
-and `_run_legacy` own their separate startup responsibilities. Unknown scope
-state continues to retain custody until emptiness can be established.
+pass an explicit environment and `LaunchDependencies` through the
+`dependencies` parameter. This composes independent custody supervision and
+workload execution callbacks. Both strict and legacy modes use that workload.
+The launcher records the classified `OfferKind` in its execution record and
+binds the process into its starter. The starter consumes that kind, the
+directory and lock descriptors. `lease_custody.start_custodian` accepts only an
+`OfferKind`; callers decode environment fields at the protocol boundary.
+
+`lease_strict_start.start_strict` receives `StartPorts` and returns a
+`StartOutcome` containing either a channel or a refusal status. It completes
+refusal and lease release before attempting diagnostic delivery. Its
+`run_strict` executes only with a channel. `bind_starter` binds process effects
+without importing the launcher at runtime. The launcher supplies its refusal
+callback and workload starter at composition. `run_strict` receives command,
+environment and marker descriptor in `StrictWorkload`, with held locks supplied
+explicitly, without depending on the launcher's private execution record.
+`StartPorts.workload` executes only after custody accepts the channel. The
+embedding `main(dependencies=...)` workload port allows a caller to inspect
+that boundary without replacing a module global. Fence preparation, removal and
+scope waiting require explicit kernel and reporting dependencies.
+
+`CustodyProcess` remains the composition bundle for custody process launch,
+descriptor discovery and reporting. It carries no workload starter.
+`CustodyEnvironment` already separates descriptor queries through
+`DescriptorQueries` and adds durable fence operations. These bundles supply the
+custodian transaction together. The fence and scope helpers receive only the
+bundle and reporter they use, so another split would add wiring without
+changing their ownership or lifecycle. `_run_legacy` retains its
+inherited-descriptor startup. Unknown scope state retains custody until
+emptiness is established.
+
+`reclaim.lease_protection_reason` maps refused or missing leases to stable
+receipt reasons for planning, reclamation and leftover cleanup. Each workflow
+retains its own successful acquisition check and reporting effects. Planning
+accepts an ACQUIRED observation; deletion also requires a holder before it can
+proceed. An ACQUIRED status with a missing holder remains protected as unknown.
+
+`lease_launcher` owns argument handling and preflight. `lease_launch_state`
+owns resolved invocation data. `lease_launch_execution` sequences acquisition,
+revalidation and release. `lease_launch_refusal` owns lease release before
+refusal reporting and fallback. `lease_strict_start` and `lease_legacy_start`
+own their respective handoffs. `lease_launch_dependencies` composes their
+independent execution and supervision effects.
+
+`DescriptorQueries` is the accepted port for scope identity, population and arm
+validation. These queries neither publish fences nor schedule polling.
+`CustodyEnvironment` composes writes and waiting for the command lifetime,
+sharing the same original descriptor identities. `_watch` owns the received
+scope handle and pending links through arm, durable publication,
+acknowledgement and verified emptiness. Its helpers separate each step while
+the orchestrator keeps the acknowledgement and failure ordering in one place.
+
+The default installed console-registration test exercises a real custody fork,
+rights transfer and acknowledgement with a synthetic scope identity and an
+injected workload. The opt-in companion test exercises the installed launcher
+script, real Buildlimits scope and real cleaner against equally stale writer
+and control trees. It confirms writer exit before manual fence recovery and
+checks that the kernel lock is free before removing persistent protection. The
+companion checkout is supplied externally, so no reverse dependency pin is
+introduced.
 
 `lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
 interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`

@@ -77,3 +77,6 @@ engineering references.
 The
 [current-producer combined matrix repeat](design/combined-current-producer-matrix-2026-12-28.md)
 records the source-only replay after the repaired producer carry.
+
+- [Strict lease migration](users-guide.md#trial-supervised-leases) describes
+  cleaner-first rollout, matched adapters and rollback after custody drains.

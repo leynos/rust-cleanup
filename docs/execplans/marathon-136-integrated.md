@@ -52,3 +52,16 @@ loss, ambiguous participation or a changed pin. Retire only positively owned
 fixtures after all workers stop and identity checks pass. Never start the
 companion against the host user manager. Carry exact results in the leased
 ledger. Do not infer native qualification from synthetic locks or coverage.
+
+## Review 8209044257
+
+Retain PR103 stream preparation before parsing, byte-preserving unit output,
+marker collision checks, dead diagnostic streams and leased and unleased
+process controls. The incoming descriptor selector fails both repeated-number
+strict cases in the private replay. Retain the PR125 transaction, including
+both initial flag states and attempted restoration on a later failure. Test the
+original registry name even on a busy flock. Check actual pending links with
+the new explicit kernel and reporting arguments in the matrix fixture. An
+injected enum cannot establish physical protection. Keep the combined companion
+barrier and identity checks. Defer execution of that opt-in service fixture to
+Podman.
