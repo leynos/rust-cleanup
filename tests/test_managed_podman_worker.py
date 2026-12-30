@@ -1,12 +1,9 @@
 """Exercise real local peer identities separately from synthetic unit facts."""
 
 import contextlib
-import multiprocessing
 import os
 import signal
-import socket
 import typing as typ
-import uuid
 from pathlib import Path
 from unittest import mock
 
@@ -20,9 +17,12 @@ from managed_podman_phases import Chain
 from test_managed_podman import _now
 from test_managed_podman import intent as intent
 from test_managed_podman import task as task
-from test_managed_podman_channel import _client, _reap
+from test_managed_podman_channel import connect_probe
 from test_managed_podman_inventory import _digest
 from test_managed_podman_inventory import roster as roster
+from test_managed_podman_limits import admitted as admitted
+from test_managed_podman_limits import hierarchy as hierarchy
+from test_managed_podman_limits import release_limits as release_limits
 from test_managed_podman_phases import ORDER
 from test_managed_podman_session import checkout as checkout
 
@@ -30,6 +30,7 @@ from rust_cleanup.custody_policy import ScopePopulation
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    import socket
     from multiprocessing.process import BaseProcess
 
     from managed_podman_session import _Case
@@ -38,6 +39,7 @@ _PROCESS_FIELDS = ("pid", "uid", "start_ticks", "cgroup")
 _UNIT_FIELDS = ("InvocationID", "MainPID", "directory", "effective", "exit", "empty")
 _CHANGES = [*_PROCESS_FIELDS, *_UNIT_FIELDS, "lost", "cancelled"]
 _INVOCATION = "d" * 32
+_OBSERVATION = "e" * 64
 _SNAPSHOT = (
     f"MainPID=123\nInvocationID={_INVOCATION}"
     "\nControlGroup=/fixture\nActiveState=active"
@@ -242,13 +244,21 @@ def _release(
         Propagate refused observations after confirming the worker outcome.
     """
     channel, child = peer
+    if condition == "reply":
+        with pytest.raises(ValueError, match="wrong pilot packet"):
+            pilot.release(channel, operation)
+        child.join(10)
+        assert child.exitcode == 0, "worker did not receive release"
+        assert pilot.spent, "reusable release"
+        assert operation.claimed, "reusable admission"
+        return
     try:
         pilot.release(channel, operation)
     except ValueError:
         child.join(10)
         assert child.exitcode == 11, "released despite stale evidence"
         raise
-    assert condition not in {"stale", "source", "journal", "nested"}, (
+    assert condition not in {"stale", "source", "journal", "nested", "ancestor"}, (
         "released a stale probe"
     )
     with pytest.raises(ValueError, match="spent worker"):
@@ -274,19 +284,24 @@ def _release(
         "journal",
         "nested",
         "digest",
+        "ancestor",
+        "reply",
     ],
 )
 def test_handover(
-    checkout: Path, roster: tuple[Path, Path, dict], intent: dict, condition: str
+    checkout: Path,
+    roster: tuple[Path, Path, dict],
+    intent: dict,
+    release_limits: tuple[str, Path],
 ) -> None:
     """Only acknowledged and positively retired probes may record a phase."""
     with (
         _attempt(checkout, roster, intent) as (case, chain),
         mock.patch.object(limits, "capacity"),
-        mock.patch.object(limits, "worker_capacity"),
         contextlib.ExitStack() as stack,
     ):
         root = chain.root
+        condition, group = release_limits
 
         def run() -> str:
             """Attempt a single probe of an ephemeral process.
@@ -297,51 +312,41 @@ def test_handover(
                 A synthetic digest, accepted only after retirement.
             """
             if condition == "digest":
-                return "e" * 64
+                return _OBSERVATION
             operation = worker.Admission(case, chain, intent["source"], "inputs")
             if condition == "lost":
-                return "e" * 64
+                return _OBSERVATION
             ticket = _ticket(operation, condition)
-            server = stack.enter_context(
-                socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET)
-            )
-            address = b"\0trial-" + uuid.uuid4().hex.encode()
-            server.bind(address)
-            server.listen(1)
-            server.settimeout(15)
-            child = multiprocessing.get_context("spawn").Process(
-                target=_client,
-                args=(address, os.getpid(), ticket),
-                kwargs={"linger": condition == "cancel"},
-            )
-            child.start()
-            try:
-                channel = stack.enter_context(server.accept()[0])
-                pilot, population = _bind(stack, root, child.pid, condition)
-                with pytest.raises(ValueError, match="retirement unknown"):
-                    pilot.retired()
-                if condition == "stale":
-                    roster[0].write_bytes(b"{}")
-                _release(pilot, operation, (channel, child), condition)
-                if condition == "subset":
-                    pilot.boundaries = pilot.boundaries[:1]
-                if condition == "missing":
-                    pilot.boundaries = ()
-                empty = ScopePopulation.EMPTY
-                last = ScopePopulation.POPULATED if condition == "occupied" else empty
-                population.configure_mock(side_effect=[empty, last])
-                return "e" * 64
-            finally:
-                _reap(child)
+            channel, child = connect_probe(stack, ticket, condition)
+            pilot, population = _bind(stack, group, child.pid, condition)
+            with pytest.raises(ValueError, match="retirement unknown"):
+                pilot.retired()
+            if condition == "stale":
+                roster[0].write_bytes(b"{}")
+            _release(pilot, operation, (channel, child), condition)
+            if condition == "subset":
+                pilot.boundaries = pilot.boundaries[:1]
+            if condition == "missing":
+                pilot.boundaries = ()
+            empty = ScopePopulation.EMPTY
+            last = ScopePopulation.POPULATED if condition == "occupied" else empty
+            population.configure_mock(side_effect=[empty, last])
+            return _OBSERVATION
 
         if condition == "ok":
             chain.advance("inputs", run)
             assert tuple(chain.history) == ("inputs",), "missing handover"
         else:
-            refusal = r"pilot|inventory|boundary|retirement unknown"
+            refusal = {
+                "ancestor": "PID headroom",
+                "reply": "unobserved pilot worker",
+            }.get(condition, r"pilot|inventory|boundary|retirement unknown")
             with pytest.raises(ValueError, match=refusal):
                 chain.advance("inputs", run)
             assert chain.spent, "reusable operation"
+            assert chain.held.pending() == (chain.attempt,), "lost pending intent"
+            with pytest.raises(ValueError, match="spent pilot operation"):
+                chain.advance("inputs", run)
             assert not chain.history, "unexpected history"
             assert not list(root.iterdir()), "published uncertain observation"
 
@@ -362,7 +367,7 @@ def test_swallowed_admission(
             """
             with pytest.raises(ValueError, match="different pilot source"):
                 worker.Admission(case, chain, "0" * 40, "inputs")
-            return "e" * 64
+            return _OBSERVATION
 
         with pytest.raises(ValueError, match="unobserved pilot worker"):
             chain.advance("inputs", swallow)

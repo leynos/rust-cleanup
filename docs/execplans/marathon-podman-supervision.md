@@ -175,3 +175,21 @@ source run 4564 tests passed with 810 skips, 16 snapshots and 319 warnings from
 fork in multithreaded processes. Seven gates passed. Keep EP-S3 open for hosted
 review and handover. The command remains closed. No observation here can
 establish actual engine retirement.
+
+## Release-path review 8210815341
+
+The production check and the sibling capacity fixture both passed, but the
+earlier handover test replaced that check. Reuse the synthetic unified tree and
+the actual admission reader. With a real peer ready, consume one spare PID in
+its parent. Dropping the production capacity call now released the peer and
+failed the test. A second peer accepts the release and deliberately closes
+without acknowledgement. The callback catches the transport error and returns a
+digest. Require the pending intent, a spent chain, no publication and refusal
+of a retry. Marking the worker observed before receiving its response failed
+this test. Both planted changes failed between passing controls.
+
+The channel fixture now owns connection setup and registers child teardown
+immediately after starting the peer. Reuse this only in local probe tests. The
+capacity fixture redirects the mount root and retains the production worker
+reader. The focused worker, channel and limit suites passed 55 tests. These
+tests cannot establish real delegation or retirement.

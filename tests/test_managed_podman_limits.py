@@ -1,15 +1,18 @@
 """Discriminate controller headroom from a worker's effective resource caps."""
 
+import functools
 import shutil
 import typing as typ
 from unittest import mock
 
 import managed_podman_limits as limits
+import managed_podman_worker as worker
 import pytest
 from managed_capability_budget import GIB
 from test_managed_capability_budget import hierarchy as hierarchy
 
 if typ.TYPE_CHECKING:
+    import socket
     from pathlib import Path
 
 
@@ -130,3 +133,29 @@ def test_stricter_sibling(
     (sibling / counter).unlink()
     with pytest.raises(ValueError, match="unavailable"):
         limits.worker_capacity(group, 123, root=root)
+
+
+@pytest.fixture
+def release_limits(
+    admitted: tuple[Path, Path], condition: str, monkeypatch: pytest.MonkeyPatch
+) -> tuple[str, Path]:
+    """Retain production worker checks against a synthetic mount.
+
+    Returns
+    -------
+    tuple
+        The release condition and observed unit directory.
+    """
+    _, root = admitted
+    check = functools.partial(limits.worker_capacity, root=root)
+    monkeypatch.setattr(limits, "worker_capacity", check)
+    expect = worker._expect
+
+    def tighten(channel: socket.socket, payload: bytes) -> None:
+        """Remove one spare PID after the controller receives the ready packet."""
+        expect(channel, payload)
+        (root / "parent/pids.current").write_text("17")
+
+    if condition == "ancestor":
+        monkeypatch.setattr(worker, "_expect", tighten)
+    return condition, root / "parent/child"

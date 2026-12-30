@@ -12,6 +12,7 @@ import managed_podman_worker as worker
 import pytest
 
 if typ.TYPE_CHECKING:
+    import contextlib
     from multiprocessing.process import BaseProcess
 
 _INVOCATION = "d" * 32
@@ -23,7 +24,7 @@ def _client(
     controller: int,
     ticket: worker.Ticket = _TICKET,
     *,
-    linger: bool = False,
+    condition: str = "ok",
 ) -> None:
     """Acknowledge only the agreed packet.
 
@@ -35,10 +36,15 @@ def _client(
     with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as channel:
         channel.connect(address)
         try:
+            if condition == "reply":
+                worker._peer(channel, controller)
+                worker._send(channel, ticket.message("ready", os.getpid()))
+                worker._expect(channel, ticket.message("release", os.getpid()))
+                return
             worker.probe(channel, controller, ticket)
         except (OSError, ValueError) as exc:
             raise SystemExit(11) from exc
-    if linger:
+    if condition == "cancel":
         signal.pause()
 
 
@@ -163,3 +169,28 @@ def test_exit_after_send() -> None:
             assert len(observed) == 1, "missing or repeated delivery"
         finally:
             _reap(child)
+
+
+def connect_probe(
+    stack: contextlib.ExitStack, ticket: worker.Ticket, condition: str
+) -> tuple[socket.socket, BaseProcess]:
+    """Start a scoped local worker with a single connected endpoint.
+
+    Returns
+    -------
+    tuple
+        A channel and child kept until the test closes its stack.
+    """
+    server = stack.enter_context(socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET))
+    address = b"\0trial-" + uuid.uuid4().hex.encode()
+    server.bind(address)
+    server.listen(1)
+    server.settimeout(15)
+    child = multiprocessing.get_context("spawn").Process(
+        target=_client,
+        args=(address, os.getpid(), ticket),
+        kwargs={"condition": condition},
+    )
+    child.start()
+    stack.callback(_reap, child)
+    return stack.enter_context(server.accept()[0]), child
