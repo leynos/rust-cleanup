@@ -466,3 +466,27 @@ The second duplication check matched unchanged type imports with a production
 module. Keep both properties in test_root_substitution and reuse the existing
 late-scope fixtures. This leaves the other module unchanged and excludes no
 matches from future checks.
+
+## M4. Separate selected names from direct input
+
+Issue 122 and review 8218438988 require one authoritative name per root.
+Re-resolving after selection could follow a substitution. A caller-controlled
+flag on CleanupRun also lets direct callers skip alias resolution. There are
+two callers of the sweep boundary. Preserve the public signature and route the
+CLI straight to the selected-name function. Both paths must construct the same
+sweep exactly once. Keep the existing walk, lock, lease and reporting sequence.
+No other caller can select an alternate path through run options.
+
+- [ ] Remove the flag and document the selection boundary. Exercise a direct
+  alias, a changed CLI name and empty selection. In a private copy route the
+  CLI through the public entry point. The changed-name test must fail between
+  passes. Preserve original bytes outside the selected roots.
+- [ ] Pass a keyword-only stability predicate through the existing scan
+  checks. Default to the real filesystem check at all three observations.
+  Supply a deterministic predicate only in the synthetic accounting test.
+  Remove its patch of the private predicate. Repeat both generated schedules
+  from M3. Retain the limitation on changes reversed within one walk.
+- [ ] Compare the focused tests before and after, CodeScene and seven ordered
+  gates. Check hosted results and request another assessment of the complete
+  change. Restore the earlier boundary if direct aliases fail or a redirected
+  root receives credit. This change confers no deployment authority.
