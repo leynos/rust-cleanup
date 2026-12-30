@@ -131,7 +131,17 @@ def test_only_matched_retirement_allows_another_attempt(
         assert owned.begin(_another(intent)) == "f" * 32, "fresh confirmation refused"
 
 
-@pytest.mark.parametrize("fault", ["expired", "link", "junk", "partial"])
+@pytest.mark.parametrize(
+    "fault",
+    [
+        "expired",
+        "link",
+        "junk",
+        "partial",
+        "truncated-retirement",
+        "invalid-retirement",
+    ],
+)
 def test_unknown_journal_evidence_refuses_admission(
     task: Path, intent: dict, fault: str
 ) -> None:
@@ -149,7 +159,13 @@ def test_unknown_journal_evidence_refuses_admission(
         case _:
             with journal.controller(task, _now) as owned:
                 attempt = owned.begin(intent)
-            (task / attempt / "intent.json").write_text("{", encoding="ascii")
+                if fault != "partial":
+                    owned.created(attempt, OBJECT)
+                    owned.retired(attempt, OBJECT, absent=True, quiescent=True)
+            name = "intent.json" if fault == "partial" else "retired.json"
+            (task / attempt / name).write_text(
+                "{}" if fault == "invalid-retirement" else "{", encoding="ascii"
+            )
     with (
         pytest.raises(ValueError, match=r"pilot|Expecting"),
         journal.controller(task, _now),
