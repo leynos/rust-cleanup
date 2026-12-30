@@ -241,7 +241,8 @@ def test_retirement_requires_live_creation_record(
             (directory / "created.json").unlink()
         else:
             (directory / "retired-4.json").write_bytes(b"{}")
-        with pytest.raises(ValueError, match="without creation"):
+        reason = "missing historical record" if created else "without creation"
+        with pytest.raises(ValueError, match=reason):
             owned.pending()
 
 

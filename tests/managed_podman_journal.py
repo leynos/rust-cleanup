@@ -35,6 +35,13 @@ _RETIREMENTS = ("retired.json", *(f"retired-{index}.json" for index in range(1, 
 _FILES = frozenset({"intent.json", "created.json", "container.id", *_RETIREMENTS})
 
 
+class Binding(typ.NamedTuple):
+    """Keep a live case's history across openings without carrying authority."""
+
+    descriptor: int
+    expected: dict[str, set[str]]
+
+
 def _regular(path: Path) -> os.stat_result:
     """Read metadata for owned, unredirected evidence before reading or locking.
 
@@ -87,6 +94,7 @@ class _Journal:
         self.is_recovery = recovery
         self.clock = clock
         self.confirmed: set[str] = set()
+        self.expected: dict[str, set[str]] = {}
 
     def _require_held(self) -> None:
         """Refuse released references and substituted task directories."""
@@ -115,6 +123,7 @@ class _Journal:
             names = [entry.name for entry in itertools.islice(entries, _ATTEMPTS + 3)]
         require(len(names) <= _ATTEMPTS + 2, "pilot journal inventory overflow")
         require(self.confirmed.issubset(names), "missing confirmed attempt")
+        require(self.expected.keys() <= set(names), "missing historical attempt")
         pending = []
         for name in sorted(set(names) - {"scratch.toml", "controller.lock"}):
             require(re.fullmatch(r"[0-9a-f]{32}", name), "unknown pilot journal entry")
@@ -149,9 +158,11 @@ class _Journal:
         directory = self.root / attempt
         identity(directory, private=True)
         entries = bounded_reads.scan_entries(directory, len(_FILES) + 1)
-        require(
-            {entry.name for entry in entries} <= _FILES, "unknown pilot attempt entry"
-        )
+        names = {entry.name for entry in entries}
+        require(names <= _FILES, "unknown pilot attempt entry")
+        expected = self.expected.setdefault(attempt, set())
+        require(expected <= names, "missing historical record")
+        expected.update(names)
         value, digest = _read(directory / "intent.json")
         contract.intent(value)
         require(value["attempt"] == attempt, "different pilot attempt identity")
@@ -161,6 +172,8 @@ class _Journal:
         """Sync the original writing descriptor; preserve any failed record."""
         self._require_held()
         identity(directory, private=True)
+        # A failed sync cannot prove that this generation was never used.
+        self.expected.setdefault(directory.name, set()).add(name)
         record(directory / name, value, should_sync=True)
 
     def _retirements(self, directory: Path, original: dict) -> None:
@@ -177,7 +190,11 @@ class _Journal:
         for attempt in attempts:
             directory = self.root / attempt
             require(
-                any(not os.path.lexists(directory / key) for key in _RETIREMENTS),
+                any(
+                    key not in self.expected[attempt]
+                    and not os.path.lexists(directory / key)
+                    for key in _RETIREMENTS
+                ),
                 "pilot history exhausted: retirement generations exhausted",
             )
 
@@ -230,7 +247,10 @@ class _Journal:
         retired = original | {"absent": absent, "quiescent": quiescent}
         contract.retirement(retired, original)
         available = [
-            name for name in _RETIREMENTS if not os.path.lexists(directory / name)
+            name
+            for name in _RETIREMENTS
+            if name not in self.expected[attempt]
+            and not os.path.lexists(directory / name)
         ]
         require(available, "pilot retirement generations exhausted")
         self._write(directory, available[0], retired)
@@ -267,7 +287,7 @@ def controller(
     clock: cabc.Callable[[], dt.datetime],
     *,
     recovery: bool = False,
-    original: int | None = None,
+    original: Binding | None = None,
 ) -> cabc.Generator[_Journal]:
     """Acquire real exclusion and refuse expired or unresolved admission.
 
@@ -310,10 +330,14 @@ def controller(
         )
         if original is not None:
             require(
-                os.path.samestat(os.fstat(original), os.fstat(descriptors[0])),
+                os.path.samestat(
+                    os.fstat(original.descriptor), os.fstat(descriptors[0])
+                ),
                 "different original controller lock",
             )
         owned = _Journal(root, descriptors, clock, recovery=recovery)
+        if original is not None:
+            owned.expected = original.expected
         owned.pending()
         yield owned
     finally:

@@ -342,3 +342,50 @@ def test_missing_session_marker_is_never_first_use(
     with pytest.raises(FileNotFoundError), _session(checkout):
         pass
     assert not marker.exists(), "recreated a session"
+
+
+@pytest.mark.parametrize("lost", ["first", "middle", "last", "all", "directory"])
+def test_lost_generations_cannot_restore_capacity(
+    checkout: Path, intent: dict, lost: str
+) -> None:
+    """Reopening loses confirmation but keeps the full inventory obligation."""
+    with _session(checkout) as live, live.provision(checkout) as case:
+        with case.open() as held:
+            attempt = held.begin(intent)
+            held.created(attempt, cases.OBJECT)
+            for _ in range(8):
+                held.retired(attempt, cases.OBJECT, absent=True, quiescent=True)
+            directory = held.root / attempt
+            if lost == "directory":
+                directory.rename(checkout / "history")
+            else:
+                names = {
+                    "first": ["retired.json"],
+                    "middle": ["retired-4.json"],
+                    "last": ["retired-7.json"],
+                    "all": [path.name for path in directory.glob("retired*.json")],
+                }
+                for name in names[lost]:
+                    (directory / name).unlink()
+                with pytest.raises(ValueError, match="missing"):
+                    held.retired(attempt, cases.OBJECT, absent=True, quiescent=True)
+        with pytest.raises(ValueError, match="missing"):
+            case.pending()
+        with pytest.raises(ValueError, match="missing"), case.open():
+            pass
+
+
+def test_failed_retirement_still_consumes_slot(checkout: Path, intent: dict) -> None:
+    """Losing the failed writer's bytes cannot make its slot reusable."""
+    with _session(checkout) as live, live.provision(checkout) as case:
+        with case.open() as held:
+            attempt = held.begin(intent)
+            held.created(attempt, cases.OBJECT)
+            with (
+                mock.patch.object(os, "fsync", side_effect=OSError("sync failed")),
+                pytest.raises(OSError, match="sync failed"),
+            ):
+                held.retired(attempt, cases.OBJECT, absent=True, quiescent=True)
+            (held.root / attempt / "retired.json").unlink()
+        with pytest.raises(ValueError, match="missing"):
+            case.pending()

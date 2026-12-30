@@ -152,9 +152,10 @@ class _Case:
         self.folder.exclude()
         journal._lease(self.folder.path, owner.clock(), recovery=False)
         self.root = _Held(parent / "podman-pilot-controller", stack)
-        self.anchor, self.pin, self.lock = _prepare(
+        self.anchor, self.pin, lock = _prepare(
             self.folder, self.root, owner.clock, stack
         )
+        self.lock = journal.Binding(lock, {})
         self.verify_anchor()
 
     def verify_anchor(self, *, inspecting: bool = False) -> tuple[int, int]:
