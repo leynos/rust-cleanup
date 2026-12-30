@@ -153,3 +153,23 @@ separate until its updated gates finish.
   move the warning rendering to the existing reporting module and repeat the
   focused and full checks. Keep this refactor under 60 changed production
   lines. Recheck remaining delivery gates after the upstream join.
+
+### EP-R6 prerequisite from the entry-point control
+
+The first note assertions failed eight of twelve cases before repair and all
+twelve passed with the three secondary handlers. The wider suite then failed 20
+cases. Nineteen histories deliberately broke the warning sink and now had an
+extra note. The static entry-point test detected a new dependency from the
+launcher through artefact reporting to the remover. Discard that integration.
+Never weaken the entry-point control.
+
+- [ ] First move the existing preserve_primary context manager unchanged into
+  errors.py. It depends only on contextlib and typing and is shared between
+  independent failure boundaries. Switch all imports directly. Keep this a
+  separate atomic change, with a 70-line Python churn limit. Require identical
+  helper bodies and passing entry-point, interruption and recording tests,
+  CodeScene and gates. No additional command reaches removal.
+- [ ] Reapply the note controls through the neutral import. Include the
+  already broken warning sink in the expected note sequence, keeping each other
+  failure independently observable. Allow another 20 test lines for that
+  adjustment. Repeat all affected suites and gates before adoption.
