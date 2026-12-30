@@ -1994,3 +1994,47 @@ Lock probing lists the target and debug profile. The inventory adds one Python
 listing event per admitted directory. A walk common to all modes can cancel in
 a difference. Preserve the absolute baseline and the injected duplicate test
 together. Partial targets have a separate admission budget.
+
+### Confirm reclamation effects independently
+
+The test-only observer in tests/reclamation_effects.py retains the historical
+pre-syscall audit series from sweep_events. It wraps the actual held-parent
+member-removal boundary and checks the expected inode before the call and name
+absence afterwards, following no links. It attributes confirmations by the
+complete target, profile, layout and hash. A completed disposition needs the
+same independently confirmed member sequence and complete expected entry count.
+`key_of` supplies the shared test identity; reuse it for related observation
+rather than joining hashes alone. Every terminal record is registered at most
+once within the explicit row budget. Duplicate delivery or after-effect
+interruption invalidates qualification. Whole-target timing needs the real
+deleter's success and target-name absence. Neither metric measures freed space
+or asserts that holdings are empty.
+
+Use one observer per disposable invocation and a restoring patch context.
+Unknown metadata, replacement, false completion or an exhausted observation
+budget invalidates positive qualification. The observer never authorizes a
+removal or changes the original exception. Run independent filesystem
+complement checks and fresh lock acquisitions after cancellation and failure.
+Its additional metadata probes have measurable cost; native benchmarks must
+compare instrumentation on and off. These local observations cannot establish
+universal filesystem race freedom or qualify a managed Cargo admission path.
+
+The [observer repair receipt](design/confirmed-effect-observer-2026-12-28.json)
+records source identities and the failing-reference controls. Its child-only
+`tests/audit_effect_probe.py` uses a real kernel refusal, separately from
+pre-call Python faults.
+
+The effect tests share `test_reclamation_effects.held_first_output` for direct
+name-substitution controls. It composes the existing real outer lease, profile
+guard and relisting helper, opens the handwritten first output's parent and
+independently checks release in finally. Its scope is these test fixtures;
+production and ordinary full-group attempts continue using their existing ports.
+
+The effect fixtures share `effect_custody.guarded_effect` only for private
+debug profiles with every certified lock present. Use one restoring context per
+worker process at a time. It samples real shared-lease refusal and profile
+exclusion at the member operation, then checks original lock identities during
+independent reacquisition. The standalone audit child cannot load pytest-bdd
+scenarios. Keep these checks independent of pytest collection and active under
+optimized Python. An interrupted operation or a failed final check invalidates
+publication even if a timing exists.
