@@ -20,6 +20,7 @@ from test_combined_sequence_support import (
     plant,
     released_guards,
     run_observed,
+    sample_reread,
 )
 from test_group_pressure_faults import History
 from test_group_survival_properties import _everything
@@ -352,28 +353,7 @@ def test_interrupt_inside_remover(
 
         return dataclasses.replace(actual, remove=remove)
 
-    usage = History.usage
-    observed = []
-
-    def measure(history: History, mount: Path) -> float:
-        """Sample both claims when the interrupted attempt consumes its reading.
-
-        Returns
-        -------
-        float
-            The original scripted reading, including the initial observation.
-        """
-        if history.reads:
-            status, lease = LeaseRegistry(lab.home / "leases").acquire_shared(
-                target, wait=False
-            )
-            if lease:
-                lease.release()
-            records = tuple(tuple(e.records) for e in executions)
-            observed.append((records, status, states(target / "debug")))
-        return usage(history, mount)
-
-    monkeypatch.setattr(History, "usage", measure)
+    observed = sample_reread(monkeypatch, lab, target, executions)
     with pytest.raises(KeyboardInterrupt) as caught:
         run_observed(lab, bind, (82, 75))
     # Recording failures are secondary to cancellation. Assert after unwinding.
@@ -382,6 +362,7 @@ def test_interrupt_inside_remover(
     assert claims == [LeaseStatus.BUSY, dict.fromkeys(EVERY_LOCK, "free")], observed
     assert caught.value is interrupted, "cancellation replaced"
     ((record,),) = snapshot
+    assert executions[0].records == [record], "changed after measurement"
     assert (record.group.target, record.group.layout) == (target, layout), record
     assert record.reason == "cancelled", record
     assert (

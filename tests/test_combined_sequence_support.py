@@ -10,6 +10,7 @@ from attempt_support import ORDER
 from matrix_attempts import adapt
 from profile_guard_support import EVERY_LOCK, REQUIRED, states
 from relisting_support import write_unit
+from test_group_pressure_faults import History
 from test_group_survival_properties import _everything
 from test_mixed_policy import DAY, NOW
 
@@ -25,6 +26,7 @@ if typ.TYPE_CHECKING:
     from test_mixed_policy import Lab, Readings
 
     from rust_cleanup import artefact_vocabulary, lease_handle
+    from rust_cleanup.artefact_contracts import GroupDisposition
 
 
 def plant(
@@ -184,3 +186,41 @@ def observe_executions(
     factory = adapt(group_execution.GroupExecution, capture)
     monkeypatch.setattr(group_execution, "GroupExecution", factory)
     return executions
+
+
+def sample_reread(
+    monkeypatch: pytest.MonkeyPatch,
+    lab: Lab,
+    target: Path,
+    executions: list[group_execution.GroupExecution],
+) -> list[tuple[tuple[tuple[GroupDisposition, ...], ...], LeaseStatus, dict[str, str]]]:
+    """Freeze the records and both lock observations during each usage reread.
+
+    Returns
+    -------
+    list
+        Samples captured before command unwinding can change the record list.
+    """
+    usage = History.usage
+    observed = []
+
+    def measure(history: History, mount: Path) -> float:
+        """Sample both claims when the interrupted attempt consumes its reading.
+
+        Returns
+        -------
+        float
+            The original scripted reading, including the initial observation.
+        """
+        if history.reads:
+            status, lease = LeaseRegistry(lab.home / "leases").acquire_shared(
+                target, wait=False
+            )
+            if lease:
+                lease.release()
+            records = tuple(tuple(e.records) for e in executions)
+            observed.append((records, status, states(target / "debug")))
+        return usage(history, mount)
+
+    monkeypatch.setattr(History, "usage", measure)
+    return observed
