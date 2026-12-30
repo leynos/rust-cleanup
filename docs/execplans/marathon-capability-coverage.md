@@ -1,8 +1,9 @@
 # Qualify retired capability CLI under coverage Python
 
-Status: ASSESSMENT REPAIR IN PROGRESS; prior candidate locally/hosted
-qualified. Roadmap 3.2.3 qualification repair. Comparison base:
-b1b0f7e8a72b52982159a0450d92219443812330 (PR142).
+Roadmap 3.2.3 qualification repair. The original PR142 comparison base was
+b1b0f7e8a72b52982159a0450d92219443812330. The current parent is
+a3208dee54403044ad563bdd49b4ddb16503625a. Preserve prior evidence against its
+own inputs.
 
 ## Purpose and context
 
@@ -82,7 +83,7 @@ for child processes merely because the parent runs under a coverage Python.
 - [x] EP-C1 independent challenge 8191372655 reconciled before implementation.
 - [x] EP-C2 local repair and bounded negative controls.
 - [x] EP-C2 prior candidate 249 hosted checks pass, with the limitations below.
-- [ ] EP-C2 final candidate-bound assessment and review reconciliation.
+- [x] EP-C2 final candidate-bound assessment and review reconciliation.
 
 ## Surprises & discoveries
 
@@ -214,3 +215,50 @@ instrumentation warning. No physical/native/installed qualification follows.
 
 Revision 2026-12-29: record exact-prefix implementation and repeated controls;
 final whole-plan assessment and review reconciliation remain open.
+
+## Repeat coverage after the custody and installed harness joins
+
+- [x] EP-C1. Hosted CI 52708597382 on the joined parent failed the same
+  three command assertions under coverage Python. Review 8192975667 already
+  assessed the correction at ca1e6276. Neither the installed command nor its
+  managed adapters changed in the parent update. The rehearsal leaves only the
+  original test, snapshot and plan differences.
+- [x] EP-C2. Join the current PR142 checkpoint without rewriting either
+  branch. Verify exact source and snapshot equality against ca1e6276. Require
+  all four CLI partitions under both project and alternate prefixes including
+  the mismatched interpreter control. Retain the copied child traps and the
+  same terminal refusals. Do not use physical accounts, services or a relaxed
+  interpreter guard. Stop on any unexpected command.
+- [x] EP-C3. Run the seven gates as before. Require new hosted coverage and
+  ordinary installed recovery separately. Check the exact joined head and renew
+  review before integration. Preserve the previous failed parent evidence.
+  Revert the join on a changed execution boundary.
+
+The joined candidate retains the test and snapshot bytes from ca1e6276. Four
+partitions and three snapshots passed under the project interpreter. An initial
+alternate environment exposed dependencies only via PYTHONPATH, which isolated
+Python ignores. All four failed before the prefix check could observe the
+child. Give the private alternate environment access to the project site
+packages through its own site configuration. All four partitions and three
+snapshots then passed, including the exact child prefix and the deliberate
+mismatched interpreter. This exercises prefix selection only. Hosted coverage
+remains separate.
+
+### EP-C3 and module documentation
+
+The failed parent CI subject was abe1a346. Only the plan changed between that
+source and the comparison base a3208dee. At 62431479 all seven local gates
+passed with 4659 tests, 786 skips and sixteen snapshots. Hosted CI 52711195043,
+Act 52711195095 and ordinary installed recovery 52711195049 passed. Independent
+verification checked all 810 Git inputs, seventeen native cases, seven semantic
+controls and 160 Cargo commands. The wheel digest was
+`77e807358ce6f98c58e6b05ae179345e7d491b52840acc9d8d84aa963a627c08`. The earlier
+verifier configuration retained PR144's workflow reference and correctly
+rejected the packet. Repeating with PR149's merge reference and a new Git
+export passed. No service qualification follows.
+
+Review 8214932943 found no implementation defect. The saved documentation check
+identified the incomplete description of the copied command in the recovery
+module. Explain the two command tests, interpreter choice and command traps
+there. Preserve executable statements and snapshots. Repeat the focused command
+partitions, gates and review after this repair.

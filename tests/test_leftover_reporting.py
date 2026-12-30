@@ -1,15 +1,23 @@
 """What a sweep counts and previews, and which holding directories it may take."""
 
 import contextlib
+import dataclasses
 import typing as typ
+from unittest import mock
 
 import pytest
 from conftest import RecordingSink
 from lease_support import RefusingLeases
-from removal_support import contents, held, make_target, stop_after_two_moves
+from removal_support import (
+    contents,
+    held,
+    leftover_request,
+    make_target,
+    stop_after_two_moves,
+)
 from sweep_support import inert_sweep
 
-from rust_cleanup import CleanupError
+from rust_cleanup import CleanupError, leftovers
 from rust_cleanup.holding import MARKER_NAME, walk_outside_holdings
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.observability import EventEmitter
@@ -213,3 +221,72 @@ def test_a_false_deleter_is_still_the_one_used(
     expected = target if port == "delete_directory" else holding
     assert deleter.calls == [expected], "the injected port is called"
     assert contents(target) == before, "and nothing else deletes"
+
+
+@pytest.mark.parametrize(
+    ("status", "reason"),
+    [
+        (LeaseStatus.BUSY, "lease-held"),
+        (LeaseStatus.FENCED, "lease-custody-pending"),
+        (LeaseStatus.UNKNOWN, "lease-unknown"),
+        (LeaseStatus.ACQUIRED, "lease-unknown"),
+    ],
+)
+def test_leftover_requires_a_holder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, status: LeaseStatus, reason: str
+) -> None:
+    """Even a successful status without its lease must preserve the holding."""
+    _, holding = _stopped(tmp_path, monkeypatch)
+    delete = mock.Mock(side_effect=AssertionError("unleased leftover deletion"))
+    request = dataclasses.replace(
+        leftover_request(tmp_path, holding),
+        lease_guard=RefusingLeases(status),
+        delete=delete,
+    )
+    assert leftovers._finish_one(holding, request) == (reason, False), status
+    delete.assert_not_called()
+    assert holding.is_dir(), "unleased holding disappeared"
+
+
+@pytest.mark.parametrize("change", ["redirect", "replace"])
+def test_leftover_rechecks_the_path_after_acquisition(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, change: str
+) -> None:
+    """Reject a changed inode or a redirected parent leading to the same inode."""
+    target, holding = _stopped(tmp_path, monkeypatch)
+    original = holding.stat()
+    cleanup = contextlib.ExitStack()
+    request = leftover_request(tmp_path, holding)
+    guard = mock.Mock(wraps=request.lease_guard)
+
+    def acquire(path: Path) -> tuple:
+        """Change the live name while the real registry lease is held.
+
+        Returns
+        -------
+        tuple
+            The original exclusive claim.
+        """
+        result = request.lease_guard.try_exclusive(path)
+        assert result[1] is not None, "missed acquisition boundary"
+        cleanup.callback(result[1].release)
+        moved = tmp_path / "moved"
+        if change == "redirect":
+            target.rename(moved)
+            target.symlink_to(moved, target_is_directory=True)
+        else:
+            holding.rename(moved)
+            holding.mkdir()
+            (holding / MARKER_NAME).write_bytes((moved / MARKER_NAME).read_bytes())
+        return result
+
+    guard.try_exclusive.configure_mock(side_effect=acquire)
+    delete = mock.Mock(side_effect=AssertionError("changed leftover deletion"))
+    attempt = dataclasses.replace(request, lease_guard=guard, delete=delete)
+    with cleanup:
+        assert leftovers._finish_one(holding, attempt) == ("path-replaced", False), (
+            change
+        )
+    guard.try_exclusive.assert_called_once_with(target)
+    delete.assert_not_called()
+    assert (holding.stat().st_ino == original.st_ino) == (change == "redirect"), change

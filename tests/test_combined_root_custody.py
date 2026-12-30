@@ -50,13 +50,14 @@ class Forest:
         plant(fixture, self.case[0], "kept")
         self.protected = (
             fixture.target("protected-cold", 1200),
-            plant(fixture, self.case[0], "protected-kept"),
+            # A missed fence must be visible before recovery stops the sweep.
+            plant(fixture, self.case[0], "a-protected-kept"),
         )
         Lab(self.home / "unrelated", self.lab.capture).target("outside", 1200)
         _prepare(self.lab, Selection(self.roots), "--artefacts")
         self.expected = _everything(self.home)
 
-    def command(self) -> None:
+    def command(self, *, released: bool = False) -> None:
         """Run the actual CLI selection and locking with private observations."""
         self.lab.roots = self.roots
         self.lab.history = History(self.lab.home, {self.active: (70, 70, 59)})
@@ -70,7 +71,13 @@ class Forest:
         result = self.lab.result
         assert result.roots == self.roots, result
         assert (result.scanned_roots, result.failed_roots) == (5, 0), result
+        if not released:
+            whole, group = self.protected
+            assert whole.is_dir(), "pending whole target was removed"
+            for member in ORDER[self.case[0]]:
+                assert (group / member).exists(), f"pending group lost {member}"
         assert result.deleted == 1, result
+        assert len(result.group_records) == 1, result.group_records
         (row,) = result.group_records
         assert row.state == "completed", row
         assert tuple(map(str, row.completed_members)) == ORDER[self.case[0]], row
@@ -123,6 +130,6 @@ def test_every_fallback_root_respects_whole_and_partial_custody(
             forest.lab.result
         )
         forest.disk(released=False)
-    forest.command()
+    forest.command(released=True)
     forest.disk(released=True)
     assert not forest.protected[0].exists(), forest.protected
