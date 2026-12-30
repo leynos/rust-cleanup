@@ -31,7 +31,7 @@ No universal same-user or filesystem guarantee follows from these checks.
 
 ## Milestones and falsification
 
-- [ ] EP-I1. Reconcile the existing bounded byte readers, command catalogue,
+- [x] EP-I1. Reconcile the existing bounded byte readers, command catalogue,
   journal, inventory, worker and phase contracts. Challenge input provenance,
   the interpretation of absence and the retention of original handles. Specify
   closed normalized facts per phase. Keep raw engine output out of receipts.
@@ -39,12 +39,12 @@ No universal same-user or filesystem guarantee follows from these checks.
   no duplicate keys and known local private store facts. Exercise truncation,
   trailing payloads, changed source, network, mounts, privilege, conflicting
   engine and changed image. Test that a valid independent fixture is accepted.
-- [ ] EP-I2. Couple observations to the actual supervised exchange and receipt
+- [x] EP-I2. Couple observations to the actual supervised exchange and receipt
   bytes. Validate the entire progression against original independent intent
   and grant under live exclusion. Reject callbacks returning a digest, swapped
   or replayed reports, changed worker facts and incomplete phase sets. Inject
   failure after writing each transition. Never restore an earlier authority.
-- [ ] EP-I3. Require separate fresh bounded exact-ID inspection and every
+- [x] EP-I3. Require separate fresh bounded exact-ID inspection and every
   original handle including inspection. Deny ambiguous exit, error, wrong
   object, delay, lost reply, nested or populated scope and replacement. Demand
   the full chain at the final confirmation boundary. Keep synthetic tests
@@ -231,7 +231,7 @@ checks for earlier workers, and require pending intent after failure.
 
 ## Review 8212985611
 
-- [ ] EP-I5. Establish the ordering of the supervised acknowledgement and
+- [x] EP-I5. Establish the ordering of the supervised acknowledgement and
   report before EP-I4. A child already knows the ticket. A queue containing
   ready, observed and the correct report could predate release even if the
   child subsequently read the release and exited cleanly.
@@ -255,3 +255,42 @@ failure. Repeat the private omission controls and local gates on the final
 worker. Allow 1500 net code lines within the existing modules for these
 additional protocol and process controls. No engine command, host test or
 change to the cleaner.
+
+## Correspondence and next worker join
+
+EP-I1 through EP-I3 exercise the bounded reader, live prefix and independent
+absence checks. At 205ef4de all seven checks passed with 4665 passes, 810 skips
+and sixteen snapshots. The next join carries the directory lifetime correction
+from PR150 at 09f17064.
+
+The first early-peer control inadvertently reaped the child. It therefore
+failed at the wait boundary and could not establish a protocol defect. With the
+wait status left intact, both a completely queued response and a report without
+a release identifier were accepted. The corrected controller generates sixteen
+bytes after readiness. Both the acknowledgement and the final packet must carry
+those bytes. The positive exchange still passes.
+
+At `dd87f3653bd2997026e479c8fbfe1b90ae72446b` formatting and all seven checks
+passed with 4671 passes, 810 skips and sixteen snapshots. Staged and
+predecessor CodeScene checks were clear. In separate exports the seven controls
+rejected a missing echo, an unbound report, swallowed failure, an extra reply,
+missing historical capacity, omitted final revalidation and different
+independent facts. Every control passed before the fault and after exact
+restoration. The resulting code change against 09f17064 is 1400 net lines in
+six new modules and two updated ones.
+
+EP-I4 remains open. Carry the reviewed explicit admission command from PR150 to
+both ordinary phases and the separate inspection before the next hosted run.
+Recheck refusal before starting a worker and preserve the consumed dispatch
+after an initial validation failure. Repeat the connected controls, gate
+sequence and proof assessment. No physical engine was invoked.
+
+- [ ] EP-I6 before the final EP-I4 assessment. Review 8213510672 on PR150
+  identified a callback retaining a refused admission. The private regression
+  reproduced it. Adopt the explicit begin command for both ordinary and
+  inspection dispatch and in the connected exchange control. In the real series
+  inject capacity refusal just before starting each kind of worker. Restoring
+  capacity must leave no new child, no new receipt, pending intent and no
+  retry. Check the positive connected exchange with the revised registration
+  command. Use the same bounded inspection protocol and the existing series
+  fixture. Do not expose a native route.
