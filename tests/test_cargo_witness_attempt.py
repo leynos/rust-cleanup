@@ -1,17 +1,17 @@
 """Witness ordinary Cargo recovery at each guarded removal boundary."""
 
 import errno
+import stat
 import sys
 import typing as typ
 from pathlib import PurePosixPath
 
+import attempt_support as attempts
 import cargo_removal_support as removal
 import cargo_witness_support as support
 import pytest
 import relisting_support as planning
 import test_cargo_witness_removal as corpus
-from attempt_support import Disturbed, failing
-from attempt_support import attempt as _attempt
 from test_group_survival_properties import _everything
 
 from rust_cleanup.active_build import ProcActiveBuildDetector
@@ -29,7 +29,7 @@ pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(600)]
 # container, whereas per-unit output is owned below its hash directory.
 _DOCS = [(package, "doc-lib") for package in ("fixed", "macros", "probe", "shared")]
 _NO_OUTPUT = {
-    ("legacy", "build"): [("probe", "example")],
+    ("legacy", "build"): [("probe", "example"), ("shared", "lib")],
     ("legacy", "check"): [("probe", "example")],
     ("legacy", "doc"): _DOCS,
     ("per-unit", "doc"): _DOCS,
@@ -75,19 +75,12 @@ def _domain(row: dict, found: list[removal.Unit], command: str) -> list[removal.
     """
     corpus._assert_recorded_kinds(found, command)
     eligible = corpus._eligible(row, found)
-    skipped = sorted(
-        (unit.name.rsplit("-", 1)[0], unit.kind)
-        for unit in eligible
-        if all(unit.fingerprint in path.parents for path in unit.members)
-    )
+    empty = [u for u in eligible if all(u.fingerprint in p.parents for p in u.members)]
+    skipped = sorted((u.name.rsplit("-", 1)[0], u.kind) for u in empty)
     expected = _NO_OUTPUT.get((row["layout"], command), [])
     assert skipped == expected, f"{row['cargo']} {command} no output: {skipped}"
     assert all(_key(unit)[1].value == row["layout"] for unit in found), "mixed layout"
-    return [
-        unit
-        for unit in eligible
-        if (unit.name.rsplit("-", 1)[0], unit.kind) not in skipped
-    ]
+    return [unit for unit in eligible if unit not in empty]
 
 
 def _order(profile: Path, unit: removal.Unit) -> tuple[PurePosixPath, ...]:
@@ -118,7 +111,7 @@ def _order(profile: Path, unit: removal.Unit) -> tuple[PurePosixPath, ...]:
 
 def _stopped_at(
     group: artefact_contracts.ArtefactGroup, step: int
-) -> tuple[artefact_contracts.GroupDisposition, Stops, list[str]]:
+) -> tuple[artefact_contracts.GroupDisposition, Stops, list[attempts.Call]]:
     """Attempt one group and observe the injected operation independently.
 
     Returns
@@ -127,10 +120,14 @@ def _stopped_at(
         The one disposition, stop scope and intercepted operation names.
     """
     records: list[artefact_contracts.GroupDisposition] = []
-    disturbed = Disturbed(detect=_inspected, remove_for_real=True, kept=records.append)
+    disturbed = attempts.Disturbed(
+        detect=_inspected, remove_for_real=True, kept=records.append
+    )
     with pytest.MonkeyPatch.context() as patch:
-        calls = failing(patch, step, OSError(errno.EACCES, "refused"), after=False)
-        _, stop = _attempt(group, [], disturbed)
+        calls = attempts.failing(
+            patch, step, OSError(errno.EACCES, "refused"), after=False
+        )
+        _, stop = attempts.attempt(group, [], disturbed)
     (record,) = records
     assert record.group == group, "wrong recorded unit"
     return record, stop, calls
@@ -141,7 +138,6 @@ class Trial(typ.NamedTuple):
 
     unit: removal.Unit
     names: tuple[PurePosixPath, ...]
-    operations: list[str]
 
     def check(self, target: Path, step: int) -> Key:
         """Compare both the record and the entire target with the fixture.
@@ -157,17 +153,22 @@ class Trial(typ.NamedTuple):
             if (found.profile, found.layout, found.hash) == _key(self.unit)
         )
         before = _everything(target)
-        assert all(str(path) in before for path in self.names), "incomplete restore"
+        expected = []
+        operations = {stat.S_IFDIR: "rmdir", stat.S_IFREG: "unlink"}
+        for path in self.names:
+            operation = operations[before[str(path)][0]]
+            parent = (target / path).parent.stat()
+            expected.append((operation, parent.st_dev, parent.st_ino, path.name))
         record, stop, calls = _stopped_at(group, step)
         if step == len(self.names):
-            assert calls == self.operations, "incorrect whole sequence"
+            assert calls == expected, "incorrect whole sequence"
             assert (record.state, record.reason, stop) == (
                 GroupState.COMPLETED,
                 None,
                 Stops.NOTHING,
             ), "incomplete successful attempt"
         else:
-            assert calls == self.operations[: step + 1], "missed refusal"
+            assert calls == expected[: step + 1], "missed refusal"
             state = GroupState.FAILED if step else GroupState.PRESERVED
             assert (record.state, record.reason) == (state, Reason.REMOVAL_FAILED), (
                 "wrong refusal disposition"
@@ -180,6 +181,36 @@ class Trial(typ.NamedTuple):
         return group.profile, group.layout, group.hash
 
 
+def _image(root: Path) -> dict:
+    """Normalize fresh inodes by first name while preserving file times.
+
+    Returns
+    -------
+    dict
+        Contents, link classes, modification and regular file access times.
+    """
+    links = {}
+    image = {}
+    for name, (kind, inode, data) in sorted(_everything(root).items()):
+        info = (root / name).lstat()
+        accessed = info.st_atime_ns if stat.S_ISREG(kind) else None
+        image[name] = (
+            kind,
+            links.setdefault(inode, name),
+            data,
+            info.st_mtime_ns,
+            accessed,
+        )
+    return image
+
+
+def _restore(crate: support.Crate, saved: Path) -> None:
+    """Compare with the saved tree before copying can move its access times."""
+    expected = _image(saved)
+    removal.restore(crate, saved)
+    assert _image(crate.path / "target") == expected, "incorrect restoration"
+
+
 def _exercise(
     crate: support.Crate, saved: Path, command: tuple[str, ...], unit: removal.Unit
 ) -> Key:
@@ -190,15 +221,14 @@ def _exercise(
     tuple
         Identity reached by the complete and all partial attempts.
     """
-    removal.restore(crate, saved)
+    _restore(crate, saved)
     names = _order(crate.profile(), unit)
-    files = len(unit.members)
-    trial = Trial(unit, names, ["unlink"] * files + ["rmdir"] * (len(names) - files))
+    trial = Trial(unit, names)
     target = crate.path / "target"
     key = trial.check(target, len(names))
     removal.assert_recovered(crate, command, unit, "a whole removal")
     for step in range(len(names)):
-        removal.restore(crate, saved)
+        _restore(crate, saved)
         assert trial.check(target, step) == key, "changed unit"
         removal.assert_recovered(crate, command, unit, f"{step} of {len(names)}")
     return key

@@ -83,9 +83,12 @@ def marked(directory: Path) -> None:
     (directory / ".rustc_info.json").touch()
 
 
+type Call = tuple[str, int, int, str]
+
+
 def failing(
     monkeypatch: pytest.MonkeyPatch, step: int, error: BaseException, *, after: bool
-) -> list[str]:
+) -> list[Call]:
     """Make the zero-based removal raise before or after it acts.
 
     Returns
@@ -93,7 +96,7 @@ def failing(
     list
         A live trace including the operation that raised.
     """
-    calls: list[str] = []
+    calls: list[Call] = []
 
     def patched(
         real: cabc.Callable[..., None], operation: str
@@ -108,7 +111,8 @@ def failing(
 
         def call(name: str, *, dir_fd: int) -> None:
             """Remove, or raise at the chosen turn."""
-            calls.append(operation)
+            parent = os.fstat(dir_fd)
+            calls.append((operation, parent.st_dev, parent.st_ino, name))
             if len(calls) - 1 != step:
                 real(name, dir_fd=dir_fd)
                 return

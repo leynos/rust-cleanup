@@ -46,8 +46,23 @@ def test_every_operation_is_reached(tmp_path: Path, layout: GroupLayout) -> None
         (unit,) = removal.units(target / "debug")
         order = witness._order(target / "debug", unit)
         assert tuple(map(str, order)) == names, "different removal order"
-        files = len(unit.members)
-        operations = ["unlink"] * files + ["rmdir"] * (len(names) - files)
         with mock.patch.object(witness, "_inspected", return_value=BuildStatus.FREE):
-            key = witness.Trial(unit, order, operations).check(target, step)
+            key = witness.Trial(unit, order).check(target, step)
         assert key == (planning.DEBUG, layout, planning.HASH), "wrong unit"
+
+
+def test_separated_links_are_adjacent(tmp_path: Path) -> None:
+    """A lexical sort must disagree with the required link-group order."""
+    layout, names = next(iter(ORDER.items()))
+    planning.write_unit(tmp_path, layout)
+    first, middle, last = (tmp_path / name for name in names[:3])
+    last.unlink()
+    last.hardlink_to(first)
+    (unit,) = removal.units(tmp_path / "debug")
+    order = witness._order(tmp_path / "debug", unit)
+    assert [tmp_path / name for name in order[:3]] == [first, last, middle], order
+    crate = mock.Mock(path=tmp_path)
+    tmp_path.joinpath("debug").rename(tmp_path / "target")
+    (tmp_path / "target" / "unowned").write_bytes(b"retain")
+    saved = removal.save(crate)
+    witness._restore(crate, saved)

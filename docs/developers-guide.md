@@ -891,17 +891,20 @@ guard stops Cargo, not what Cargo started. The same program with nothing
 removed is the control. It also shows that the build detector reports a target
 active while a build waits for held locks.
 
-`tests/test_cargo_witness_attempt.py` attempts every unit that planning selects
-with the production group attempt, refuses its n-th removal for every n, and
-runs the command again. `tests/test_group_attempt_failures.py` fails the same
-steps over built units in the default suite. The shared injection hook records
-operation kinds, including the refusal. The witness independently enumerates
-fixture files and owned directories before the attempt, groups hard links, and
-compares the entire surviving target with the expected prefix removed. A
-successful command must restore every required name except the explicit matrix
-omissions. The synthetic controls in `tests/test_attempt_recovery_contract.py`
-exercise the oracle independently of the hosted Cargo run. They do not
-establish native recovery.
+`tests/test_cargo_witness_attempt.py` finds the fixed fixture's eligible,
+output-bearing units in the plan. It attempts each with the production guard,
+refuses its n-th removal for every n, and runs the command again.
+`tests/test_group_attempt_failures.py` fails the same steps over built units in
+the default suite. The shared injection hook records the operation, parent
+device and inode, and leaf name including the refusal. Each restore must match
+the saved tree's content, link groups, modification times and regular file
+access times before the copy. The witness independently enumerates fixture
+files and owned directories before the attempt, groups hard links, and compares
+the entire surviving target with the expected prefix removed. A successful
+command must restore every required name except the explicit matrix omissions.
+The synthetic controls in `tests/test_attempt_recovery_contract.py` exercise
+the oracle independently of the hosted Cargo run. They do not establish native
+recovery.
 
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same
