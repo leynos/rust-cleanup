@@ -888,3 +888,38 @@ and keep the existing test module below 400 lines.
   must fail between passes. Repeat CodeScene, seven gates and hosted checks.
   Keep the prior receipt if the cases disagree with the accepted contract.
   Never interpret a process observation as an acquired guard.
+
+### EP-M2 part 1. Make uncertainty explicit before PR126
+
+Reviews 8218353737 and 8218869759 distinguish the saved Unit Architecture check
+from the accepted A6 policy. Keep the veto unchanged. The current Boolean
+collapses a match and an unexpected failure. Give this internal query a named
+result and keep the projection at the attempt port in PR126. No other
+production caller exists. Do not widen observation or change the accepted
+exceptions, lease, guard, telemetry, pressure or removal policy.
+
+The proof is by the first decisive observation. Before each process every
+earlier comparison was a permitted non-match. The first match ends the scan. An
+unexpected error ends it with uncertainty. Either ends in preservation,
+including when reversing the observations would change the diagnostic. Only
+exhaustion permits the next independent check. A negative answer cannot certify
+writer absence. The process table can change during inspection.
+
+- [ ] In PR123 return MATCH, NO_MATCH or UNKNOWN. Keep short-circuiting over
+  Boolean comparisons. Catch unexpected operating system errors at the query
+  boundary. Retain local exit and refusal cases. Check exact answers for
+  missing roots, read failures, refused arguments and departed processes.
+  Direct two synthetic reads in each order and verify no fixture was modified.
+- [ ] Add fixed alias and second-process controls to the generated property.
+  Keep its change within 60 test lines. In separate copies omit directory
+  resolution, omit argument resolution and substitute a string prefix. Require
+  the fixed cases to reject each fault. Replace UNKNOWN with NO_MATCH and
+  require failed reads to detect it. Restore every original before continuing.
+- [ ] Document the result in A6 and the developers' guide. Limit the API
+  change to 180 changed Python lines and 60 prose lines outside this plan. Run
+  the focused cases, inventory, CodeScene and seven gates. Refresh the saved
+  check. No independent release of this query.
+- [ ] PR126 must project the result explicitly. Test all three outcomes
+  through the default adapter and the attempt, including reachability of
+  revalidation and removal. Budget 50 Python lines there. Keep heads separate
+  until both gates pass. Restore the earlier pair if veto behaviour differs.
