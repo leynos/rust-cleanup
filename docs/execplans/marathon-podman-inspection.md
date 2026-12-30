@@ -338,3 +338,28 @@ dangling link, and the second dispatch cannot reach its callback. Three private
 faults accepted a signalled child, wrote an unexpected receipt or called the
 retry. Each failed the intended assertion between passing original and restored
 runs. No physical worker was involved.
+
+## EP-I8. Bind creation to the compared packet
+
+Review 8215896715 found an ambiguity between EP-I5 and the older full-ID
+requirement. Both apply. The durable journal must still name the complete
+container ID. The supervised creation phase must also retain the digest of the
+compared packet, including its release identifier, so a different echo changes
+the next phase's predecessor. An ID alone cannot represent both facts. No other
+phase needs two values.
+
+- [ ] Join PR150 at ab748fc4 without rewriting its history. Reuse the live
+  exchange and keep its result alongside the container ID in a private typed
+  creation result local to the phase and series modules. The existing
+  single-string callback cannot distinguish two 64-digit values. Refuse
+  incomplete supervised creation and creation results at any other phase. Keep
+  unsupervised journal fixtures separate. Do not change the permanent journal
+  format, relax retirement or infer physical authority.
+- [ ] Exercise an actual connected child. Independently observe the compared
+  creation digest and verify the phase bytes and subsequent chain. Change only
+  the release identifier in a controlled comparison and require the digest to
+  change. Check missing evidence and failed publication with the attempt still
+  pending. Reproduce the original omission before repair. Repeat the focused
+  suite, CodeScene and seven gates. Retain the prior EP-I7 result on e86c971a
+  with 4709 passes, 781 skips and 16 snapshots. A native pilot and service
+  remain outside this test-only qualification.
