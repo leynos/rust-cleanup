@@ -93,7 +93,8 @@ runpy.run_path(sys.argv[0], run_name="__main__")
 _STREAM_PROBE = r"""#!/bin/sh
 set -eu
 for number in 0 1 2; do
-    /usr/bin/readlink "/proc/$$/fd/$number" >> "$0.links"
+    destination=$(/usr/bin/readlink "/proc/$$/fd/$number")
+    printf '%s\n' "$destination" >> "$0.links"
 done
 IFS= read -r line || line=absent
 printf '%s\n' "$line" > "$0.input"

@@ -854,9 +854,9 @@ Once the leases are held, the launcher replaces itself with the workload. The
 process a caller started is then the workload: a signal sent to it stops the
 build, death by signal is reported as such, and the exit status, terminal, and
 open descriptors are the ones the workload would have had if started directly,
-except that a missing standard input, output, or error is `/dev/null`, so that
-a lease lock never takes its number. An executable that cannot be found or run
-is reported as 127 or 126.
+except that the launcher reserves `/dev/null` for each standard stream absent
+when Python initializes its streams. Lease locks use other descriptors. An
+executable that cannot be found or run is reported as 127 or 126.
 
 The default waits for a cleaner's exclusive lease. `--no-wait` refuses instead.
 Both behaviours are deliberate: a managed builder must not touch the tree until
@@ -1005,8 +1005,13 @@ the line in full, it says so and runs the workload anyway.
 
 The workload receives `/dev/null` for each stream absent when Python
 initializes its standard streams. This includes a slot later occupied by a
-launcher import. If a profiler opens files before Python initializes those
-streams, redirect missing streams to `/dev/null` when invoking the launcher.
+launcher import. A shell wrapper generated for a long interpreter path can
+occupy closed standard error before Python starts. A profiler can also open a
+file this early. The launcher cannot distinguish such a file from a stream
+supplied by the caller. In both leased and fallback modes, redirect any missing
+streams explicitly when using these entry points. For example, use
+`rust-cleanup-lease -- cargo build 2>/dev/null` when standard error would
+otherwise be closed. This also discards launcher diagnostics.
 
 With standard error closed or unwritable, the launcher's messages are dropped,
 and are never sent to standard output. An unleased start still builds, and a

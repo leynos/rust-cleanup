@@ -317,8 +317,11 @@ Tests script the ports instead of patching module attributes.
   written into and released by the workload. At handover, the original CPython
   stream objects distinguish an absent stream from an inheritable descriptor
   acquired later by an import. Leave occupied slots alone until the shared
-  workload start so an import cannot close a replacement during setup.
-  `lease_refusal.py` and `lease_workload.py` write through
+  workload start so an import cannot close a replacement during setup. Qualify
+  a direct Python entry point and a generated shell wrapper separately. A
+  wrapper can open its own script on a vacant descriptor before Python starts.
+  Neither a read-only mode nor a matching filename proves that the caller left
+  that slot vacant. `lease_refusal.py` and `lease_workload.py` write through
   `lease_streams.write_diagnostic`, and `lease_streams.py` depends on
   `render.py`. `atomic_publish.py` owns the temporary-write and exclusive-link
   helpers shared by the marker and sidecar writers.

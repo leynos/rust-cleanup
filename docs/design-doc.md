@@ -1498,8 +1498,9 @@ that no lease is held on a standard descriptor. An import may already have
 occupied a slot absent at Python stream initialization. Immediately before
 exec, both workload paths replace such a slot with `/dev/null`, even if the
 occupying file is inheritable. A Python console script cannot distinguish
-earlier interpreter opens from descriptors supplied by its caller. A message is
-dropped when standard error is absent, and is never sent to standard output.
+earlier shell or interpreter opens from descriptors supplied by its caller. A
+message is dropped when standard error is absent, and is never sent to standard
+output.
 
 ### 12.3. Cleanup-side exclusive leases
 

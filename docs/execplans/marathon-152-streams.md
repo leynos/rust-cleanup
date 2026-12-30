@@ -31,7 +31,7 @@ tests without the wrapper as separate witnesses.
 - [x] EP-D1. Locate the shared workload boundary and the launcher regression
   matrix. Preserve caller descriptors and both lock paths. No published
   correction or assignee appeared during reconciliation.
-- [ ] EP-D2. Exercise all seven non-empty combinations in leased and fallback
+- [x] EP-D2. Exercise all seven non-empty combinations in leased and fallback
   modes. Establish a failure against the existing inheritable check and require
   a positive control for supplied streams. Repeat the matrix without forced
   occupation and run the existing closed and broken diagnostic tests. A missing
@@ -58,7 +58,7 @@ needs an owner decision. Recommend retaining the existing console entry point
 and documenting explicit redirection for profiling callers while that decision
 is open.
 
-- [x] EP-D2. On CPython 3.14.10 all fourteen forced cases failed on the
+- On CPython 3.14.10 all fourteen forced cases failed on the
   original code. The other eighteen cases passed. The repaired 32 cases pass
   including a shell workload that records descriptor destinations before
   starting Python, receives distinct input and writes distinct output and error
@@ -67,3 +67,23 @@ is open.
   without the wrapper. The existing busy check remains. This is deterministic
   coverage of the import behaviour, separate from running the reported 3.14.7
   distribution.
+
+## EP-D3 evidence and review 8215615054
+
+At d6ab1c7c18b9180bba1351e01d8dac68e41b0247 the staged CodeScene check and all
+seven local gates passed with 2087 passes, 513 skips and five snapshots. Hosted
+Act 52715569186 exposed a shell difference. The 16 forced cases observed the
+log itself as standard output under Dash. Bash passed all 16. Capturing each
+destination before redirecting the log passed all 16 under both shells. Only
+the forced cases use the shell and byte witness. All 32 cases run the Python
+workload.
+
+The
+[consumer trial](https://github.com/leynos/rust-cleanup/pull/153#issuecomment-8215601338)
+combined this revision with PR114 at 596d268c. The locally computed merge tree
+matches 5dd532c36cf91f9b3cecf72ff103195a8b7085c7. The contributor reported 48
+of 48 passes with a direct shebang and 46 of 48 with a generated shell wrapper.
+The two closed standard error cases failed before the Python boundary. Keep
+wrapper qualification open. Do not discard supplied read-only streams based on
+mode or path. Repeat local gates and hosted Act for the witness correction
+before closing EP-D3.
