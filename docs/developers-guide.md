@@ -2086,6 +2086,22 @@ even refused case selection spends this session. These checks assume
 cooperating administrators and cannot observe changes restored between checks.
 Use the lower-level session constructor only for metadata tests.
 
+Use `managed_podman_worker` only for the fixed acknowledgement probe. An
+admission belongs to one live phase. Before sending a release packet, repeat
+the grant, journal, source and receipt checks. Use `managed_podman_limits` with
+the existing capacity reader for every distinct device and controller ancestor,
+then check the actual worker settings. Connect a fresh local sequenced-packet
+socket from the worker so that the kernel reports the connecting process. Both
+ends share the same PID and user namespaces. A pre-existing socket pair would
+identify the creator.
+
+A release can take effect even if its reply is lost. Never retry. Bind
+cancellation to the retained process descriptor. Require observed exit and
+empty original boundaries before recording a successful probe. Cancellation
+cannot produce a successful result. Process tests use actual children with
+synthetic service and resource observations. They do not establish supervised
+Podman execution, engine retirement or a working installed service.
+
 The companion `managed_podman_phases` module consumes each in-memory step
 before the operation. It binds the resulting observation digest or full ID to
 the previous receipt and journal intent. A failed step remains spent.

@@ -30,7 +30,7 @@ provenance or observation as pending.
 
 ## Milestones
 
-- [ ] EP-S1. Challenge the design. Use the existing session directory flock,
+- [x] EP-S1. Challenge the design. Use the existing session directory flock,
   recovery lookup, store checks, private file checks and bounded reader. Load a
   closed, independently pinned inventory under exclusion before consuming first
   use. Retain its descriptor and recheck its identity and bytes on live
@@ -71,3 +71,25 @@ authority, copied records in other repositories and linked contenders. Assume
 cooperative exclusion. Rechecks do not detect arbitrary change and restoration
 between observations. Refuse before first use if the inventory is invalid. Once
 admitted, a refused case selection spends the session as in PR147.
+
+## Challenge 8209532752
+
+EP-S1 at 2cbeaa05 passed seven gates with 4511 passes, 810 skips, 16 snapshots
+and 232 fork warnings. Five private faults failed between passing controls.
+Without the pending set the test failed on access to an unprovisioned root.
+
+Spend the phase before creation. Retain original worker and populated boundary
+descriptors. Read the installed capacity floors, every PID ancestor and every
+distinct store, evidence and checkout device again before release. Check the
+actual worker limits independently. A single completed release packet is the
+commit point. Bind both connected endpoints to original process identities.
+Exercise pre-release closure and cancellation after delivery separately. Never
+transfer after unknown creation, lost handles, an unobserved worker exit or any
+nonempty or unknown original boundary. The only worker exercised here may
+report a harmless observation. No transport or engine rollout.
+
+A private copy missing the live check immediately before delivery initially
+passed because the final check still blocked publication. The regression now
+requires the child to refuse before acknowledging release and independently
+rejects a successful release with stale evidence. A cancelled child may exit
+and leave empty boundaries, but still cannot publish a successful observation.

@@ -21,6 +21,8 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
+    from managed_podman_worker import Admission
+
 _PHASES = ("inputs", "base", "derived", "created", "lifecycle")
 
 
@@ -42,6 +44,8 @@ class Chain:
         self.directory = identity(root, private=True)
         self.held = held
         self.history: dict[str, str] = {}
+        self.dispatching: str | None = None
+        self.current_worker: Admission | None = None
         self.spent = True
         self.object_id: str | None = None
         self._inventory()
@@ -109,7 +113,14 @@ class Chain:
         self.spent = True
         self._check(self.held)
         journal._lease(self.held.root, self.held.clock(), recovery=False)
-        result = operation()
+        self.dispatching = name
+        try:
+            result = operation()
+            if self.current_worker is not None:
+                self.current_worker.finish()
+        finally:
+            self.dispatching = None
+            self.current_worker = None
         require(contract._hex(result, 64), "incomplete observation digest or ID")
         if name == "created":
             self.held.created(self.attempt, result)
