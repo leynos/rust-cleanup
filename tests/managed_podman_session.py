@@ -302,6 +302,8 @@ class Session:
         directory: _Held,
         clock: Clock,
         registry: tuple[dict[Path, Stores], Stores],
+        *,
+        before_use: cabc.Callable[[], object] | None = None,
     ) -> None:
         """Consume the administrative grant before writing a session marker.
 
@@ -326,6 +328,8 @@ class Session:
         initial = directory.path / "first-use"
         journal._regular(initial)
         require(small(initial, 32) == b"initial\n", "unknown first use")
+        if before_use is not None:
+            before_use()
         initial.unlink()
         durability.sync_directory(directory.path)
         record(

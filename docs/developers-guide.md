@@ -2073,6 +2073,19 @@ store directories and checks for overlaps. It assumes one trusted
 administrative inventory. The current code permits one case and cannot yet
 transfer custody to another case.
 
+The test-only `managed_podman_inventory.coordinate` entry point takes the
+current main checkout and SHA-256 pin from one independent trusted source. Only
+fixtures supply this source. Never derive authority from a local digest file,
+the command line or an environment variable. Under directory exclusion, compare
+the bounded original `inventory.json` with the live file identity, current pin
+and canonical record. Recheck before spending first use and on each live
+session verification. Include the session directory identity, main and common
+Git directories, recovery roots and all five stores for each case. Pending
+cases still constrain store overlap. They cannot be provisioned. Once admitted,
+even refused case selection spends this session. These checks assume
+cooperating administrators and cannot observe changes restored between checks.
+Use the lower-level session constructor only for metadata tests.
+
 The companion `managed_podman_phases` module consumes each in-memory step
 before the operation. It binds the resulting observation digest or full ID to
 the previous receipt and journal intent. A failed step remains spent.

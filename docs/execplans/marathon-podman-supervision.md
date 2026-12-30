@@ -57,3 +57,17 @@ dependency or launch policy change. Retain failed evidence under the leased
 ledger. Never remove unresolved state or use a later run to infer a prior
 worker's exit. If the boundary cannot be established, refuse release and
 continue independent qualification.
+
+## Challenge 8209206729
+
+Use a trusted, independently refreshed administrative source for both the
+coordinator main checkout and digest. At this layer only tests supply it. Never
+take either value from CLI flags, environment or a stored digest beside the
+inventory. A trusted source must remain current through each check. Bind the
+coordinating directory, all main and common Git directories and recovery
+identities as well as every store. Derive the same canonical record from the
+live names and compare exact bytes from the original descriptor. Test stale
+authority, copied records in other repositories and linked contenders. Assume
+cooperative exclusion. Rechecks do not detect arbitrary change and restoration
+between observations. Refuse before first use if the inventory is invalid. Once
+admitted, a refused case selection spends the session as in PR147.
