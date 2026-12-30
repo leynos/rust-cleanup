@@ -28,6 +28,16 @@ REPO = Path(__file__).resolve().parents[1]
 ENV = Program("/usr/bin/env")
 CATALOGUE = ProgramCatalogue(projects=[ProjectSettings("wheel", (ENV,), (), ())])
 SYSTEM = {"PATH": "/usr/bin:/bin", "LANG": "C.UTF-8"}
+CONSOLE_BODY = """# -*- coding: utf-8 -*-
+import sys
+from {module} import {function}
+if __name__ == "__main__":
+    if sys.argv[0].endswith("-script.pyw"):
+        sys.argv[0] = sys.argv[0][:-11]
+    elif sys.argv[0].endswith(".exe"):
+        sys.argv[0] = sys.argv[0][:-4]
+    sys.exit({function}())
+"""
 PROBE = """
 import importlib.metadata as md
 import json
@@ -208,12 +218,12 @@ def _scripts(folder: Path, scripts: dict[str, str]) -> tuple[str, ...]:
     for name, entry in sorted(scripts.items()):
         path = folder / name
         data = regular(path)
-        lines = data.decode().splitlines()
+        lines = data.decode().split("\n")
         module, function = entry.split(":")
+        start = 3 if lines[0] == "#!/bin/sh" else 1
+        body = CONSOLE_BODY.format(module=module, function=function)
         require(
-            os.access(path, os.X_OK)
-            and f"from {module} import {function}" in lines
-            and lines[-1].strip() == f"sys.exit({function}())",
+            os.access(path, os.X_OK) and "\n".join(lines[start:]) == body,
             f"wrong console script {path}",
         )
         require(_uses_interpreter(lines, python), f"wrong interpreter for {path}")
@@ -228,6 +238,7 @@ class Wheel:
     stage: Path
     source: str
     wheel_sha256: str
+    runtime: str
 
     def _archive(self, info: str) -> dict[str, bytes]:
         """Read only a single identified wheel.
@@ -256,6 +267,10 @@ class Wheel:
             Runtime tree and installed script pins.
         """
         tree = _revision(self.source)
+        require(
+            re.fullmatch(r"[0-9a-f]{40}", self.runtime) and tree == self.runtime,
+            "wrong runtime pin",
+        )
         project = tomllib.loads(regular(REPO / "pyproject.toml").decode())["project"]
         info = f"rust_cleanup-{project['version']}.dist-info"
         members = self._archive(info)

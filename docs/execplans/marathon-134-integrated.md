@@ -80,3 +80,49 @@ passed and all owned cases, the stage and export were retired. The wrapper
 replay confirmed both original failures and all repaired cases. The ordinary
 suite covers 93 passing installed-module tests alongside the separate mandatory
 invocations. Keep hosted checks and review pending.
+
+## EP-I4. Complete installed identity checks after review 8215827330
+
+The source pin already determines the runtime tree. A separately supplied
+expected tree must also match before admitting an installed command. A match on
+two selected launcher lines cannot establish equality of the entire body. Keep
+the existing interpreter grammar. Compare the remaining bytes with the complete
+UV console format for each entry point. No extra statement may pass. Keep the
+comparison in installed_wheel and use one local UV fixture across the two
+synthetic test modules. There is no other console body fixture. The real
+installation remains the independent positive control.
+
+- [ ] Pin the full body from the observed UV 0.13.7 console scripts, keeping
+  module and function substitution explicit. Test both header forms, a spaced
+  path and an extra harmless statement without executing the changed file.
+  Check the synthetic fixtures with the same verifier. Reject absent or wrong
+  runtime pins at the installed command boundary. Keep the other three pins and
+  serial admission checks. PR144 already computes the expected tree and must
+  pass it to the installed child when carrying this join.
+- [ ] Demonstrate failure before repair and success after repair. Repeat the
+  installed module tests, CodeScene and all seven gates. Correct the build
+  recipe to use a verified private export. Document that a failed assertion can
+  follow teardown. Preserve historical evidence on its own subject. Require
+  fresh installed qualification on the changed harness, with the existing
+  resource and teardown checks. Stop that lane on insufficient capacity. No
+  runtime change, service operation or publication is involved.
+
+Review 8215931560 requires literal UTF-8 and LF bytes, one line for a direct
+header or three for the supported shell header, and exactly one final LF. Check
+both entry points with harmless insertions before the import and after the
+exit. Preserve all foreign header controls. Retain a real UV comparison
+independent of the synthetic fixture. The four required pins include
+RUST_CLEANUP_INSTALLED_RUNTIME, exactly forty lower-case hexadecimal digits
+equal to the committed package tree. Check absence individually and alone,
+malformed values and wrong trees before probing. Retain the expectation on the
+candidate for later verification. PR144 must replace inherited values and check
+the child. Retire only confirmed owned trees.
+
+### Manual repeat after review 8216586878
+
+The final invocation previously had no subsequent identity comparison. Repeat
+the export diff and extra-file check at both boundaries. Compare the complete
+sorted installed receipt and stage identity before retirement. Keep the source
+and runtime fixed throughout. A mismatch invalidates the trial. Run both shell
+blocks through syntax validation. The actual serial qualification remains
+separate and depends on PR144.

@@ -126,3 +126,22 @@ need this view. Freeze the records of every captured instance during the second
 reading. After unwinding require exactly one instance, one sample and one
 record for the intended target and layout. Compare with the handwritten prefix
 and physical survivors. Repeat both timing controls.
+
+### EP-X4 qualification and installed verifier dependency
+
+Before 16240843 the original tests missed a delayed append. Observing the
+execution at measurement time rejected all six delayed appends and all six
+early reads in private copies. The unmodified cases passed before and after.
+The seven local gates passed after Markdown corrections with 3,851 passes, 784
+skips and ten snapshots. Hosted CI, Act and the Cargo witnesses passed,
+including the final 1.100.1 job 163165355389.
+
+Join PR134 at 46b13a2e. Its installed verifier and fixtures now require a
+runtime pin. The directed matrix uses the checkout and cannot establish an
+installed result. Recheck both suites and the runtime tree identity before
+forwarding this dependency through PR136 to PR144 for serial qualification.
+
+The join passed the seven gates with 3,864 passes, 784 skips and ten snapshots.
+Include the later manual repeat instructions at 4a70011f. Compare every
+non-plan byte with the gated tree and repeat documentation gates before
+publication.
