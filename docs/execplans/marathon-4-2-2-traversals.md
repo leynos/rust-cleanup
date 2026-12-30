@@ -1,7 +1,7 @@
 # Attribute discovery and whole-target traversal costs (4.2.2 M1d)
 
-Status: captured-signature repair qualified locally; revision 8;
-29 December 2026.
+Status: joined qualification recorded, review pending, revision 10,
+30 December 2026.
 
 ## Purpose and conformance basis
 
@@ -705,20 +705,20 @@ available. This traversal fixture deliberately supplies deterministic
 identities or their absence. Its two verification counts must still distinguish
 the cases independently. No production or policy change.
 
-- [ ] EP-T1. Challenge the actual join with the settled PR143 revision.
+- [x] EP-T1. Challenge the actual join with the settled PR143 revision.
   The rehearsal against d4c09f4a conflicted in the developers' guide, generated
   inventory and spelling inputs. Retain both sections, count properties from
   discovery, preserve exact local spelling patterns and regenerate the shared
   file. Compare runtime and predecessor tests byte for byte. Record both
   parents. Do not adopt stale pre-integration source digests.
-- [ ] EP-T2. Check all traversal cases in the joined tree with the same
+- [x] EP-T2. Check all traversal cases in the joined tree with the same
   physical schedules, original signatures and keyword identity. Reconcile
   changes in the producer before updating any measurement. Replay the omission,
   misplacement, restoration, duplicate walk and forwarding controls in leased
   private exports. Require the intended failure between successful original and
   restored cases. Keep isolation, event bounds and the two independent identity
   schedules. Never count an unplaced event as evidence.
-- [ ] EP-T3. Run formatting, CodeScene on both differences, make check-fmt,
+- [x] EP-T3. Run formatting, CodeScene on both differences, make check-fmt,
   typecheck, lint, test with two workers under shared admission, audit,
   markdownlint and nixie. Record exact gates, skips, hosted outcomes and review
   separately. Preserve failures and stop the affected lane on lost ownership or
@@ -735,7 +735,7 @@ passed 126 focused checks and twelve before, fault and restored controls. The
 rehearsal was discarded to allow the predecessor's identity observations to
 settle. Carry forward the resolutions only after repeating EP-T1.
 
-- [ ] EP-T2 supplement. Reuse the bounded traversal report and compare the
+- [x] EP-T2 supplement. Reuse the bounded traversal report and compare the
   child module locations and SHA-256 source digests against a fixed list of
   producer and observer files in this checkout before spawn and after exit.
   Missing modules, relocated copies with identical bytes and changed bytes at
@@ -743,7 +743,7 @@ settle. Carry forward the resolutions only after repeating EP-T1.
   test driver and preserve the existing row schema. Driver controls do not
   qualify source imports. This detects mismatched source locations and content
   at sampling time. It cannot attest to arbitrary interpreter state.
-- [ ] Check the injected identity schedules independently of listing totals.
+- [x] Check the injected identity schedules independently of listing totals.
   Verify which targets receive each answer and the three versus six admission
   checks. Reject swapped schedules. Preserve nested process attribution. Only
   the separate phase probe claims the held group observation. Replay its
@@ -765,3 +765,28 @@ explicit source inventory and its negative controls. The prior 3000 allowance
 did not include the requested list of 23 independent module names. The current
 3019 lines preserve the reviewable list and unchanged report limit. This
 amendment adds no production path, runtime dependency or physical claim.
+
+## Joined qualification on 30 December
+
+[Joined rows](../design/traversal-phase-joined-2026-12-30.json) cover
+0eb79e947bb212b3869585dd9ddf5f9343236794. The 130 focused cases passed in
+142.23 seconds. The receipt retains raw report digests and byte counts, removes
+private paths and counts path lists. All 51 measured children matched the 23
+Git source blobs by path and SHA-256. Two driver controls supply no source
+evidence. The earlier receipt remains historical. The subsequent PR143 join at
+b0f57e574739cb94a1fe1014ae3d74c9ddf339a9 changes only predecessor documentation.
+
+Private tree 963ed2c03704e3f46c8208442af3946b576ef973 differed only in the
+project configuration. All twelve controls passed before and after restoration
+and failed with the planted change. They cover whole and fallback phases,
+ancestry, extra walks, nested adapters, observer properties, event kind and
+order, scope intervals, signed deltas and dropped or copied keyword arguments.
+Changing the enrolment answers separately failed four of eight cases between
+two clean runs. The initial child import mismatch failed both layouts.
+
+The joined candidate passed the seven local gates with 4402 passes, 786 skips
+and 11 snapshots. CodeScene checked all fourteen changed modules against the
+parent. Two warnings in the integration difference concern files identical to
+the parent. CI 52712906731 and Act 52712906714 passed. Assessment 8215199009
+found no further source defect. Formal review and wider qualification remain
+open. These measurements cannot establish service readiness or host cost.

@@ -424,10 +424,29 @@ invalidates the observation. Capture the pre-run prediction in the receipt and
 require the independent parent lookup to agree. Leave the quiet sweep
 unwrapped. These endpoints cannot exclude transient changes within the run.
 
-- [ ] EP-P5. Reuse the phase observer for this test-only check. Keep all
+- [x] EP-P5. Reuse the phase observer for this test-only check. Keep all
   directory handles outside production and release them on failure. Require
   replacement and availability drift to fail even with matching counts. Replay
   the offsetting and common additional walk controls and both layouts with and
   without generation support. Run the seven ordered gates, assess the resulting
   hosted revision and keep #145 separate until the join. Discard a failed
   observation and repeat on fresh owned fixtures.
+
+### EP-P5 receipt
+
+The [eight endpoint rows](../design/process-phase-endpoints-2026-12-30.json)
+answer review 8214631350 for f167c208. Each sample starts with the named device
+and inode. A generation-bearing result appends the identity device, inode,
+generation and handle type. The mounted ext4 filesystem reports the family name
+ext2/ext3 through stat. Both mounts use relatime. The observed and quiet
+children agreed within each layout on each filesystem. Their temporary trees
+were removed. These counts describe the private fixture only.
+
+To repeat, run the two layout cases of
+`tests/test_phase_observer.py::test_observation_adds_no_target_listing` with a
+fresh private pytest base on each filesystem. Retain the samples and target
+listing counts from the child reports after the physical, attribution and
+independent budget assertions. Adding a walk of the first target before the
+sweep in both children failed both layouts between passing controls. All seven
+local gates passed. The hosted CI and Act jobs passed on the recorded source
+revision. Later documentation cannot change that subject.
