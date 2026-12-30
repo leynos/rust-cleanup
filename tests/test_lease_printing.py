@@ -364,13 +364,15 @@ def test_print_units_with_no_standard_output_says_nothing(tmp_path: Path) -> Non
     assert done.returncode == 0, done.stderr
 
 
-def test_non_inheritable_stdout_at_handover(tmp_path: Path) -> None:
+@pytest.mark.parametrize("missing", [False, True])
+def test_non_inheritable_stdout_at_handover(tmp_path: Path, *, missing: bool) -> None:
     """Repair a present stream that would close, retaining the real stderr."""
-    prepare = """
+    prepare = f"""
 import io, os, runpy, sys
 assert sys.__stdout__ is not None
 os.set_inheritable(1, False)
-sys.stderr = io.StringIO()
+assert sys.__stderr__ is not None
+sys.stderr = None if {missing} else io.StringIO()
 sys.argv = sys.argv[1:]
 runpy.run_path(sys.argv[0], run_name="__main__")
 """
