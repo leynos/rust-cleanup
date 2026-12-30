@@ -30,6 +30,7 @@ from rust_cleanup.filesystem import (
     path_identity,
     usage_percent,
 )
+from rust_cleanup.group_attempt import preserve_primary
 from rust_cleanup.leftovers import sweep_leftovers
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (
@@ -59,12 +60,7 @@ from rust_cleanup.sweep_telemetry import (
     save_state,
     scan_every_root,
 )
-from rust_cleanup.timing import (
-    DEFAULT_MONOTONIC,
-    Monotonic,
-    Span,
-    wall_clock_seconds,
-)
+from rust_cleanup.timing import DEFAULT_MONOTONIC, Monotonic, Span, wall_clock_seconds
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -82,31 +78,32 @@ def cleanup_scan_roots(
 ) -> CleanupOutcome:
     """Apply one pressure-aware sweep across every selected scan root.
 
-    The roots are scanned together and their candidates aggregated, so one
-    invocation takes one lock and performs one planning and reclamation pass.
-    A scan root that is missing is handled by selection rather than here; an
-    empty sequence is a valid request to scan nothing.
+    Scan all selected roots together under one invocation lock. Selection
+    handles missing roots. For example, an empty sequence scans nothing.
 
     Parameters
     ----------
     roots : collections.abc.Sequence[pathlib.Path]
         Effective scan roots, already validated and free of nesting.
-
     run : CleanupRun | None, default=None
         Sweep options and injected adapters. ``None`` uses a default run.
 
     Returns
     -------
     CleanupOutcome
-        Aggregate counts, mode decisions, per-target records, and
-        unresolved-pressure status.
+        Counts, modes, target records and unresolved pressure.
     """
     unread = UnreadEvidence()
     sweep = _CleanupSweep(roots, run or CleanupRun(), unread)
+    primary = None
     try:
         return sweep.execute()
+    except BaseException as error:
+        primary = error
+        raise
     finally:
-        unread.warn_of_unread(sweep.warn)
+        with preserve_primary(primary, "Unread warning"):
+            unread.warn_of_unread(sweep.warn)
 
 
 class _CleanupSweep:
@@ -331,17 +328,21 @@ class _CleanupSweep:
 
     def _reclaim_with_receipts(self, plan: FilesystemPlan) -> None:
         """Record the stopped prefix even when reclamation is interrupted."""
+        primary = None
         try:
             self.reclaimer.reclaim(plan)
             group_execution.execute_groups(self.groups, plan)
+        except BaseException as error:
+            primary = error
+            raise
         finally:
-            # Reclaimer decisions are written live; this covers dry-run and stops.
-            record_receipts(
-                self.receipts,
-                plan.diagnostics,
-                sweep_id=self.correlation,
-                dry_run=self.run.dry_run,
-            )
+            with preserve_primary(primary, "Receipt recording"):
+                record_receipts(
+                    self.receipts,
+                    plan.diagnostics,
+                    sweep_id=self.correlation,
+                    dry_run=self.run.dry_run,
+                )
 
     def _process_filesystem(self, plan: FilesystemPlan) -> FilesystemDiagnostics:
         """Apply the selected policy, reclaim candidates, then persist the chosen mode.
