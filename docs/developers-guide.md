@@ -269,11 +269,12 @@ contention, or why importing `CompletedProcess` is harmless.
 `tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
 `rust_cleanup.artefact_contracts`, which only its tests call until roadmap
 tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `revalidate` in
-`rust_cleanup.group_relisting`, which only tests call until the remover of
-roadmap task 3.1.1 and the composition of 3.1.2 do; remove that entry then. It
-also records `_fields_`, which `ctypes` reads from a structure's class body to
-define its layout. `df12-skylos prune` lists entries that no longer hide
-anything, and `df12-skylos prune --write` removes them.
+`rust_cleanup.group_relisting` and `remove_group` in
+`rust_cleanup.group_removal`, which only tests call until the composition of
+roadmap task 3.1.2 does; remove those entries then. It also records `_fields_`,
+which `ctypes` reads from a structure's class body to define its layout.
+`df12-skylos prune` lists entries that no longer hide anything, and
+`df12-skylos prune --write` removes them.
 
 ### Import duplication follow-up
 
@@ -440,16 +441,16 @@ The sweep is a hexagonal application: the domain defines narrow ports, the
 adapters implement them, and `sweep.py` composes both through `CleanupRun`.
 Tests script the ports instead of patching module attributes.
 
-- `profile_guard` and `revalidate` are adapters, not ports: each is written
-  against the system calls. Roadmap 3.1.2 puts the port above them, in
-  `AttemptPorts`, and scripts it there. An adapter's own tests inject faults at
-  the system calls and their thin wrappers, by patching `os` and `fcntl`. An
-  optional `mount_source` callable supplies fresh mountinfo bytes per guard
-  acquisition; the default reads the live kernel table. This adapter evidence
-  seam is not a user option. The pure `profile_guard_mounts` decision reuses
-  the shared parser and unchanged accepted-type policy, including duplicate
-  accepted matching entries. It belongs only to profile locking; the stricter
-  atime policy remains separate.
+- `profile_guard`, `revalidate`, and `remove_group` are adapters, not ports:
+  each is written against the system calls. Roadmap 3.1.2 puts the port above
+  them, in `AttemptPorts`, and scripts it there. An adapter's own tests inject
+  faults at the system calls and their thin wrappers, by patching `os` and
+  `fcntl`. An optional `mount_source` callable supplies fresh mountinfo bytes
+  per guard acquisition; the default reads the live kernel table. This adapter
+  evidence seam is not a user option. The pure `profile_guard_mounts` decision
+  reuses the shared parser and unchanged accepted-type policy, including
+  duplicate accepted matching entries. It belongs only to profile locking; the
+  stricter atime policy remains separate.
 - `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
   (`filesystem.py`) measure used capacity, identify a backing mount, remove one
   tree, and finish a stopped removal. `filesystem.py` implements the first two;
@@ -795,6 +796,14 @@ directory raises `OSError`. A recorded container must still be a directory when
 listed, or the group is kept as `revalidation-changed`. One that was absent or
 a file may stay so.
 
+`rust_cleanup.group_removal.remove_group` takes only a `CheckedGroup`, under
+its open guard. Before anything goes it asks again whether the locks are
+current and whether the directories above the members may be looked into; the
+mount table is not read again. It removes what the group lists and nothing
+else: outputs, then the fingerprint, then the directories that are left empty,
+the deepest first. It fills the caller's list as it goes, so that an empty list
+means nothing was removed; an interrupt can leave the list one name ahead.
+
 ### Selection and pressure properties
 
 `tests/pressure_strategies.py` draws configurations through `load_config`, and
@@ -854,9 +863,10 @@ reproduce it against a crate with no dependencies. They are skipped unless
 
 `tests/test_cargo_witness_removal.py` deletes each file of each unit kind alone
 and runs the command again; the matrix's `partial_removal` records which kinds
-are eligible. `tests/test_removal_interleavings.py` steps the harness in
-`tests/removal_harness.py` through the schedules of ADR 001 A3, in the default
-suite.
+are eligible. `tests/test_removal_interleavings.py` steps the production guard
+and remover through the schedules of ADR 001 A3, in the default suite;
+`tests/group_removal_support.py` lists a unit by hand for them and for the
+witnesses, whatever planning would select.
 
 `tests/test_cargo_witness_holding.py` witnesses the modes Cargo holds its locks
 in and for how long, what the build detector says while tests, doc tests, and
@@ -1237,6 +1247,17 @@ through the same held directory and return the original refusal when a
 previously observed container vanishes. These private helpers never open a lock
 or authorize deletion.
 
+## Guarded removal stages
+
+Use `member_reason` when classifying an entire group. Its private kind check
+keeps refusal precedence across members, so a link takes priority even if the
+walk found another defect first. Inside `remove_group`, pass the same checked
+listing, held locations and mutable completion record to both stages. The file
+stage refuses shared fingerprints before any unlink. It checks each fingerprint
+lock again in the existing group order. Only then may the directory stage
+remove empty owned directories. Never call either stage independently of the
+outer guard and descriptor cleanup.
+
 ## Shared spelling configuration
 
 Run `make spelling` to enforce en-GB-oxendict spelling. The shared
@@ -1320,3 +1341,19 @@ CheckedGroup. Root, digest, last-use and eligibility comparisons retain their
 precedence, so an actual changed plan can report revalidation-changed first.
 Supported groups retain complete manifests. No unseen nested link or marker is
 reported as detected.
+
+The private `relisting_support.fingerprint_child` fixture writes exactly one
+unsupported direct fingerprint-child directory and returns its old atime.
+Relisting and normal removal hand-off tests share this arrangement; their
+independent assertions remain local. No existing fixture provided this exact
+shape. Keep this helper scoped to those refusal tests rather than introducing a
+general filesystem fixture or a product adapter.
+
+The private `_Confinement` fixture in the generated removal property observes
+actual unlink parent descriptor identities and names. It creates same-basename
+unlisted sentinels after the checked listing and compares their identities and
+bytes independently of reported completion. Its outside-target files stay
+inside the disposable fixture root. Intentional intruders touch listed members
+only; directory-move and mount schedules remain directed tests with A3's stated
+limits. This observation helper is scoped to that property and its positive
+regressions; it is not a new product port or a second remover.

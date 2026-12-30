@@ -8,12 +8,10 @@ fingerprint child afterwards is recorded without descent, preserving its atime
 and vetoing the group. Its descendants remain unknown. Nothing here removes
 anything; the command does not call it yet.
 
-The listing is compared with what planning kept: the top-level members, the
-digest of every member's identity, and the last use, which the digest does not
-hold. An equal digest speaks for the members only. What planning asked of the
-directories above them is asked again here; the plan lists where each of its
-other reasons is asked. The mount's access time class is not asked here: the
-caller's target checks ask it.
+It is compared with what planning kept: the roots, the digest of every member,
+and the last use. An equal digest speaks for the members only, so planning's
+questions about the directories above them are asked again; the plan lists where
+each other reason is asked, the mount's access time class being the caller's.
 """
 
 import dataclasses
@@ -51,7 +49,7 @@ class CheckedGroup:
 
     It does not see a mark or a mount that appears after the listing, and
     processes are the caller's to ask again. A remover takes it only while its
-    guard is open, and confirms the guard and the marks itself.
+    guard is open, and confirms the guard and marks above the roots itself.
 
     Attributes
     ----------
@@ -63,12 +61,16 @@ class CheckedGroup:
         Every member as it is now.
     links : tuple[tuple[str, ...], ...]
         Members that share a file, in path order.
+    passed : collections.abc.Mapping[pathlib.PurePosixPath, tuple[int, int]]
+        The device and inode of each directory above the members, by its path
+        below the target.
     """
 
     group: ArtefactGroup
     held: HeldProfile
     listing: Listing
     links: tuple[tuple[str, ...], ...]
+    passed: cabc.Mapping[PurePosixPath, tuple[int, int]]
 
 
 def _names_below(held: HeldProfile, directory: str) -> frozenset[str]:
@@ -281,14 +283,17 @@ def _mount_reason(held: HeldProfile) -> PreservationReason | None:
 
 def _listed(
     held: HeldProfile, group: ArtefactGroup
-) -> tuple[Listing, int] | PreservationReason:
+) -> (
+    tuple[Listing, cabc.Mapping[PurePosixPath, tuple[int, int]], int]
+    | PreservationReason
+):
     """List a group again, if the profile is still fit to be read.
 
     Returns
     -------
-    tuple[Listing, int] | PreservationReason
-        The group as it is now with the profile's device, or why it could not
-        be listed.
+    tuple[Listing, dict[PurePosixPath, tuple[int, int]], int] | PreservationReason
+        The group as it is now, the directories passed above it, and the
+        profile's device, or why it could not be listed.
     """
     try:
         if not held.current():
@@ -298,6 +303,7 @@ def _listed(
         above = barred_above(held, group)
         return above.reason or (
             relist(held, group, above.directories),
+            above.directories,
             os.fstat(held.directory).st_dev,
         )
     except FileNotFoundError:
@@ -357,8 +363,8 @@ def revalidate(
     found = _listed(held, group)
     if isinstance(found, PreservationReason):
         return found
-    listing, device = found
+    listing, passed, device = found
     verdict = revalidation_verdict(group, listing, device, invocation)
     if isinstance(verdict, PreservationReason):
         return verdict
-    return CheckedGroup(group, held, listing, verdict.links)
+    return CheckedGroup(group, held, listing, verdict.links, passed)

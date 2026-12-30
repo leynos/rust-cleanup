@@ -304,7 +304,11 @@ class GroupDisposition:
         preserved = self.state is GroupState.PRESERVED
         unattempted = preserved or self.state is GroupState.PLANNED
         misplaced_members = unattempted and bool(self.completed_members)
-        if preserved is (self.reason is None) or misplaced_members:
+        # A failed record may say why; a preserved one must.
+        unexplained = preserved and self.reason is None
+        attempted_well = self.state in {GroupState.PLANNED, GroupState.COMPLETED}
+        misplaced_reason = attempted_well and self.reason is not None
+        if any((unexplained, misplaced_reason, misplaced_members)):
             msg = f"contradictory disposition for a {self.state} group"
             raise ValueError(msg)
 

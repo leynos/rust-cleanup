@@ -1,12 +1,13 @@
 """Real targets with units of both layouts, planned as the command would."""
 
-import contextlib
 import dataclasses
+import os
 import time
 import typing as typ
 from pathlib import PurePosixPath
 
 import artefact_trees as trees
+from profile_guard_support import held_guard
 
 from rust_cleanup import artefact_inventory as inventories
 from rust_cleanup.activity import inventory_target
@@ -15,10 +16,9 @@ from rust_cleanup.artefact_contracts import ArtefactPolicy, TargetInventory
 from rust_cleanup.artefact_manifest import manifest_of
 from rust_cleanup.artefact_vocabulary import GroupLayout, PreservationReason
 from rust_cleanup.group_relisting import CheckedGroup, relist, revalidate
-from rust_cleanup.profile_guard import profile_guard
 
 if typ.TYPE_CHECKING:
-    import collections.abc as cabc
+    import contextlib
     from pathlib import Path
 
     from rust_cleanup.artefact_contracts import ArtefactGroup
@@ -87,24 +87,15 @@ def planned(target: Path, judged: inventories.Invocation) -> tuple[ArtefactGroup
     return inventories.assemble(bare, collector, judged, renewed=False).groups
 
 
-@contextlib.contextmanager
-def guarded(group: ArtefactGroup) -> cabc.Generator[HeldProfile]:
+def guarded(group: ArtefactGroup) -> contextlib.AbstractContextManager[HeldProfile]:
     """Hold the guard of a group's profile.
 
-    Yields
-    ------
-    HeldProfile
-        The held profile.
-
-    Raises
-    ------
-    RuntimeError
-        If the guard cannot be had.
+    Returns
+    -------
+    contextlib.AbstractContextManager[HeldProfile]
+        The held profile, for the length of a block.
     """
-    with profile_guard(group.target, group.profile) as outcome:
-        if outcome.held is None:
-            raise RuntimeError(outcome.reason)
-        yield outcome.held
+    return held_guard(group.target, group.profile)
 
 
 def checked(
@@ -154,3 +145,17 @@ def one_legacy(target: Path) -> ArtefactGroup:
     write_unit(target, GroupLayout.LEGACY)
     (group,) = planned(target, invocation())
     return group
+
+
+def fingerprint_child(inside: Path) -> int:
+    """Add one unsupported child shared by relisting and hand-off fixtures.
+
+    Returns
+    -------
+    int
+        Its old access time, which actual relisting must not refresh.
+    """
+    inside.mkdir(mode=0o700)
+    (inside / "unowned").write_bytes(b"preserve")
+    os.utime(inside, ns=(1_000_000_000, 1_000_000_000))
+    return inside.stat().st_atime_ns

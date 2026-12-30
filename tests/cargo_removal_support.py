@@ -10,13 +10,19 @@ import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs cp to keep hard links.
 import typing as typ
 
-import removal_harness as harness
-from cargo_witness_profile import lock_names
+import group_removal_support as by_hand
+from profile_guard_support import held_guard
+
+from rust_cleanup.artefact_vocabulary import GroupLayout
+from rust_cleanup.group_removal import remove_group
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from cargo_witness_support import Crate
+
+    from rust_cleanup.group_relisting import CheckedGroup
+    from rust_cleanup.profile_guard import HeldProfile
 
 BUILD = ("build", "--all-targets")
 # The commands whose units are deleted from, and what they are saved as.
@@ -170,8 +176,28 @@ def own_directories(profile: Path, unit: Unit) -> list[Path]:
     return sorted(found, key=lambda d: (-len(d.parts), d))
 
 
+def checked(held: HeldProfile, profile: Path, unit: Unit) -> CheckedGroup:
+    """List one unit under the guard, whatever planning would select.
+
+    Returns
+    -------
+    CheckedGroup
+        As the unit is now.
+    """
+    if unit.fingerprint.name == "fingerprint":
+        root = unit.fingerprint.parent
+        return by_hand.listed(
+            held,
+            root.relative_to(profile).as_posix(),
+            GroupLayout.PER_UNIT,
+            root.name,
+        )
+    unit_hash = unit.name.rsplit("-", 1)[1]
+    return by_hand.listed(held, layout=GroupLayout.LEGACY, unit_hash=unit_hash)
+
+
 def remove_whole(profile: Path, unit: Unit) -> tuple[set[str], bool]:
-    """Remove every file of one unit as the protocol does, then its directories.
+    """Remove one unit with the production remover, under its guard.
 
     Returns
     -------
@@ -182,22 +208,21 @@ def remove_whole(profile: Path, unit: Unit) -> tuple[set[str], bool]:
     Raises
     ------
     RuntimeError
-        If the protocol stopped before the whole unit was gone.
+        If the remover stopped before the whole unit was gone, or did not take
+        exactly the unit's files.
     """
-    names = [str(path.relative_to(profile)) for path in unit.members]
-    with harness.held_unit(profile, profile, lock_names(profile)) as held:
-        members = {n: harness.identity(n, held.directory) for n in names}
-        removed = harness.remove_members(
-            held, members, fingerprint=str(unit.fingerprint.relative_to(profile))
-        )
-    if sorted(removed) != sorted(names):
-        msg = f"stopped in {unit.kind}: removed {removed} of {names}"
+    names = {path.relative_to(profile).as_posix() for path in unit.members}
+    completed = []
+    with held_guard(profile.parent) as held:
+        found = checked(held, profile, unit)
+        reason = remove_group(found, completed)
+    went = {path.relative_to(profile.name).as_posix() for path in completed}
+    listed = {path for path in went if not (profile / path).exists()}
+    stopped = reason is not None or went != listed
+    if stopped or not names <= went:
+        msg = f"stopped in {unit.kind}: {reason}, removed {sorted(went)} of {names}"
         raise RuntimeError(msg)
-    directories = own_directories(profile, unit)
-    for directory in directories:
-        directory.rmdir()
-    names += [str(directory.relative_to(profile)) for directory in directories]
-    return set(names), len({m.inode for m in members.values()}) < len(members)
+    return went, bool(found.links)
 
 
 def builds(crate: Crate, command: tuple[str, ...] = BUILD) -> bool:

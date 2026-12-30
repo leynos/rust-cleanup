@@ -867,8 +867,10 @@ directly in `build/<package>` bars every per-unit group in that package. A
 whole when anything strictly inside one of its roots is named
 `.rustc_info.json` or `CACHEDIR.TAG`, or is a directory with the holding
 prefix, at any depth: it is a target of its own, or the remains of removing
-one, and is reported as a nested target root. Names are judged; nothing is
-opened.
+one, and is reported as a nested target root. A group with a member named
+`.cargo…lock`, as Cargo's lock files are, is kept whole as
+`unrecognized-unit-entry`: the remover never removes such a file. Names are
+judged; nothing is opened.
 
 ### 11.3. Retention policy and proposed configuration
 
@@ -1212,6 +1214,24 @@ written by a client on another host, or a container's overlay that the host
 writes through its upper directory, where the two sides lock different inodes.
 Both are limits.
 
+The mount table is asked when a group is listed again, not between that and its
+unlinks. The remover rechecks locks, links, other devices and target markers
+above the group roots. Inside those roots it uses the earlier member listing: a
+`.rustc_info.json` added after revalidation is not rediscovered, so listed
+files may still be removed while the new marker remains. A bind mount of the
+same file system made in between is not seen.
+
+The locks are asked again before the group and before each link group of its
+fingerprint. A loss still visible then keeps what has not gone, the fingerprint
+among it; one between that question and the unlink is not seen.
+
+A group's link groups are checked whole before their first unlink. A rewrite
+between that check and the last unlink which restores size and modification
+time is not seen on the second and later names, and neither is a name outside
+the unit added or removed in that window: the group's remaining names are
+removed
+([ADR 001, A3](adr-001-combined-target-and-artefact-cleanup.md#a3-removers-that-take-no-lock)).
+
 Hold the profile guard for one group attempt, with fresh process inspection and
 member revalidation inside it. Release promptly so queued builders can proceed,
 and check cancellation between groups. The protocol must not remove or replace
@@ -1479,15 +1499,18 @@ the hold-time cutoff.
 
 A preview and a run record each group once, as `planned`, `completed`,
 `failed`, or `preserved` with a reason, and derive every counter from those
-records. An inventory lists each skipped entry or profile with a reason, so
-nothing skipped looks clean. Besides the access-time codes, the reasons are:
+records. A failed record may carry one too: `revalidation-changed` when a check
+failed, `inventory-unavailable` when one could not be made, and
+`removal-failed` when a removal failed. An inventory lists each skipped entry
+or profile with a reason, so nothing skipped looks clean. Besides the
+access-time codes, the reasons are:
 
 - `active-build`, `lease-held`, `lease-unknown`, `whole-target-in-unit`,
   `batch-group-cap`, `batch-hold-time`, and `cancelled`;
 - `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`,
   `guard-filesystem-unsupported`, and `guard-unknown`;
 - `fingerprint-unknown` (including an empty fingerprint directory),
-  `revalidation-changed`, and `inventory-unavailable`;
+  `revalidation-changed`, `removal-failed`, and `inventory-unavailable`;
 - `orphan-entry`, `unrecognized-name`, `ambiguous-build-entry`,
   `unrecognized-unit-entry`, `unsupported-layout`, `nested-target-root`,
   `member-link`, and `member-other-device`;

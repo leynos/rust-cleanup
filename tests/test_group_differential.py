@@ -280,10 +280,7 @@ def test_unsupported_fingerprint_directory_is_recorded_without_enumeration(
     inside = (
         target / profile / str(_FINGERPRINTS[layout]).removeprefix("debug/") / "inside"
     )
-    inside.mkdir()
-    (inside / "unowned").write_bytes(b"preserve")
-    os.utime(inside, ns=(1_000_000_000, 1_000_000_000))
-    before = inside.stat().st_atime_ns
+    before = planning.fingerprint_child(inside)
     names = group_relisting._names_below
 
     def refuse_enumeration(

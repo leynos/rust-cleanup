@@ -39,6 +39,7 @@ PHRASES: typ.Final[dict[Reason, str]] = {
     Reason.GUARD_LOCK_MISSING: "a build lock file is missing",
     Reason.GUARD_LOCK_UNLISTED: "there is a build lock that is not recognized",
     Reason.GUARD_UNKNOWN: "the build locks could not be checked",
+    Reason.REMOVAL_FAILED: "a file could not be removed",
     Reason.GUARD_FILESYSTEM_UNSUPPORTED: "the file system cannot be locked reliably",
     Reason.ATIME_DISABLED: "access times are not recorded",
     Reason.ATIME_OVERLAY: "it is on an overlay file system",

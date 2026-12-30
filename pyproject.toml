@@ -324,12 +324,11 @@ exclude = [".venv", ".uv-cache", ".uv-tools", ".tools", ".git"]
 [tool.skylos.gate]
 strict = true
 
-
-
 [tool.skylos.whitelist.documented]
 _fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
 from_dispositions = "GroupCounts.from_dispositions in rust_cleanup/artefact_contracts.py is a contract that roadmap tasks 2.2.2 and 3.2.2 will call; no production code does yet. Exercised by tests/test_combined_properties.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
-revalidate = "revalidate in rust_cleanup/group_relisting.py is what the remover of roadmap 3.1.1 EP-M4 and the composition of 3.1.2 call; no production code does yet. Exercised by tests/test_group_relisting.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
+revalidate = "revalidate in rust_cleanup/group_relisting.py is what the composition of roadmap 3.1.2 calls; no production code does yet. Exercised by tests/test_group_relisting.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
+remove_group = "remove_group in rust_cleanup/group_removal.py is what the composition of roadmap 3.1.2 calls; no production code does yet. Exercised by tests/test_group_removal.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
 
 [tool.nose]
 version = "0.20.0"
@@ -387,7 +386,6 @@ markers = [
 
 [tool.uv]
 package = true
-
 
 [[tool.duplication_gate.allow]]
 members = ["tests/test_baseline_record.py", "tests/test_preview_baseline.py"]
@@ -777,8 +775,8 @@ reason = "The examples are the inputs that refuted a contract, kept apart from t
 members = ["scripts/verify_contracts.py", "scripts/spread_contracts.py"]
 reason = "Each script declares its own uv metadata, which must be in the file it describes."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/lease_unleased.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
-reason = "An import block matches by shape alone; the three modules share no behaviour."
+members = ["rust_cleanup/lease_unleased.py", "tests/cargo_removal_support.py", "tests/test_group_containers.py", "tests/test_sweep_enrolment.py"]
+reason = "An import block matches by shape alone; the four modules share no behaviour."
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/durability.py", "tests/test_group_containers.py"]
 reason = "One call to Path.rmdir, in unrelated code."
@@ -799,6 +797,19 @@ reason = "An import block matches by shape alone; the two modules share no behav
 [[tool.duplication_gate.allow]]
 members = ["tests/test_spread_contracts.py", "tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
 reason = "An import and marker block matches by shape; each module arms the same crosshair double."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_cargo_witness_clean.py", "tests/test_group_vetoes.py"]
+reason = "An import block matches by shape alone; the two modules share no behaviour."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_group_removal.py", "tests/test_removal_interleavings.py"]
+reason = "Two modules that test one remover import the same names; the import block holds no logic."
+[[tool.duplication_gate.allow]]
+members = ["tests/activity_trees.py", "tests/group_removal_support.py"]
+reason = "One call to Path.touch, in unrelated helpers."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_group_removal.py", "tests/test_proc_exit_retry.py"]
+reason = "One call of a parametrized arrangement, in unrelated tests."
+
 [[tool.duplication_gate.allow]]
 members = ["tests/test_profile_guard_mount_policy.py", "tests/test_profile_guard_races.py"]
 reason = "The new mount-policy suite shares only an import block and calls to the existing make_profile fixture helper with the race suite. Nose reports the one-line calls without unit names, requiring exact file selectors. Runtime decisions and assertions remain distinct; no threshold changes. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

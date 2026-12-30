@@ -233,11 +233,6 @@ def test_a_child_started_inside_the_guard_holds_nothing(tmp_path: Path) -> None:
     assert guarded.tree(tmp_path) == before, "the guard changed the tree"
 
 
-def _moved(profile: Path) -> None:
-    """Move the profile elsewhere."""
-    profile.rename(profile.parent / "elsewhere")
-
-
 def _replaced(profile: Path) -> None:
     """Rename the target away, and put a new one with its locks in its place."""
     target = profile.parent
@@ -247,11 +242,11 @@ def _replaced(profile: Path) -> None:
 
 def _linked(profile: Path) -> None:
     """Move the profile, and leave a link at its path."""
-    _moved(profile)
+    guarded.moved_away(profile)
     profile.symlink_to(profile.parent / "elsewhere")
 
 
-@pytest.mark.parametrize("moved", [_moved, _replaced, _linked])
+@pytest.mark.parametrize("moved", [guarded.moved_away, _replaced, _linked])
 def test_a_profile_no_longer_at_its_path_is_not_current(
     tmp_path: Path, moved: cabc.Callable[[Path], None]
 ) -> None:

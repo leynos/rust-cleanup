@@ -62,6 +62,20 @@ def record_of(path: str, status: os.stat_result) -> Member:
     )
 
 
+def _status_of(directory: int, name: str) -> os.stat_result | None:
+    """Ask for one name of an open directory, without listing the others.
+
+    Returns
+    -------
+    os.stat_result | None
+        Its status, or ``None`` when there is no such name.
+    """
+    try:
+        return anchored.stat_at(directory, name)
+    except FileNotFoundError:
+        return None
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class Surroundings:
     """What was found above a group's members.
@@ -151,10 +165,10 @@ def _asked(
     parent = top
     if path.parent.parts:
         parent = anchored.open_below(top, path.parent, opened)
-    if path.name not in anchored.names_at(parent):
+    status = _status_of(parent, path.name)
+    if status is None:
         return None, None
     device = os.fstat(top).st_dev
-    status = anchored.stat_at(parent, path.name)
     entry = record_of(path.as_posix(), status)
     if reason := barred(entry, device, marked=False):
         return reason, None
@@ -185,7 +199,7 @@ def _marked_above(directory: int) -> bool:
     bool
         Whether it holds a root marker.
     """
-    return not anchored.names_at(directory).isdisjoint(ABOVE_MARKS)
+    return any(_status_of(directory, name) is not None for name in ABOVE_MARKS)
 
 
 def _marked_container(directory: int) -> bool:

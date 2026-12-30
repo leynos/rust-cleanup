@@ -13,6 +13,7 @@ on:
       - rust_cleanup/artefact_*.py
       - rust_cleanup/atime_mounts.py
       - rust_cleanup/group_relisting.py
+      - rust_cleanup/group_removal.py
       - rust_cleanup/group_surroundings.py
       - rust_cleanup/bounded_reads.py
       - rust_cleanup/cargo_artefacts.py
@@ -22,7 +23,7 @@ on:
       - rust_cleanup/profile_guard*.py
       - tests/cargo_witness_*.py
       - tests/cargo_removal_support.py
-      - tests/removal_harness.py
+      - tests/group_removal_support.py
       - tests/test_cargo_witness*.py
   schedule:
     - cron: '23 5 * * 2'

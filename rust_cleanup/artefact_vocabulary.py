@@ -94,6 +94,7 @@ class PreservationReason(enum.StrEnum):
     # Includes an empty fingerprint directory.
     FINGERPRINT_UNKNOWN = "fingerprint-unknown"
     REVALIDATION_CHANGED = "revalidation-changed"
+    REMOVAL_FAILED = "removal-failed"
     INVENTORY_UNAVAILABLE = "inventory-unavailable"
     ORPHAN_ENTRY = "orphan-entry"
     UNRECOGNIZED_NAME = "unrecognized-name"

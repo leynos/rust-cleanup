@@ -1,8 +1,9 @@
 """Say why the members of a group keep it whole (design §11.2).
 
 A member that is not a plain file or directory of the target's own device keeps
-its group, and so does anything strictly inside a root that marks a target of
-its own or a removal from one. Names are judged; nothing is opened.
+its group, so does one named like a Cargo lock, and so does anything strictly
+inside a root that marks a target of its own or a removal from one. Names are
+judged; nothing is opened.
 """
 
 import typing as typ
@@ -53,6 +54,27 @@ def name_of(member: Member) -> str:
     return member.relative_path.rpartition("/")[2]
 
 
+def is_lock_name(name: str) -> bool:
+    """Say whether a name is one of Cargo's lock files'.
+
+    Parameters
+    ----------
+    name : str
+        One part of a path.
+
+    Returns
+    -------
+    bool
+        Whether it reads like ``.cargo-lock``; such a file is never removed.
+
+    Examples
+    --------
+    >>> is_lock_name(".cargo-build-lock"), is_lock_name("Cargo.lock")
+    (True, False)
+    """
+    return name.startswith(".cargo") and name.endswith("lock")
+
+
 def marks_a_target(member: Member) -> bool:
     """Say whether an entry's name marks a target, or a removal from one.
 
@@ -82,6 +104,23 @@ def marks_a_target(member: Member) -> bool:
     )
 
 
+def _kind_reason(device: int, listed: tuple[Member, ...]) -> PreservationReason | None:
+    """Check links, foreign devices and unsupported kinds in refusal order.
+
+    Returns
+    -------
+    PreservationReason | None
+        The first applicable refusal across the entire group, before name checks.
+    """
+    if any(member.file_type is FileType.LINK for member in listed):
+        return PreservationReason.MEMBER_LINK
+    if any(member.device != device for member in listed):
+        return PreservationReason.MEMBER_OTHER_DEVICE
+    if any(member.file_type is FileType.OTHER for member in listed):
+        return PreservationReason.UNRECOGNIZED_UNIT_ENTRY
+    return None
+
+
 def member_reason(
     device: int, roots: cabc.Iterable[Member], members: cabc.Iterable[Member]
 ) -> PreservationReason | None:
@@ -100,7 +139,7 @@ def member_reason(
     -------
     PreservationReason | None
         A link, another device, something that is neither a file nor a
-        directory, or a mark below a root; else ``None``.
+        directory, a lock's name, or a mark below a root; else ``None``.
 
     Examples
     --------
@@ -108,11 +147,9 @@ def member_reason(
     True
     """
     listed = tuple(members)
-    if any(member.file_type is FileType.LINK for member in listed):
-        return PreservationReason.MEMBER_LINK
-    if any(member.device != device for member in listed):
-        return PreservationReason.MEMBER_OTHER_DEVICE
-    if any(member.file_type is FileType.OTHER for member in listed):
+    if reason := _kind_reason(device, listed):
+        return reason
+    if any(is_lock_name(name_of(member)) for member in listed):
         return PreservationReason.UNRECOGNIZED_UNIT_ENTRY
     return _nested_reason(roots, listed)
 

@@ -34,7 +34,8 @@ of an option.
 - `profile_guard.py` holds one profile's Cargo locks, and `anchored.py` walks
   below a directory by handle; `group_relisting.py` lists a planned group again
   under that guard, and `group_surroundings.py` asks again about the
-  directories above its members. The command calls none of them.
+  directories above its members; `group_removal.py` removes what was listed.
+  The command calls none of them.
 - `active_build.py`, `proc_inspection.py`, `proc_exit.py`,
   `proc_reader.py`, `exec_or_exit.py`, `exit_retry.py`, `path_containment.py`,
   `path_resolution.py`, and `cargo_locks.py` protect live build output.
