@@ -81,6 +81,11 @@ def _observed(root: Path, state: Path, source: str) -> dict:
         timeout=25,
     )
     seen = json.loads(done.stdout)
+    assert seen["interpreter"] == sys.executable, "different child interpreter"
+    assert Path(seen["probe"]) == _PROBE.resolve(), "different planning probe"
+    package = _PROBE.resolve().parents[1] / "rust_cleanup"
+    for module in ("activity", "sweep"):
+        assert Path(seen[module]).resolve() == package / f"{module}.py", module
     assert seen["planning_finished"], "the probe observed the planning boundary"
     assert seen["scanned"] == 2, "both targets are accepted"
     assert "unplaced" not in seen["listed"], "every listing is placed"
@@ -119,8 +124,27 @@ def test_inventory_observer_detects_an_extra_walk_of_one_target(
     assert seen["default"]["listed"] == seen["off"]["listed"], (
         "preview adds no planning traversal"
     )
+    _ordinary_listings(seen, targets, root)
     _duplicate_walk(seen, targets, root)
     assert all(path.is_dir() for path in targets.values()), "preview keeps both trees"
+
+
+def _ordinary_listings(seen: dict, targets: dict[str, Path], root: Path) -> None:
+    """Count even walks shared by all modes on these two marked targets."""
+    # Discovery enters the root, each project and its target. The lock
+    # survey lists the marked target and debug profile once more.
+    admission = collections.Counter({".": 1})
+    inventory: collections.Counter[str] = collections.Counter()
+    for name, target in targets.items():
+        admission[target.parent.relative_to(root).as_posix()] += 1
+        admission[name] += 2
+        admission[f"{name}/debug"] += 1
+        inventory.update(_directories(target, root))
+    constant = collections.Counter(seen["constant"]["listed"])
+    assert constant == admission, "unexpected admission listings"
+    normal = collections.Counter(seen["default"]["listed"])
+    assert normal == admission + inventory, "unexpected normal planning listings"
+    assert normal - constant == inventory, "wrong inventory contribution"
 
 
 def _one_inventory(calls: dict, targets: dict[str, Path]) -> None:

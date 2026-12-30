@@ -1724,3 +1724,11 @@ layout fixtures use this same observer. The call counter alone cannot certify
 absence of traversal, and these source measurements do not certify process
 freshness, installed behaviour, native Cargo or host admission. Keep subsequent
 mutation timings and concurrency receipts separate.
+
+The planning probe checks its interpreter, script and imported sweep and
+activity modules against the checkout. Use the absolute listing check only for
+the two marked layout fixtures. Discovery lists the root, project and target.
+Lock probing lists the target and debug profile. The inventory adds one Python
+listing event per admitted directory. A walk common to all modes can cancel in
+a difference. Preserve the absolute baseline and the injected duplicate test
+together. Partial targets have a separate admission budget.

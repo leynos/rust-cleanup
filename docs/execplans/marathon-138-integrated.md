@@ -63,3 +63,15 @@ first filesystem decision start. The call counter spans the sweep. They do not
 count arbitrary system calls. Confirm the child interpreter and imported
 source, including each mutation. Keep implementation within the two existing
 test modules and 65 additional lines. Review any broader need separately.
+
+## Rehearsal
+
+On a private copy, placing a direct walk of the first target before the
+combined branch passed both old layout tests. The existing call counts and
+relative listing comparison missed it. The constant trace attributed the first
+target listing to discovery and the second to the profile lock survey, which
+also lists debug. With absolute checks the shared walk failed on unexpected
+admission listings in both layouts. A counter stuck at one failed at the
+duplicate count. Reporting a duplicate without walking failed at the physical
+listing comparison. The unmodified observer passed before and after. Keep the
+exact integrated replay outstanding until PR137 is qualified.

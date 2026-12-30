@@ -105,6 +105,10 @@ def main(root: str, state: str, source: str) -> None:
             events=EventEmitter(sink=sink),
         )
     result = {
+        "interpreter": sys.executable,
+        "probe": str(Path(__file__).resolve()),
+        "sweep": sys.modules["rust_cleanup.sweep"].__file__,
+        "activity": activity.__file__,
         "scanned": outcome.scanned,
         "listed": listed,
         "planning_finished": _PLANNING_END in sink.boundaries(),
