@@ -131,3 +131,28 @@ Keep EP-P3 open for the hosted results and final assessment. PR139 has since
 changed only the custody module documentation and its plan at f4138ea8. PR138
 corrected two plans at 0e521039. Align the historical programme summary with
 the seven checks after formatting recorded by that predecessor.
+
+## Correct the absolute listing oracle after the hosted failure
+
+- [ ] EP-P4. CI 52704124515 and Act 52704124466 failed on ecec2547.
+  Legacy recorded 62 listings and per-unit recorded 51. The local checks
+  expected 60 and 49. Retain both failures. Require an independent prediction
+  of the allowed work, then rerun the absolute, quiet and planted common-walk
+  controls before repeating EP-P3. Keep the cleaner unchanged.
+
+The same legacy child gave 62 on ext4 and 60 on XFS and tmpfs. Each target root
+alone gained one listing. A private call trace identified the second admission
+check in enrolment after a successful generation-bearing directory identity
+lookup. The first check precedes that lookup. Without an identity enrolment
+stops before the second check. This is deliberate replacement protection. Do
+not remove either check.
+
+In the parent, inspect the two surviving fixture targets independently after
+each child. Require five root listings per target plus exactly one when the
+generation-bearing lookup succeeds. Check the layout-specific total with those
+same independent increments. Never derive the expected work from the observed
+listing count or use a range. A change of identity availability can make this
+controlled fixture inconclusive and must fail validation. Exercise both layouts
+on the two available filesystems and reject a common walk as well as an
+offsetting pair of wrong root counts. Reuse the original lookup and comparison
+helpers. Keep the prediction test-only.
