@@ -10,7 +10,7 @@ import pytest
 from profile_guard_support import REQUIRED, states
 from test_artefact_preview import _sweep, _target, make_group
 
-from rust_cleanup import group_execution
+from rust_cleanup import group_execution, sweep
 from rust_cleanup.group_attempt import AttemptPorts
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
@@ -120,7 +120,7 @@ def _inject(
         Interrupted("release", 3, 4),
     ],
 )
-@pytest.mark.parametrize("secondary", ["none", "refresh", "outer", "inner"])
+@pytest.mark.parametrize("secondary", ["none", "refresh", "outer", "inner", "receipt"])
 def test_interrupted_measurement(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trial: Interrupted, secondary: str
 ) -> None:
@@ -146,6 +146,9 @@ def test_interrupted_measurement(
             ),
         )
         _inject(patch, trial, stop, unit)
+        receipt = mock.Mock(side_effect=RuntimeError("receipt"))
+        if secondary == "receipt":
+            patch.setattr(sweep, "record_receipts", receipt)
         if secondary == "outer":
             _fail_outer(patch, registry)
         with pytest.raises(KeyboardInterrupt) as raised:
@@ -157,6 +160,7 @@ def test_interrupted_measurement(
                 usage_getter=readings,
                 monotonic=lambda: 0.0,
             )
+    assert receipt.call_count == int(secondary == "receipt"), "receipt count"
     assert raised.value is stop, "lost primary"
     assert readings.call_count == 2, "lost or repeated refresh"
     expected = secondary != "none" and (secondary, trial.point) != ("inner", "release")
@@ -219,3 +223,25 @@ def _check(
     assert record.completed_members == tuple(
         p.relative_to(target) for p in paths[: trial.confirmed]
     ), record
+
+
+@pytest.mark.parametrize("combined", [False, True])
+def test_receipt_failure_without_primary(tmp_path: Path, *, combined: bool) -> None:
+    """An error handled by the caller cannot absorb a new receipt failure."""
+    target = _target(tmp_path, "kept")
+    make_group(target)
+    failure = RuntimeError("receipt")
+    with mock.patch.object(sweep, "record_receipts", side_effect=failure) as receipt:
+        try:
+            (tmp_path / "missing").stat()
+        except FileNotFoundError:
+            with pytest.raises(RuntimeError, match="receipt") as caught:
+                _sweep(
+                    tmp_path,
+                    dry_run=False,
+                    prune_groups=combined,
+                    lease_guard=LeaseRegistry(tmp_path / "leases"),
+                    monotonic=lambda: 0.0,
+                )
+    receipt.assert_called_once()
+    assert caught.value is failure, "lost receipt exception"

@@ -29,6 +29,7 @@ from rust_cleanup.filesystem import (
     path_identity,
     usage_percent,
 )
+from rust_cleanup.group_attempt import preserve_primary
 from rust_cleanup.group_execution import GroupExecution
 from rust_cleanup.leftovers import sweep_leftovers
 from rust_cleanup.mount_probe import mount_reason
@@ -59,12 +60,7 @@ from rust_cleanup.sweep_telemetry import (
     save_state,
     scan_every_root,
 )
-from rust_cleanup.timing import (
-    DEFAULT_MONOTONIC,
-    Monotonic,
-    Span,
-    wall_clock_seconds,
-)
+from rust_cleanup.timing import DEFAULT_MONOTONIC, Monotonic, Span, wall_clock_seconds
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -331,18 +327,22 @@ class _CleanupSweep:
 
     def _reclaim_with_receipts(self, plan: FilesystemPlan) -> None:
         """Record the stopped prefix even when reclamation is interrupted."""
+        primary = None
         try:
             self.reclaimer.reclaim(plan)
             if self.groups is not None:
                 self.groups.reclaim(plan)
+        except BaseException as error:
+            primary = error
+            raise
         finally:
-            # Reclaimer decisions are written live; this covers dry-run and stops.
-            record_receipts(
-                self.receipts,
-                plan.diagnostics,
-                sweep_id=self.correlation,
-                dry_run=self.run.dry_run,
-            )
+            with preserve_primary(primary, "Receipt recording"):
+                record_receipts(
+                    self.receipts,
+                    plan.diagnostics,
+                    sweep_id=self.correlation,
+                    dry_run=self.run.dry_run,
+                )
 
     def _process_filesystem(self, plan: FilesystemPlan) -> FilesystemDiagnostics:
         """Apply the selected policy, reclaim candidates, then persist the chosen mode.

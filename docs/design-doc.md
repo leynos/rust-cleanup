@@ -1517,6 +1517,12 @@ This lower bound can undercount removed members and affected targets. Use
 failure itself to require a fresh pressure measurement. An exception before
 entry preserves the group. Returned refusals keep their ordinary semantics.
 
+Offer the stopped prefix to the receipt sink once even during cancellation. If
+recording also raises, preserve the initiating exception and attach the
+secondary exception type as a note. A receipt failure alone propagates. An
+unrelated exception already being handled by the caller does not change this
+rule.
+
 Add bounded artefact inventory and deletion event operations and aggregate
 counters to the existing emitter. Verbose human output can name group members;
 structured events must not acquire path, environment, or raw-error payloads. A

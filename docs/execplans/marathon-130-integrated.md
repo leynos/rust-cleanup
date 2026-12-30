@@ -203,3 +203,19 @@ or the slow-group decision is authorized.
   34861c37 separately. Hold the installed repeat on insufficient capacity and
   leave starvation unresolved. Forward the correction to PR131 after review. Do
   not conflate the small cap with its 512-position reporting boundary.
+
+Review 8215980362 adds an ambient-exception control in both modes and requires
+the receipt call itself to be the failing operation. Establish both groups'
+eligibility before imposing the cap. Use different mount roots with the actual
+device number. Refuse the frozen winner after selection as a separate case,
+ensuring no refill. Reuse the existing sweep and fixtures.
+
+The original receipt boundary replaced all six interruptions with the secondary
+error. The two isolated failures propagated. After the correction all 42
+interruption and receipt tests passed. Both uncapped groups qualified. The
+older one alone reached dispatch when capped. With its required lock withdrawn
+at dispatch it was preserved and the younger one was never tried. The two local
+helpers in test_fixed_selection compare actual dispatch with the preview and
+check the fixture's exact contents. Existing preview helpers create those
+groups without observing mutation. The new assertions stay local to this budget
+test.
