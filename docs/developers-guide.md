@@ -1508,3 +1508,8 @@ The generated normal sweeps reuse the private group builder and registry. Keep
 the winner and prefix oracles in the two test modules. Both use the same byte
 checks for retained and removed members. The oracle derives expected attempts
 from fixture ages and names without consulting the execution records.
+
+For a pressure history that recovers before saving state, the private
+`_fail_state_commit` in `tests/test_group_recovery.py` checks the exact
+replacement destination and prior document. Keep this fault local to the
+two-group scenario. The general state tests cover other replacement errors.

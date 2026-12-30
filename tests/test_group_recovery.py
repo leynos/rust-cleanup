@@ -5,8 +5,10 @@ import os
 import tempfile
 import typing as typ
 from pathlib import Path
+from unittest import mock
 
 import pytest
+from conftest import RecordingSink, synthetic_identity
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from profile_guard_support import REQUIRED, states
@@ -15,8 +17,11 @@ from test_group_pressure_faults import RECOVERED, UNAVAILABLE, History, _output
 
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.observability import EventEmitter
+from rust_cleanup.pressure import Mode
 from rust_cleanup.reclaim import LeaseStatus
 from rust_cleanup.removal import delete_directory
+from rust_cleanup.state import StateStore
 
 if typ.TYPE_CHECKING:
     from rust_cleanup import CleanupOutcome
@@ -332,3 +337,58 @@ def test_partial_failure_then_equality_still_reaches_another_unit() -> None:
         (("partial", 84), ("complete", 75), ("complete", 74), ("complete", 70)),
     )
     assert _exercise(script, 9) == [1, 2, 3], script
+
+
+@pytest.mark.usefixtures("isolate_xdg")
+@pytest.mark.parametrize("fails", [False, True])
+def test_state_replacement_after_recovery(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, fails: bool
+) -> None:
+    """A failed commit cannot undo measured recovery or advance the latch."""
+    path = tmp_path / "saved.json"
+    store = StateStore(path)
+    store.set_mode(synthetic_identity(tmp_path), Mode.NORMAL)
+    store.save()
+    first = _target(tmp_path, "first")
+    later = _target(tmp_path, "later")
+    make_group(first)
+    make_group(later, "b", OLD + 1)
+    history = History(tmp_path, {tmp_path: (82, 74)})
+    sink = RecordingSink()
+    if fails:
+        _fail_state_commit(history, monkeypatch, sink)
+    else:
+        history.run(monkeypatch, "ab", events=EventEmitter(sink=sink))
+    assert not list(tmp_path.glob(".saved.json.*")), path
+    assert history.saved(tmp_path) == (Mode.NORMAL if fails else Mode.PRESSURE), history
+    assert history.reads == [(tmp_path, 82), (tmp_path, 74)], history
+    assert history.leased == [first], history
+    assert not _output(first, "a").exists(), first
+    assert _output(later, "b").exists(), later
+    stage = sink.for_operation("artefact_deletion")[-1]
+    assert stage["outcome"] == "completed", stage
+    assert (stage["groups_completed"], stage["groups_preserved"]) == (1, 1), stage
+    save = sink.for_operation("state_save")[-1]
+    assert save["outcome"] == ("failed" if fails else "saved"), save
+    status, held = LeaseRegistry(tmp_path / "leases").acquire_shared(first, wait=False)
+    if held is not None:
+        held.release()
+    assert status is LeaseStatus.ACQUIRED, first
+
+
+def _fail_state_commit(
+    history: History, monkeypatch: pytest.MonkeyPatch, sink: RecordingSink
+) -> None:
+    """Fail only the final replacement and check the exact prior bytes."""
+    path = history.root / "saved.json"
+    original = path.read_bytes()
+    fault = OSError("private replacement failure")
+    with (
+        mock.patch.object(Path, "replace", autospec=True, side_effect=fault) as replace,
+        pytest.raises(OSError, match="private replacement") as raised,
+    ):
+        history.run(monkeypatch, "ab", events=EventEmitter(sink=sink))
+    assert raised.value is fault, raised
+    replace.assert_called_once_with(mock.ANY, path)
+    assert path.read_bytes() == original, path
+    assert str(fault) not in sink.serialized(), sink
