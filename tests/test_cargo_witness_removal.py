@@ -255,16 +255,6 @@ def _gone(profile: Path, names: list[str]) -> int:
     return sum(not (profile / name).exists() for name in names)
 
 
-def _assert_recovered(
-    crate: support.Crate, command: tuple[str, ...], unit: removal.Unit, after: str
-) -> None:
-    """Require a passing build, and nothing missing beyond what is recorded."""
-    assert removal.builds(crate, command), f"{unit.kind} after {after}"
-    lost = {removal.pattern(m, unit) for m in unit.members if not m.is_file()}
-    recorded = support.EVERY_ROW["partial_removal"]["absent_after_a_passing_build"]
-    assert lost <= set(recorded), f"{unit.kind} after {after}: {lost - set(recorded)}"
-
-
 @COMMANDS
 @support.ROWS
 def test_every_prefix_the_protocol_leaves_is_recovered(
@@ -282,7 +272,7 @@ def test_every_prefix_the_protocol_leaves_is_recovered(
                 _remove_until(profile, unit, count, 0)
 
                 assert _gone(profile, names) == count, "not that prefix"
-                _assert_recovered(crate, command, unit, f"{count} files")
+                removal.assert_recovered(crate, command, unit, f"{count} files")
 
             # A removal can also stop between two of the emptied directories.
             gone, emptied = 0, 1
@@ -296,7 +286,7 @@ def test_every_prefix_the_protocol_leaves_is_recovered(
 
                 left = [path for path in directories if path.is_dir()]
                 assert left == directories[gone:], "not the witnessed order"
-                _assert_recovered(crate, command, unit, f"{gone} directories")
+                removal.assert_recovered(crate, command, unit, f"{gone} directories")
 
 
 def _build_status(crate: support.Crate) -> tuple[tuple[int, bool], str]:

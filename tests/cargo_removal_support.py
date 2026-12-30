@@ -10,6 +10,7 @@ import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs cp to keep hard links.
 import typing as typ
 
+import cargo_witness_support as support
 import group_removal_support as by_hand
 from profile_guard_support import held_guard
 
@@ -253,6 +254,17 @@ def pattern(member: Path, unit: Unit) -> str:
     if member.parent == unit.fingerprint and member.name.startswith("output-"):
         return "output-*"
     return member.name
+
+
+def assert_recovered(
+    crate: Crate, command: tuple[str, ...], unit: Unit, after: str
+) -> None:
+    """Require a passing command, and nothing missing beyond what is recorded."""
+    assert builds(crate, command), f"{unit.name} after {after}"  # ruff: ignore[assert] - test support.
+    lost = {pattern(m, unit) for m in unit.members if not m.is_file()}
+    recorded = support.EVERY_ROW["partial_removal"]["absent_after_a_passing_build"]
+    missing = lost - set(recorded)
+    assert not missing, f"{unit.name} after {after} missing required: {missing}"  # ruff: ignore[assert] - test support.
 
 
 def _copy(source: Path, destination: Path) -> None:

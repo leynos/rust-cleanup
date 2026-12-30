@@ -1284,6 +1284,17 @@ compiler does. A program of any profile is seen, so a build for a triple, whose
 build script is the host's, is too. ADR 001 A3's promise applies to the rest: a
 later build recovers.
 
+The attempt on one group (2026-12-26, roadmap 3.1.2) is `attempt_group`, and no
+command calls it yet. It asks the target's identity, scope, evidence and mount,
+and the access-time class, before the guard; under it a fresh process
+inspection, the running programs of the target, the second listing and the time
+spent; then it removes. A removal stopped part way is reported `failed` with
+the confirmed prefix. An interrupted call can leave one more name missing. The
+recovery witness in `tests/test_cargo_witness_attempt.py` requires an ordinary
+command to succeed after each refusal or completed removal in its fixed build,
+check and documentation corpus. An incomplete matrix does not qualify the
+integrated candidate.
+
 The stated consequences are these. A `rust-cleanup-lease --no-wait` workload
 that shares the unit is refused while a batch holds it. A waiting launcher's
 added wait per invocation is at most

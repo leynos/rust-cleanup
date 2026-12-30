@@ -27,6 +27,8 @@ on:
       - tests/cargo_witness_*.py
       - tests/cargo_removal_support.py
       - tests/group_removal_support.py
+      - tests/relisting_support.py
+      - tests/test_group_survival_properties.py
       - tests/test_cargo_witness*.py
   schedule:
     - cron: '23 5 * * 2'
