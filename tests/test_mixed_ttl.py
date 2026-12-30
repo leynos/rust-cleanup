@@ -51,7 +51,7 @@ def _check_choices(lab: Lab, mode: str, flags: list[str], choices: Choices) -> N
     assert preview.artefacts is not None, preview
     expected = {digit * 16 for digit in digits}
     assert {r.group.hash for r in preview.artefacts.planned} == expected, preview
-    attempts = len(whole) + len(digits)
+    attempts = len(digits) if mode == "normal" else len(whole) + len(digits)
     lab.command(
         {"a": _readings(mode, attempts)},
         "--artefacts",

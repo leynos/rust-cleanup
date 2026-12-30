@@ -6,6 +6,7 @@ caller-supplied executable. Unknown retirement retains the entire fixture.
 """
 
 import contextlib
+import hashlib
 import json
 import os
 import signal
@@ -19,6 +20,64 @@ from matrix_contract import require
 
 REPORT_LIMIT = 1024 * 1024
 _PROBE = Path(__file__).with_name("traversal_probe.py")
+
+
+_TEST_MODULES = [
+    "phase_claims",
+    "phase_observer",
+    "traversal_child",
+    "traversal_probe",
+    "traversal_observer",
+    "traversal_schedule",
+    "traversal_veto",
+    "traversal_inputs",
+    "traversal_fixtures",
+]
+_PRODUCERS = [
+    "activity",
+    "active_build",
+    "artefact_preview",
+    "group_batch",
+    "group_execution",
+    "deletion_checks",
+    "discovery",
+    "fallback_survey",
+    "provenance",
+    "provenance_store",
+    "sweep",
+    "sweep_discovery",
+    "sweep_enrolment",
+    "running_programs",
+]
+
+
+def source_pins(*, loaded: bool) -> dict[str, list[str]]:
+    """Identify the observer and producer files used by this source schedule.
+
+    Returns
+    -------
+    dict
+        Resolved source and digest for each declared module. The child reads
+        its module table, whereas the parent uses the checkout layout.
+    """
+    paths = {name: _PROBE.with_name(name + ".py") for name in _TEST_MODULES}
+    package = _PROBE.parents[1] / "rust_cleanup"
+    paths.update({
+        "rust_cleanup." + name: package / (name + ".py") for name in _PRODUCERS
+    })
+    result = {}
+    for name, expected in paths.items():
+        actual = sys.modules[name].__file__ if loaded else str(expected)
+        require(bool(actual), ("missing traversal module", name))
+        path = Path(actual or "").resolve(strict=True)
+        result[name] = [str(path), hashlib.sha256(path.read_bytes()).hexdigest()]
+    return result
+
+
+def check_sources(report: dict, expected: dict[str, list[str]]) -> None:
+    """Reject a relocated module even if its bytes match the checkout."""
+    require(report.pop("sources", None) == expected, "traversal child sources changed")
+    require(source_pins(loaded=False) == expected, "traversal checkout changed")
 
 
 def write_report(path: Path, report: dict) -> None:
@@ -117,6 +176,7 @@ def run_probe(home: Path, layout: str, mode: str, *, timeout: float = 30) -> dic
     dict
         A bounded report only after actual zero exit and group absence.
     """
+    pins = None if mode.startswith("driver-") else source_pins(loaded=False)
     home.mkdir(mode=0o700)
     private_home = home / "home"
     private_home.mkdir(mode=0o700)
@@ -144,6 +204,8 @@ def run_probe(home: Path, layout: str, mode: str, *, timeout: float = 30) -> dic
             "-s",
             "-o",
             "addopts=",
+            "-o",
+            "pythonpath=.",
             "-p",
             "pytest_bdd.plugin",
             f"--basetemp={home / 'pytest'}",
@@ -159,4 +221,6 @@ def run_probe(home: Path, layout: str, mode: str, *, timeout: float = 30) -> dic
     report = read_report(home / "report.json")
     require(report.get("layout") == layout, "traversal probe layout changed")
     require(report.get("mode") == mode, "traversal probe mode changed")
+    if pins is not None:
+        check_sources(report, pins)
     return report

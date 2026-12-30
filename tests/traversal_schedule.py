@@ -5,6 +5,7 @@ For example, run(home, layout, "observe:mutate") removes two whole targets and
 one eligible group while retaining the recent parent. No native claim follows.
 """
 
+import collections
 import os
 import sys
 import typing as typ
@@ -18,6 +19,7 @@ from traversal_inputs import Inputs, captured_sites
 from traversal_observer import TraversalObserver
 
 from rust_cleanup.artefact_vocabulary import AtimeClass, MountClass
+from rust_cleanup.provenance_identity import DirectoryIdentity
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -89,6 +91,26 @@ def _interruption(observation: str) -> BaseException | None:
     if observation == "cancel":
         return KeyboardInterrupt("owned traversal cancellation")
     return ValueError("owned traversal failure") if observation == "error" else None
+
+
+def _predicted_answers(inputs: Inputs) -> list[tuple[Path, DirectoryIdentity | None]]:
+    """Declare the expected enrolment answers before any whole removal.
+
+    Returns
+    -------
+    list
+        One answer per original target, or none for a preview.
+    """
+    if inputs.operation == "preview":
+        return []
+    answers = []
+    for target in inputs.trees.targets:
+        info = target.lstat()
+        value = None
+        if not inputs.mode.endswith(":unavailable"):
+            value = DirectoryIdentity(info.st_dev, info.st_ino, 1, 1)
+        answers.append((target, value))
+    return answers
 
 
 def _observe(inputs: Inputs) -> CleanupOutcome | None:
@@ -233,6 +255,12 @@ def run(home: Path, layout: GroupLayout, mode: str) -> dict:
     observer = _observer(trees, observation)
     baseline = capture(trees, observer.processes)
     inputs = Inputs(trees, observer, mode, _interruption(observation))
+    predicted = _predicted_answers(inputs)
     outcome = _observe(inputs)
+    if observation in {"observe", "disabled", "quiet"}:
+        require(
+            collections.Counter(inputs.answers) == collections.Counter(predicted),
+            "enrolment identity answers changed",
+        )
     _validate(inputs, baseline, outcome)
     return _report(inputs, baseline, outcome, layout)

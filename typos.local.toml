@@ -12,6 +12,8 @@ accepted = []
 
 [patterns]
 ignore = [
+  # Exact generated matrix case ID; its embedded letters are not prose.
+  '\b68afe55c9420\b',
   # Exact pytest-truncated directory names in the traversal receipt.
   '(?m)^      "case": "test_actual_incomplete_discove0",$',
   '(?m)^      "case": "test_actual_incomplete_discove1",$',

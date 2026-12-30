@@ -7,7 +7,8 @@ import traceback
 from collections import deque
 from pathlib import Path
 
-from traversal_child import write_report
+from matrix_contract import require
+from traversal_child import source_pins, write_report
 from traversal_schedule import run as run_schedule
 from traversal_veto import run as run_veto
 
@@ -24,7 +25,10 @@ def _source(home: Path, mode: str, layout: str) -> dict:
     """
     try:
         run = run_veto if mode == "veto:mutate" else run_schedule
-        return run(home, GroupLayout(layout), mode)
+        pins = source_pins(loaded=True)
+        row = run(home, GroupLayout(layout), mode)
+        require(pins == source_pins(loaded=True), "traversal imports changed")
+        return row | {"sources": pins}
     except BaseException as error:
         frames = deque(traceback.walk_tb(error.__traceback__), maxlen=12)
         try:

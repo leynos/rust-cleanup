@@ -124,9 +124,9 @@ class LeaseRegistry:
         Returns
         -------
         LeaseStatus
-            ``ACQUIRED`` when no holder exists, ``BUSY`` when any shared or
-            exclusive holder holds the unit, and ``UNKNOWN`` when the question
-            cannot be answered without writing.
+            Missing registry or lock: ``ACQUIRED``. Unsafe or unreadable evidence,
+            including the lock table: ``UNKNOWN``. Otherwise an extra link yields
+            ``FENCED`` before ``BUSY`` for a holder or ``ACQUIRED`` when unheld.
         """
         located = self._locate(path)
         if located is None:
@@ -207,17 +207,17 @@ class LeaseRegistry:
     ) -> tuple[LeaseStatus, Lease | None]:
         """Take the shared lease for ``path``.
 
-        This command may create the registry and publish a synced unit sidecar
-        before locking. Publication failures reach ``on_unpublished``.
+        Registry creation and synced sidecar publication can precede locking.
+        Publication failures reach ``on_unpublished``. Only exclusive cleanup
+        checks persistent fences and reports FENCED.
 
         Parameters
         ----------
         path : pathlib.Path
             Build directory whose managed unit is leased.
         wait : bool, default=True
-            Whether to block until an exclusive holder releases the unit. A
-            managed build waits before touching its tree; a non-blocking
-            caller treats a busy unit as a refusal to start.
+            Wait for an exclusive holder to release the unit, or refuse to
+            start if it is busy.
 
         Returns
         -------

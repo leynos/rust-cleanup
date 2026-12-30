@@ -17,7 +17,7 @@ from pathlib import Path
 import pytest
 import relisting_support
 from conftest import InactiveBuilds
-from phase_observer import Observer, group_key
+from phase_observer import Observer, check_listing_budget, check_origins, group_key
 
 from rust_cleanup import CleanupRun, active_build
 from rust_cleanup.artefact_vocabulary import GroupLayout
@@ -79,6 +79,7 @@ def _run(root: Path, layout: GroupLayout, mode: str = "observe") -> dict:
     assert len(reports) == 1, result.stdout
     report = json.loads(reports[0])
     assert report["layout"] == layout.value, "child fixture layout changed"
+    check_origins(_CHILD, report["origins"])
     return report
 
 
@@ -133,7 +134,8 @@ def _keyed_counts(seen: dict) -> None:
         "phase full-key correspondence"
     )
     assert seen["factories"] == 3, "factory calls differ from underlying scans"
-    for field in ("factory", "snapshots", "process_listings"):
+    fields = "held factory snapshot_attempts snapshots process_listings"
+    for field in fields.split():
         assert [row[field] for row in seen["groups"]] == [1, 1], (
             f"group {field} attribution"
         )
@@ -180,6 +182,14 @@ def test_observation_adds_no_target_listing(
     assert quiet["groups"] == [], "quiet path retained attempt wrappers"
     assert quiet["snapshots"] == 0, "quiet path retained snapshot observation"
     _same_listings(observed, quiet)
+    baseline = 60 if layout is GroupLayout.LEGACY else 49
+    for name, report in (("observed", observed), ("quiet", quiet)):
+        check_listing_budget(
+            tmp_path / name / "roots",
+            report["target_listings"],
+            baseline,
+            report["samples"],
+        )
 
 
 def _placed(report: dict, side: str) -> None:

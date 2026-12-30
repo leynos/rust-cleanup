@@ -89,6 +89,9 @@ class Inputs:
     mode: str
     failure: BaseException | None = None
 
+    answers: list[tuple[Path, DirectoryIdentity | None]] = dataclasses.field(
+        default_factory=list
+    )
     observation: str = dataclasses.field(init=False)
     operation: str = dataclasses.field(init=False)
 
@@ -109,6 +112,18 @@ class Inputs:
         found = path.lstat()
         return DirectoryIdentity(found.st_dev, found.st_ino, 1, 1)
 
+    def enrol_identity(self, path: Path) -> DirectoryIdentity | None:
+        """Observe the response at the enrolment site only.
+
+        Returns
+        -------
+        DirectoryIdentity | None
+            The unmodified fixture answer, including unavailable evidence.
+        """
+        answer = self.fixture_identity(path)
+        self.answers.append((path, answer))
+        return answer
+
     def install(self, patch: pytest.MonkeyPatch) -> None:
         """Bind inputs before constructing the real cleanup run."""
         adopt = sweep._CleanupSweep._adopt_state_siblings
@@ -119,7 +134,8 @@ class Inputs:
             self.observer.normal_read_targets = owner.normal_reads
 
         patch.setattr(sweep._CleanupSweep, "_adopt_state_siblings", capture_reads)
-        for owner in (sweep_enrolment, provenance_store, provenance):
+        patch.setattr(sweep_enrolment, "directory_identity", self.enrol_identity)
+        for owner in (provenance_store, provenance):
             patch.setattr(owner, "directory_identity", self.fixture_identity)
         if self.observation == "marker":
             self.install_marker(patch)

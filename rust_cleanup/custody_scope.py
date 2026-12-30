@@ -7,12 +7,22 @@ The injected environment isolates cgroup identity and population checks.
 import contextlib
 import errno
 import os
+import typing as typ
 
-from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
+from rust_cleanup.custody_environment import (
+    KERNEL,
+    CustodyEnvironment,
+    DescriptorQueries,
+)
 from rust_cleanup.custody_policy import ScopePopulation
 
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
-def _populated(events: int, kernel: CustodyEnvironment = KERNEL) -> bool | None:
+    from rust_cleanup.custody_diagnostics import CustodyCategory
+
+
+def _populated(events: int, kernel: DescriptorQueries = KERNEL) -> bool | None:
     """Read scope state through its original descriptor.
 
     For a validated cgroup v2 events handle, ``ENODEV`` establishes emptiness.
@@ -42,7 +52,7 @@ def _populated(events: int, kernel: CustodyEnvironment = KERNEL) -> bool | None:
     return False if b"populated 0" in lines else None
 
 
-def _scope(events: int, kernel: CustodyEnvironment = KERNEL) -> bool:
+def _scope(events: int, kernel: DescriptorQueries = KERNEL) -> bool:
     """Require a readable cgroup v2 events descriptor for a populated scope.
 
     Returns
@@ -61,9 +71,7 @@ def _scope(events: int, kernel: CustodyEnvironment = KERNEL) -> bool:
     )
 
 
-def read_population(
-    events: int, kernel: CustodyEnvironment = KERNEL
-) -> ScopePopulation:
+def read_population(events: int, kernel: DescriptorQueries = KERNEL) -> ScopePopulation:
     """Name unknown observations separately from known live work.
 
     Unrecognized records map to ``UNKNOWN``. A removed original cgroup maps
@@ -74,15 +82,25 @@ def read_population(
     -------
     ScopePopulation
         The original handle's current population observation.
-    """
+
+    Raises
+    ------
+    OSError
+        A kernel read error other than ENODEV, which maps to EMPTY.
+    """  # ruff: ignore[extraneous-docstring-exception] - _populated propagates read errors.
+    population = _populated(events, kernel)
     return {
         None: ScopePopulation.UNKNOWN,
         True: ScopePopulation.POPULATED,
         False: ScopePopulation.EMPTY,
-    }[_populated(events, kernel)]
+    }[population]
 
 
-def _wait_for_empty(events: int, kernel: CustodyEnvironment = KERNEL) -> None:
+def _wait_for_empty(
+    events: int,
+    kernel: CustodyEnvironment,
+    report: cabc.Callable[[CustodyCategory], None],
+) -> None:
     """Retain custody on unknown observations and wait for verified emptiness.
 
     Unknown state is reported once per custody wait. Neither an unreadable
@@ -97,7 +115,7 @@ def _wait_for_empty(events: int, kernel: CustodyEnvironment = KERNEL) -> None:
                 if not has_reported_unknown:
                     # Diagnostic transport failure must not end custody.
                     with contextlib.suppress(OSError):
-                        kernel.report("scope-unknown")
+                        report("scope-unknown")
                     has_reported_unknown = True
             case ScopePopulation.POPULATED:
                 pass

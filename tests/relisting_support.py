@@ -1,6 +1,7 @@
 """Real targets with units of both layouts, planned as the command would."""
 
 import dataclasses
+import os
 import time
 import typing as typ
 from pathlib import PurePosixPath
@@ -144,3 +145,17 @@ def one_legacy(target: Path) -> ArtefactGroup:
     write_unit(target, GroupLayout.LEGACY)
     (group,) = planned(target, invocation())
     return group
+
+
+def fingerprint_child(inside: Path) -> int:
+    """Add one unsupported child shared by relisting and hand-off fixtures.
+
+    Returns
+    -------
+    int
+        Its old access time, which actual relisting must not refresh.
+    """
+    inside.mkdir(mode=0o700)
+    (inside / "unowned").write_bytes(b"preserve")
+    os.utime(inside, ns=(1_000_000_000, 1_000_000_000))
+    return inside.stat().st_atime_ns

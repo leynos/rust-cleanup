@@ -8,10 +8,12 @@ owned process files before the sweep captures it. No observer walks a target.
 import collections
 import contextlib
 import dataclasses
+import sys
 import typing as typ
 from pathlib import Path
 
 from matrix_contract import require
+from phase_claims import Claims, sample_target
 from reclamation_effects import key_of
 from sweep_events import place
 
@@ -61,6 +63,7 @@ class Observer:
     events: int = 0
     error: BaseException | None = None
     extra_walked: bool = False
+    claims: dict[Key, Claims] = dataclasses.field(default_factory=dict)
     _opening: active_build.ProcActiveBuildDetector | None = None
 
     def note(self, kind: str) -> None:
@@ -73,6 +76,13 @@ class Observer:
         self.calls[*self.phase, kind] += 1
         if (self.phase[0], kind) == ("group", "snapshot") and self.error is not None:
             raise self.error
+
+    def _check_claims(self) -> None:
+        """Require both original claims before observing a group process table."""
+        phase, key = self.phase
+        if phase == "group":
+            self.claims[key].check("exclusive")
+            self.note("held")
 
     def _bound(self, operation: str) -> None:
         """Refuse overflow rather than return a truncated qualification."""
@@ -155,8 +165,15 @@ class Observer:
             -------
             T
                 The unchanged operation result.
+
+            Raises
+            ------
+            PermissionError
+                The entry-error schedule refuses every synthetic process read.
             """
             self.note("entry-attempt")
+            if self.mode == "entry-error":
+                raise PermissionError
             result = read(*args, **kwargs)
             self.note("entry")
             return result
@@ -229,8 +246,10 @@ class Observer:
                 The detector returned by real production inspection code.
             """
             self.note("factory")
+            self._check_claims()
             if self.mode == "cached" and self._opening is not None:
                 return self._opening
+            self.note("snapshot-attempt")
             found = original_snapshot(self.processes, reader=reader)
             if found.uncertain:
                 self.note("uncertain")
@@ -262,6 +281,7 @@ class Observer:
                 The original attempt and delivered disposition.
             """
             key = group_key(args[0].group)
+            self.claims[key] = Claims.capture(self.root.parent, Path(key[0]))
             self.groups.append(key)
             with self.during("group", key):
                 self.note("attempt")
@@ -276,3 +296,64 @@ class Observer:
             yield
         finally:
             self.active = False
+
+
+def origins() -> list[str | None]:
+    """Report actual child imports for independent comparison by the parent.
+
+    Returns
+    -------
+    list
+        Source files of both adapters and all measured production modules.
+    """
+    return [
+        sys.modules[name].__file__
+        for name in (
+            "phase_claims",
+            "phase_observer",
+            "rust_cleanup.activity",
+            "rust_cleanup.active_build",
+            "rust_cleanup.artefact_preview",
+            "rust_cleanup.group_batch",
+            "rust_cleanup.group_execution",
+        )
+    ]
+
+
+def check_origins(child: Path, files: list[str]) -> None:
+    """Reject missing or unexpected child imports before using the report."""
+    expected = (
+        "phase_claims phase_observer activity active_build "
+        "artefact_preview group_batch group_execution"
+    )
+    for name, origin in zip(expected.split(), files, strict=True):
+        parent = (
+            child.parent
+            if name.startswith("phase_")
+            else child.parents[1] / "rust_cleanup"
+        )
+        require(Path(origin).resolve() == parent / (name + ".py"), name)
+
+
+def check_listing_budget(
+    root: Path, counts: dict[str, int], baseline: int, samples: dict[str, list[int]]
+) -> None:
+    """Predict the exact listing count independently of the observer.
+
+    The private targets survive the sweep. Where a generation-bearing
+    identity is available, enrolment must recheck admission after reading
+    it. For example, two recordable legacy targets need 62 listings.
+    """
+    bare_fields = 2
+    expected = baseline
+    for name in ("first/target", "last/target"):
+        sample = sample_target(root / name)
+        require(samples[name] == sample, ("phase identity changed", name))
+        recordable = len(sample) > bare_fields
+        require(
+            counts.get(name) == 5 + recordable, ("root listing count", name, counts)
+        )
+        expected += recordable
+    require(
+        sum(counts.values()) == expected, ("ordinary listing total", expected, counts)
+    )

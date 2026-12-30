@@ -245,6 +245,11 @@ def test_a_filesystem_is_decided_as_if_it_were_swept_alone(
             assert together[number] == alone[number], (
                 f"filesystem {number} was affected by the others"
             )
+    _observation_classes(scenario, together)
+
+
+def _observation_classes(scenario: _Scenario, together: dict[int, _Seen]) -> None:
+    """Emit the original three coverage labels from the completed joint sweep."""
     owners = [target.owner for target in scenario.targets]
     if len([owner for owner, _ in itertools.groupby(owners)]) > len(set(owners)):
         event("filesystems interleaved in discovery order")

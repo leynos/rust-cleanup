@@ -48,6 +48,7 @@ extend-ignore-re = [
     "\\.cargo-artifact-lock\\b",
     "\\b(?:background|theme)_color\\b",
     "\\b(?:carousel|dropdown|footer|indicator|items|navbar|toast)-center\\b",
+    "\\b68afe55c9420\\b",
     "\\bAppFactory<Ser\\b",
     "\\bCARGO_TERM_COLOR\\b",
     "\\bNO_COLOR\\b",

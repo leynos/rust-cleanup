@@ -20,7 +20,8 @@ from attempt_support import ORDER
 from conftest import make_target
 from matrix_attempts import adapt
 from matrix_contract import require
-from phase_observer import Observer, group_key
+from phase_claims import stable_targets
+from phase_observer import Observer, group_key, origins
 from proc_support import ProcessSpec, write_proc_process
 from relisting_support import write_unit
 from sweep_support import inert_sweep
@@ -99,6 +100,8 @@ class Case:
             self.mode
             in {
                 "observe",
+                "root-error",
+                "entry-error",
                 "quiet",
                 "extra-walk",
                 "cached",
@@ -142,6 +145,8 @@ class Case:
             ProcessSpec("cargo", ("build", "--target-dir", str(self.last))),
         )
         self.injected = True
+        if self.mode == "root-error":
+            self.processes.rename(self.home / "unavailable")
 
     def interrupt(self, *args: object) -> typ.Never:
         """Raise the original owned exception under the real profile guard."""
@@ -244,6 +249,8 @@ class Case:
                 )
         finally:
             require(installed == self.adapters(), "an observer adapter leaked")
+            for claims in self.observer.claims.values():
+                claims.check("free")
             for target in expected_targets:
                 released_guards(self.home, target)
                 self.released.append(target.relative_to(self.root).as_posix())
@@ -269,7 +276,13 @@ class Case:
         return [
             {
                 "key": self.named_key(key),
+                "held": self.observer.calls["group", key, "held"],
                 "factory": self.observer.calls["group", key, "factory"],
+                "snapshot_attempts": self.observer.calls[
+                    "group", key, "snapshot-attempt"
+                ],
+                "entry_attempts": self.observer.calls["group", key, "entry-attempt"],
+                "uncertain": self.observer.calls["group", key, "uncertain"],
                 "snapshots": self.observer.calls["group", key, "snapshot"],
                 "entry_reads": self.observer.calls["group", key, "entry"],
                 "process_listings": self.observer.placed["group", key, "processes"],
@@ -328,6 +341,17 @@ class Case:
                 for (phase, key, name), count in self.observer.calls.items()
                 if phase == "inventory" and name == "inventory"
             },
+            "opening": {
+                name: self.observer.calls["planning", (), name]
+                for name in (
+                    "factory",
+                    "snapshot-attempt",
+                    "snapshot",
+                    "entry-attempt",
+                    "entry",
+                    "uncertain",
+                )
+            },
             "factories": _counts(self.observer, "factory"),
             "groups": self.group_observations(),
             "snapshots": _counts(self.observer, "snapshot"),
@@ -356,12 +380,15 @@ def test_owned_schedule(tmp_path_factory: pytest.TempPathFactory) -> None:
         GroupLayout(os.environ["RUST_CLEANUP_PHASE_LAYOUT"]),
         os.environ["RUST_CLEANUP_PHASE_MODE"],
     )
-    case.run()
+    with stable_targets(case.root) as samples:
+        case.run()
     report = case.report() | {
+        "origins": origins(),
+        "samples": samples,
         "harness": {
             "basetemp": str(tmp_path_factory.getbasetemp()),
             "inherited_addopts": os.environ.get("PYTEST_ADDOPTS"),
             "inherited_worker": os.environ.get("PYTEST_XDIST_WORKER"),
-        }
+        },
     }
     sys.stdout.write("PHASE_REPORT " + json.dumps(report) + "\n")

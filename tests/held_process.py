@@ -1,17 +1,17 @@
-"""Lend a process that waits at a gate, and leave nothing of it running.
+"""Own the held Cargo and each nested command until group teardown.
 
-A witness starts a Cargo, waits until its build script is held, looks, and lets
-it go. The process must lead its own session, so that it and everything it
-started can be ended by its process group, with no search by name. Its output
-is one pipe, read when it ends.
+Only the controlling thread observes child status. The reader drains a single
+non-blocking stream, retaining at most the first 4096 bytes for diagnostics.
 """
 
 import contextlib
 import os
-import signal
+import threading
 import time
 import typing as typ
 
+import cargo_witness_process as fixture
+import cargo_witness_support as support
 import pytest
 
 if typ.TYPE_CHECKING:
@@ -20,50 +20,191 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
 
-def _end(process: subprocess.Popen[bytes], limit: float) -> bytes:
-    """Kill what is left of the process's group, and reap the process.
+class _Output:
+    """Drain even while other commands run. Never wait for a descendant's EOF."""
+
+    def __init__(self) -> None:
+        """Allocate no process resources until the caller owns teardown."""
+        self.data = bytearray()
+        self.done = threading.Event()
+        self.errors: list[BaseException] = []
+        self.truncated = False
+        self.ready = threading.Event()
+        self.thread: threading.Thread | None = None
+
+    def start(self, stream: typ.IO[bytes] | None) -> None:
+        """Give the reader exclusive access to the merged pipe.
+
+        Raises
+        ------
+        RuntimeError
+            If the merged pipe is missing.
+        """
+        if stream is None:
+            message = "missing gate output pipe"
+            raise RuntimeError(message)
+        os.set_blocking(stream.fileno(), False)
+        self.thread = threading.Thread(
+            target=fixture._attempt,
+            args=(self.errors, lambda: self.read(stream)),
+            daemon=True,
+        )
+        self.thread.start()
+
+    def retain(self, block: bytes) -> None:
+        """Bound retained diagnostics independently of pipe capacity."""
+        room = 4096 - len(self.data)
+        self.data.extend(block[:room])
+        self.ready.set()
+        self.truncated |= len(block) > room
+
+    def read(self, stream: typ.IO[bytes]) -> None:
+        """Read available bytes, checking cancellation even during a flood."""
+        while True:
+            block = stream.read(65536)
+            if block is None:
+                if self.done.is_set():
+                    return
+                self.done.wait(0.005)
+                continue
+            if not block:
+                return
+            self.retain(block)
+            if self.done.is_set():
+                return
+
+    def join(self) -> None:
+        """Bound shutdown even if the pipe never reaches EOF.
+
+        Raises
+        ------
+        TimeoutError
+            If the reader did not retire.
+        """
+        self.done.set()
+        thread = self.thread
+        if thread is None or thread.ident is None:
+            return
+        thread.join(2)
+        if thread.is_alive():
+            message = "gate output reader did not retire"
+            raise TimeoutError(message)
+
+
+@contextlib.contextmanager
+def _owned(process: subprocess.Popen[bytes]) -> cabc.Generator[_Output]:
+    """Reserve the leader until the single stop, even on reader failure.
+
+    Yields
+    ------
+    _Output
+        The bounded diagnostic prefix.
+    """
+    stream = process.stdout
+    process.stdout = None
+    failures: list[BaseException] = []
+    output: _Output | None = None
+    try:
+        output = _Output()
+        output.start(stream)
+        yield output
+    except BaseException as error:
+        failures.append(error)
+        raise
+    else:
+        if process.returncode is not None:
+            failures.append(RuntimeError("gate leader reaped prematurely"))
+    finally:
+        original = next(iter(failures), None)
+        fixture._attempt(failures, lambda: fixture._stop(process, original))
+        if output is not None:
+            fixture._attempt(failures, output.join)
+            failures.extend(output.errors)
+        if stream is not None:
+            fixture._attempt(failures, stream.close)
+        fixture._raise_failed(failures)
+
+
+def _status(process: subprocess.Popen[bytes]) -> int | None:
+    """Observe exit without surrendering the original group.
 
     Returns
     -------
-    bytes
-        Its output, or nothing if that had been read already.
+    int | None
+        Zero for success, a negative signal, or None while running.
     """
-    with contextlib.suppress(ProcessLookupError):
-        os.killpg(process.pid, signal.SIGKILL)
-    if process.stdout is None or process.stdout.closed:
-        return b""
-    return process.communicate(timeout=limit)[0]
+    info = os.waitid(os.P_PID, process.pid, os.WEXITED | os.WNOHANG | os.WNOWAIT)
+    if info is None:
+        return None
+    return info.si_status if info.si_code == os.CLD_EXITED else -info.si_status
 
 
-def _wait_for(process: subprocess.Popen[bytes], reached: Path, limit: float) -> None:
-    """Wait for the gate to be reached, or fail saying why it was not."""
-    end = time.monotonic() + limit
-    while not reached.exists():
-        status = process.poll()
-        if status is None and time.monotonic() < end:
-            time.sleep(0.02)
-            continue
-        how = f"was still running after {limit:.0f} s"
-        if status is not None:
-            how = f"exited {status}"
-        output = _end(process, limit).decode(errors="replace")
-        pytest.fail(f"no gate: the process {how}; its output:\n{output}")
+def _finish(process: subprocess.Popen[bytes], limit: float) -> None:
+    """Reject a failed exit while teardown can still preserve both failures.
+
+    Raises
+    ------
+    RuntimeError
+        If the command did not exit successfully.
+    """
+    fixture.wait_exited(process, limit)
+    status = _status(process)
+    if status != 0:
+        message = f"gate command exited {status}"
+        raise RuntimeError(message)
+
+
+def nested(crate: support.Crate, *arguments: str) -> None:
+    """Run one nested clean or build without resetting the outer signal policy.
+
+    Raises
+    ------
+    RuntimeError
+        If output cannot exclude a lock wait or an unexpected build target.
+    """
+    fixture._default_disposition()
+    process = crate._launch([*arguments, "--offline"], crate.path)
+    with _owned(process) as output:
+        _finish(process, support.DEADLINE_SECONDS)
+    if output.truncated or support.waits_for_a_profile(bytes(output.data)):
+        message = "nested command waited or output was truncated"
+        raise RuntimeError(message)
+    if "--target" not in arguments and any(
+        (crate.path / "target").glob("*/*/.cargo*lock")
+    ):
+        message = "unexpected nested build target"
+        raise RuntimeError(message)
 
 
 @contextlib.contextmanager
 def held_at_gate(
     process: subprocess.Popen[bytes], gate: Path, limit: float
 ) -> cabc.Generator[None]:
-    """Run a block while the process waits at ``gate``, then let it finish.
-
-    The process says that it has arrived by creating ``<gate>.in``, and goes on
-    once ``gate`` exists. ``limit`` is for a hang only: give a generous one.
-    """
-    try:
-        _wait_for(process, gate.with_name(f"{gate.name}.in"), limit)
-        yield
+    """Wait for the build script, run the case, then release and check exit."""
+    with _owned(process) as output:
+        _arrival(process, gate, limit, output)
+        try:
+            yield
+        except BaseException as error:
+            error.add_note("the gate was not released after the witness failed")
+            raise
         gate.touch()
-        # Not ``communicate``: a child left behind may hold the pipe open.
-        process.wait(timeout=limit)
-    finally:
-        _end(process, limit)
+        _finish(process, limit)
+
+
+def _arrival(
+    process: subprocess.Popen[bytes], gate: Path, limit: float, output: _Output
+) -> None:
+    """Explain a missed gate with the original non-reaping status."""
+    end = time.monotonic() + limit
+    reached = gate.with_name(f"{gate.name}.in")
+    while not reached.exists():
+        status = _status(process)
+        if status is not None or time.monotonic() >= end:
+            how = f"was still running after {limit:.0f} s"
+            if status is not None:
+                how = f"exited {status}"
+            output.ready.wait(0.2)
+            text = output.data.decode(errors="replace")
+            pytest.fail(f"no gate: the process {how}; its output:\n{text}")
+        time.sleep(0.02)

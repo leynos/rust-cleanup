@@ -1,4 +1,8 @@
-"""Failed descriptor preparation preserves the caller's inheritance state."""
+"""Failed descriptor preparation preserves the caller's inheritance state.
+
+These rollback tests cover failed preparation before the complete custody
+lifecycle tests exercise retention through verified scope emptiness.
+"""
 
 import os
 import typing as typ
@@ -9,13 +13,33 @@ from rust_cleanup.lease_handoff import (
     inherited_descriptors,
     prepare_inherited_descriptors,
     prepare_strict_descriptors,
-    strict_descriptors,
 )
 from rust_cleanup.lease_registry import Lease
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
+
+
+@pytest.mark.parametrize("strict", [False, True])
+@pytest.mark.parametrize("initial", [False, True])
+def test_repeated_descriptor_keeps_the_selected_right_inheritable(
+    tmp_path: Path, *, strict: bool, initial: bool
+) -> None:
+    """Repeating the same lease cannot close its sole selected right at exec."""
+    lock = tmp_path / "fixture.lock"
+    lock.touch()
+    with Lease(os.open(lock, os.O_RDONLY), lock) as lease:
+        os.set_inheritable(lease.descriptor, initial)
+        selected = (prepare_strict_descriptors if strict else inherited_descriptors)([
+            lease,
+            lease,
+        ])
+        expected = (lease.descriptor,) if strict else (lease.descriptor,) * 2
+        assert selected == expected, "retain the documented strict or legacy sequence"
+        assert os.get_inheritable(lease.descriptor), (
+            "the selected right must survive exec even when its number repeats"
+        )
 
 
 @pytest.mark.parametrize("strict", [False, True])
@@ -48,7 +72,7 @@ def test_a_late_preparation_failure_restores_all_prior_flags(
             setter(descriptor, bool(inheritable))
 
         monkeypatch.setattr(os, "set_inheritable", refuse_once)
-        assert (strict_descriptors if strict else inherited_descriptors)([
+        assert (prepare_strict_descriptors if strict else inherited_descriptors)([
             lease
         ]) is None, "a failed handoff must refuse"
         assert failed, "the late failure was exercised"
@@ -63,7 +87,6 @@ def test_a_late_preparation_failure_restores_all_prior_flags(
         prepare_inherited_descriptors,
         prepare_strict_descriptors,
         inherited_descriptors,
-        strict_descriptors,
     ],
 )
 @pytest.mark.parametrize("keyword", ["strict", "policy"])

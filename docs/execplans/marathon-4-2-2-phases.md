@@ -409,3 +409,25 @@ source digests match the gated tree. Only progress and receipt data change
 afterwards; repeat documentation gates and publish the repair milestone. The
 eighteen earlier replay rows remain historical and contain no unplaced events.
 Renew the affected exact-head assessments after hosted checks pass.
+
+## EP-P5. Bind the prediction to surviving targets
+
+Review 8214133837 on #145 identified a timing gap in the 4.2.2 comparator. The
+parent previously sampled identity only after the child exited. A changed
+identity can make an additional listing look necessary. Retain the independent
+per-root prediction and bracket the ordinary observed and quiet runs with
+samples of the same two owned directories. Hold each directory open between
+samples so inode reuse cannot turn a replacement into a match. Compare live
+names with the held objects and compare generation-bearing identity, including
+stable unavailability. Any missing name, replacement or changed availability
+invalidates the observation. Capture the pre-run prediction in the receipt and
+require the independent parent lookup to agree. Leave the quiet sweep
+unwrapped. These endpoints cannot exclude transient changes within the run.
+
+- [ ] EP-P5. Reuse the phase observer for this test-only check. Keep all
+  directory handles outside production and release them on failure. Require
+  replacement and availability drift to fail even with matching counts. Replay
+  the offsetting and common additional walk controls and both layouts with and
+  without generation support. Run the seven ordered gates, assess the resulting
+  hosted revision and keep #145 separate until the join. Discard a failed
+  observation and repeat on fresh owned fixtures.

@@ -90,3 +90,27 @@ def test_retirement_failure_cannot_replace_primary_cancellation() -> None:
     assert failure.__notes__ == ["probe retirement incomplete: OSError"], (
         "uncertainty vanished"
     )
+
+
+@pytest.mark.parametrize("change", ["missing", "location", "digest", "checkout"])
+def test_child_sources_must_match_the_original_checkout(
+    change: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Reject changed origins or bytes even with otherwise matching evidence."""
+    expected = traversal_child.source_pins(loaded=False)
+    actual = {name: pair.copy() for name, pair in expected.items()}
+    name = "rust_cleanup.sweep"
+    match change:
+        case "missing":
+            del actual[name]
+        case "location":
+            actual[name][0] += ".other"
+        case _:
+            actual[name][1] = "0" * 64
+    diagnostic = "traversal child sources changed"
+    if change == "checkout":
+        monkeypatch.setattr(traversal_child, "source_pins", lambda **_: actual)
+        diagnostic = "traversal checkout changed"
+    report = {"sources": expected if change == "checkout" else actual}
+    with pytest.raises(AssertionError, match=diagnostic):
+        traversal_child.check_sources(report, expected)

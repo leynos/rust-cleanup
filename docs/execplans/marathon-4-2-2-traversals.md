@@ -14,14 +14,12 @@ inventory, whole-target activity rechecks and group revalidation. A repeated
 necessary safety check must not be presented as a redundant planning traversal.
 This slice changes qualification helpers only, with no product optimization.
 
-The immediate predecessor is PR143, branch marathon-4-2-2-phases, exact head
-1331ac201c239bbeedcfb08705df060f300d0131. Target that predecessor until it
-merges. Its current production runtime predates the independent custody carry;
-no new installed or integrated producer claim follows from this source slice.
-Preserve ADR001 A1–A3, ADR002, design sections11–12, fixed whole-first plans,
-unknown preservation and one invocation lock. No separate terms of reference
-exists. The owner authorizes plans, implementation and review without a new
-approval question. Agent launches and Daybreak connectors remain suspended.
+The immediate predecessor is PR143, branch marathon-4-2-2-phases at
+f167c208ef8895c2bc1c5b6f6c6e933e04c57b14. Join 4e441f68 from the original merge
+base 1331ac201c239bbeedcfb08705df060f300d0131. Preserve both developer guide
+sections and spelling exceptions. Extend the parent's verification inventory
+with the two traversal rows. Production and predecessor-owned tests must match
+the parent. No installed or managed producer claim follows.
 
 ## Context and orientation
 
@@ -751,3 +749,19 @@ settle. Carry forward the resolutions only after repeating EP-T1.
   the separate phase probe claims the held group observation. Replay its
   assertions alongside the traversal checks without changing either claim.
   Restore each private control before proceeding and repeat EP-T3.
+
+### EP-T2 comparison and scope
+
+The first private export loaded the observers from that export but the runtime
+from the editable worktree. Both layout cases failed the new import check. Give
+the isolated pytest child the project root as its import path and keep the
+independent origin and digest checks. Both then passed. Inverting the enrolment
+answers failed all four mutation rows with the identity diagnostic between
+passing runs. The joined tree passed 130 focused cases including property
+discovery. Keep the separate phase probe as the held-claim witness.
+
+Allow up to 3050 net code lines within the same fourteen modules for the
+explicit source inventory and its negative controls. The prior 3000 allowance
+did not include the requested list of 23 independent module names. The current
+3019 lines preserve the reviewable list and unchanged report limit. This
+amendment adds no production path, runtime dependency or physical claim.
