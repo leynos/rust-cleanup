@@ -729,3 +729,25 @@ the cases independently. No production or policy change.
 Use the existing test helpers. The private fixtures cannot establish managed
 admission, host performance or service qualification. M1d cannot close the
 wider programme. No release, engine or deployment is part of this join.
+
+## Revision 10. Child source and schedule evidence
+
+Review 8214133837 challenged the revision 9 rehearsal against 0e08898a. It
+passed 126 focused checks and twelve before, fault and restored controls. The
+rehearsal was discarded to allow the predecessor's identity observations to
+settle. Carry forward the resolutions only after repeating EP-T1.
+
+- [ ] EP-T2 supplement. Reuse the bounded traversal report and compare the
+  child module locations and SHA-256 source digests against a fixed list of
+  producer and observer files in this checkout before spawn and after exit.
+  Missing modules, relocated copies with identical bytes and changed bytes at
+  the original location must fail. Keep this source evidence internal to the
+  test driver and preserve the existing row schema. Driver controls do not
+  qualify source imports. This detects mismatched source locations and content
+  at sampling time. It cannot attest to arbitrary interpreter state.
+- [ ] Check the injected identity schedules independently of listing totals.
+  Verify which targets receive each answer and the three versus six admission
+  checks. Reject swapped schedules. Preserve nested process attribution. Only
+  the separate phase probe claims the held group observation. Replay its
+  assertions alongside the traversal checks without changing either claim.
+  Restore each private control before proceeding and repeat EP-T3.
