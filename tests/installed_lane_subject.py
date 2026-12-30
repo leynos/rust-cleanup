@@ -53,7 +53,7 @@ class Subject:
         Wheel
             Source and wheel pins, not an unverified executable path.
         """
-        return wheel.Wheel(self.stage, self.source, self.digest)
+        return wheel.Wheel(self.stage, self.source, self.digest, self.runtime)
 
     def verify(self) -> dict:
         """Repeat input, stage, archive, installed-file and import verification.
@@ -93,6 +93,7 @@ class Subject:
         return base | {
             "RUST_CLEANUP_INSTALLED_STAGE": str(self.stage),
             "RUST_CLEANUP_INSTALLED_SOURCE": self.source,
+            "RUST_CLEANUP_INSTALLED_RUNTIME": self.runtime,
             "RUST_CLEANUP_INSTALLED_SHA256": self.digest,
         }
 

@@ -262,3 +262,15 @@ identified the incomplete description of the copied command in the recovery
 module. Explain the two command tests, interpreter choice and command traps
 there. Preserve executable statements and snapshots. Repeat the focused command
 partitions, gates and review after this repair.
+
+### Reconcile EP-J4 on PR142
+
+PR142 at f0c99d95ed2409cf867c7559ce579b0aa71fc1ff now includes the private
+copy, interpreter assertions and refusal checks from this branch. Keep the
+entire recovery test module and its snapshots from 7f5f9088. The remaining
+change against the predecessor contains only this plan, that module's
+documentation and snapshot plumbing, and the three snapshots. The four CLI
+cases and three snapshots passed in both the project and alternate
+environments. No runtime or workflow file differs from PR142. Verify hosted
+coverage and installed recovery on the new subject before acceptance. No
+account or service operation is permitted.

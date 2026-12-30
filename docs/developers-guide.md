@@ -1569,18 +1569,20 @@ harness requires another installed run. The
 subsequent mixed-mode candidate on both supported layouts.
 
 The installed acceptance tests use a private directory named
-`build/installed-acceptance.*` inside a clean worktree. Build one wheel in its
-`wheels/` directory and install that wheel in a fresh Python 3.14 `.venv`
-there. Keep the project's test runner separate. See the
+`build/installed-acceptance.*` inside a clean worktree. Build from a verified
+Git export of the pinned commit. Put one wheel in the stage’s `wheels/`
+directory and install that wheel in a fresh Python 3.14 `.venv` there. Keep the
+project's test runner separate. See the
 [installed acceptance plan](execplans/marathon-3-2-3.md) for provisioning,
 resource limits and teardown.
 
 Set `RUST_CLEANUP_INSTALLED_STAGE` to the absolute private directory,
-`RUST_CLEANUP_INSTALLED_SOURCE` to the full HEAD and
-`RUST_CLEANUP_INSTALLED_SHA256` to the wheel digest. Run
-`tests/test_installed_contracts.py::test_installed_wheel_identity` serially. An
-unconfigured skip supplies no installation evidence. The identity check
-compares the wheel's RECORD, package bytes, console scripts and isolated
+`RUST_CLEANUP_INSTALLED_SOURCE` to the full HEAD,
+`RUST_CLEANUP_INSTALLED_RUNTIME` to the expected forty-character lower-case Git
+tree ID for `rust_cleanup` and `RUST_CLEANUP_INSTALLED_SHA256` to the wheel
+digest. Run `tests/test_installed_contracts.py::test_installed_wheel_identity`
+serially. An unconfigured skip supplies no installation evidence. The identity
+check compares the wheel's RECORD, package bytes, console scripts and isolated
 imports with the pinned revision. Use the same admission check for each
 installed qualification lane. Recheck the stage before each operation. Never
 pass a live build tree to these helpers.
@@ -1600,7 +1602,9 @@ The command port accepts only the documented, surveyed unmanaged environment.
 The explicit admission flag records the survey. It cannot authorize bypassing a
 supervisor. Keep the source and installed environments separate. Validate the
 collected matrix and successful teardown, and keep bounded receipts outside the
-fixture. A failed case remains in its stage for inspection.
+fixture. A failure inside an owned case keeps it for inspection. A later
+assertion can fail after the case was retired. Record the actual teardown
+outcome.
 
 ## Verifying combined policy interactions
 
@@ -1964,11 +1968,14 @@ injected. Registry locks and file removals are real and confined to the fixture.
 Installed-wheel verification recognizes UV's direct private-interpreter header
 and its unquoted or single-quoted shell trampoline. The private predicate in
 tests/installed_wheel.py constructs exact expected tokens with standard-library
-shell quoting. It never evaluates a shell program. The existing script body,
-RECORD, source and import checks remain required. Tests execute harmless probes
-and separately reject foreign interpreters, added flags, variable expansion and
-trailing shell commands. A generated property checks bounded filename fragments
-against a token oracle.
+shell quoting. It never evaluates a shell program. The verifier compares every
+remaining byte with the UV 0.13.7 template for that module and function,
+including the final LF. A new format requires separate review. The expected
+runtime tree stays with the candidate for revalidation. RECORD, source and
+import checks remain required. Tests execute harmless probes and separately
+reject foreign interpreters, added flags, variable expansion and trailing shell
+commands. A generated property checks bounded filename fragments against a
+token oracle.
 
 ## Isolated installed Cargo qualification
 

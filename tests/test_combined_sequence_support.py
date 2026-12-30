@@ -156,3 +156,31 @@ def run_observed(
         observed = adapt(group_execution.AttemptPorts, bind)
         patch.setattr(group_execution, "AttemptPorts", observed)
         lab.command({"a": readings}, "--artefacts", status=status)
+
+
+def observe_executions(
+    monkeypatch: pytest.MonkeyPatch,
+) -> list[group_execution.GroupExecution]:
+    """Expose production sinks for sampling during an interrupted sweep.
+
+    Returns
+    -------
+    list[GroupExecution]
+        The live objects constructed while the patch is active.
+    """
+    executions = []
+
+    def capture(live: group_execution.GroupExecution) -> group_execution.GroupExecution:
+        """Retain the actual sink for the exceptional measurement.
+
+        Returns
+        -------
+        GroupExecution
+            The original execution with its unmodified record callback.
+        """
+        executions.append(live)
+        return live
+
+    factory = adapt(group_execution.GroupExecution, capture)
+    monkeypatch.setattr(group_execution, "GroupExecution", factory)
+    return executions

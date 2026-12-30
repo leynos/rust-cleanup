@@ -100,6 +100,7 @@ def test_admission_survey_is_read_only(tmp_path: Path, hosted: dict[str, str]) -
         "BUILD_LIMITS_SOCKET",
         "BUILD_RESOURCE_LEASE_FDS",
         "RUST_CLEANUP_INSTALLED_STAGE",
+        "RUST_CLEANUP_INSTALLED_RUNTIME",
         "PYTHONPATH",
         "UV_PROJECT",
     ],
