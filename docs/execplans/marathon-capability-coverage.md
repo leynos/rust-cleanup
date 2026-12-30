@@ -1,8 +1,9 @@
 # Qualify retired capability CLI under coverage Python
 
-Status: ASSESSMENT REPAIR IN PROGRESS; prior candidate locally/hosted
-qualified. Roadmap 3.2.3 qualification repair. Comparison base:
-b1b0f7e8a72b52982159a0450d92219443812330 (PR142).
+Roadmap 3.2.3 qualification repair. The original PR142 comparison base was
+b1b0f7e8a72b52982159a0450d92219443812330. The current parent is
+a3208dee54403044ad563bdd49b4ddb16503625a. Preserve prior evidence against its
+own inputs.
 
 ## Purpose and context
 
@@ -214,3 +215,21 @@ instrumentation warning. No physical/native/installed qualification follows.
 
 Revision 2026-12-29: record exact-prefix implementation and repeated controls;
 final whole-plan assessment and review reconciliation remain open.
+
+## Repeat coverage after the custody and installed harness joins
+
+- [x] EP-C1. Hosted CI 52708597382 on the joined parent failed the same
+  three command assertions under coverage Python. Review 8192975667 already
+  assessed the correction at ca1e6276. Neither the installed command nor its
+  managed adapters changed in the parent update. The rehearsal leaves only the
+  original test, snapshot and plan differences.
+- [ ] EP-C2. Join the current PR142 checkpoint without rewriting either
+  branch. Verify exact source and snapshot equality against ca1e6276. Require
+  all four CLI partitions under both project and alternate prefixes including
+  the mismatched interpreter control. Retain the copied child traps and the
+  same terminal refusals. Do not use physical accounts, services or a relaxed
+  interpreter guard. Stop on any unexpected command.
+- [ ] EP-C3. Run the seven gates as before. Require new hosted coverage and
+  ordinary installed recovery separately. Check the exact joined head and renew
+  review before integration. Preserve the previous failed parent evidence.
+  Revert the join on a changed execution boundary.
