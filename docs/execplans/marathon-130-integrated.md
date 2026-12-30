@@ -179,3 +179,27 @@ writer and lost-lock controls with the original plan. Use private disposable
 trees only. Rerun all seven gates and the installed smoke on the revised
 source. Keep the previous receipts separate, and leave the progress decision
 open. Forward this repair to PR131 after qualification.
+
+## EP-N4. Protect cancellation and execute the global cap
+
+Review 8215851068 identified the remaining receipt boundary. The stopped prefix
+must still be offered exactly once. If reclamation raises, preserve that
+exception object even if writing the receipt fails. With no primary failure the
+receipt error must propagate, including when the caller is handling another
+error. Reuse group_attempt.preserve_primary. Never infer the primary from an
+ambient exception. No change to normal receipt content, the whole-target policy
+or the slow-group decision is authorized.
+
+- [ ] Combine injected receipt failure and actual removal interruption at
+  each edge in the existing measurement test. Preserve exception identity,
+  failure notes, disk prefix, lock release and readings. Require an isolated
+  receipt failure to escape unchanged. Establish failure before repair.
+- [ ] Run a preview and real normal sweep with one shared group slot across
+  two synthetic filesystem identities. Use the actual per-target tree,
+  registry, inventory and removal path. Check the younger displaced file, older
+  winning file and its fingerprint against the preview. Record actual attempts
+  so a failed attempt on a protected target cannot pass silently.
+- [ ] Repeat CodeScene and ordered gates. Reconcile earlier receipts at
+  34861c37 separately. Hold the installed repeat on insufficient capacity and
+  leave starvation unresolved. Forward the correction to PR131 after review. Do
+  not conflate the small cap with its 512-position reporting boundary.
