@@ -334,3 +334,18 @@ At 8a996ab9 all three hosted jobs passed including CI 52723423989. Assessment
   directory exists. Repeat CodeScene and the seven gates. Preserve the previous
   source and receipts if any scenario loses coverage. This remains test-only
   and cannot grant pilot admission.
+
+## EP-J5. Observe the end of retirement validation
+
+At d5618f91 the eight sync histories and three expiry controls passed. The
+seven gates passed with 4,700 tests and 786 skips. Omitting each sync broke
+four histories. Moving the clock before enumeration broke the delayed case.
+Review 8217725789 identifies an interval that control leaves open.
+
+- [ ] Retain the scan control. In a fourth case advance time only after the
+  real retirement validator accepts the last record. Use the same resolved
+  history. No new intent may exist. Stay within 70 net test lines.
+- [ ] In a private copy retain enumeration but sample the clock before record
+  validation. Only the fourth case must fail between passing runs. Repeat the
+  focused journal tests, CodeScene and seven gates. Keep the original test and
+  stop if the scenario needs a production change. No pilot is authorized.
