@@ -9,6 +9,7 @@ on:
       - .github/workflows/cargo-witness.yml
       - Makefile
       - docs/design/cargo-lock-matrix.json
+      - rust_cleanup/anchored.py
       - rust_cleanup/artefact_*.py
       - rust_cleanup/atime_mounts.py
       - rust_cleanup/bounded_reads.py
@@ -16,6 +17,7 @@ on:
       - rust_cleanup/fallback_survey.py
       - rust_cleanup/holding.py
       - rust_cleanup/mount_table.py
+      - rust_cleanup/profile_guard*.py
       - tests/cargo_witness_*.py
       - tests/cargo_removal_support.py
       - tests/removal_harness.py
@@ -51,6 +53,7 @@ jobs:
     timeout-minutes: 30
     strategy:
       fail-fast: false
+      max-parallel: 2
       matrix:
         cargo: ${{ fromJSON(needs.versions.outputs.list) }}
     env:

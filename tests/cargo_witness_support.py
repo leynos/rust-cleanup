@@ -13,7 +13,6 @@ import operator
 import os
 import selectors
 import shutil
-import signal
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs resolved toolchain binaries without a shell.
 import tempfile
 import time
@@ -21,6 +20,8 @@ import typing as typ
 from pathlib import Path
 
 import pytest
+from cargo_witness_process import prepare, wait_exited
+from cargo_witness_process import stop as _stop
 from cargo_witness_profile import (
     held,
     is_locked,
@@ -177,6 +178,7 @@ class Crate:
     path: Path
     toolchain: Toolchain
     build_dir: str = "target"
+    target_dir: str = "target"
 
     @classmethod
     def create(
@@ -238,11 +240,13 @@ class Crate:
             "RUSTC": str(self.toolchain.rustc),
             "RUSTDOC": str(self.toolchain.rustc.with_name("rustdoc")),
             "PATH": f"{self.toolchain.cargo.parent}{os.pathsep}{os.environ['PATH']}",
-            "CARGO_TARGET_DIR": str(self.path / "target"),
+            "CARGO_TARGET_DIR": str(self.path / self.target_dir),
             "CARGO_BUILD_BUILD_DIR": str(self.path / self.build_dir),
             "CARGO_BUILD_RUSTC_WRAPPER": "",
             "CARGO_TERM_COLOR": "never",
+            "CARGO_BUILD_JOBS": "1",
         }
+        prepare()
         return subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - resolved cargo, no shell.
             [str(self.toolchain.cargo), *arguments, "--offline"],
             cwd=self.path,
@@ -300,14 +304,6 @@ class Crate:
             raise RuntimeError(msg)
 
 
-def _stop(process: subprocess.Popen[bytes]) -> None:
-    """Kill and reap an unfinished Cargo and the compilers it started."""
-    if process.returncode is None:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGKILL)
-        process.communicate()
-
-
 @contextlib.contextmanager
 def probe_crate(
     toolchain: Toolchain, build_dir: str = "target"
@@ -326,7 +322,7 @@ def probe_crate(
     shutil.rmtree(path)
 
 
-def _read_until_waiting(process: subprocess.Popen[bytes]) -> tuple[bool, bytes]:
+def read_until_waiting(process: subprocess.Popen[bytes]) -> tuple[bool, bytes]:
     """Read output until Cargo waits for a profile lock or exits.
 
     Returns
@@ -374,9 +370,9 @@ def witness(
     with held(locks):
         process = crate.start(arguments)
         try:
-            waited, output = _read_until_waiting(process)
+            waited, output = read_until_waiting(process)
             if not waited:
-                process.wait(timeout=DEADLINE_SECONDS)
+                wait_exited(process, DEADLINE_SECONDS)
             during = snapshot(profile)
             others = {
                 name: is_locked(profile / name)

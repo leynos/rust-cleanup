@@ -293,8 +293,12 @@ cleanup. See design-doc.md §11.6.
     removing it, keep A3's witnessed removal order, remove only units of an
     eligible kind, remove link groups as A3 states, select no unit whose
     manifest lists no output, preserve a unit whose fingerprint file shares an
-    inode, preserve a profile whose builds moved to a separate build directory,
+    inode,
     and decide whether a failed record carries a reason.
+  - Clarified 2026-12-27: "cancellation leaves no lock held" covers an
+    interrupt raised during the release. One raised before the release starts
+    can leave a lock held until the process ends
+    ([design §11.6](design-doc.md#116-concurrent-build-guards-and-mutation-protocol)).
 - [ ] 3.1.2. Implement group revalidation and confined member removal with
   fingerprint metadata removed last.
   - Requires 1.3.5, 3.1.1, and 2.2.2.

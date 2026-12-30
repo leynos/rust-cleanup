@@ -1161,12 +1161,53 @@ On every certified row:
 - With a separate `build.build-dir`, neither directory's profile has the
   required set. Such setups get no partial cleanup for now.
 - A profile built the ordinary way and then moved to a separate build directory
-  keeps `.cargo-build-lock`, so its lock names still pass. Names cannot show
-  this. Roadmap 3.1.1 must preserve such a profile by another signal, and
-  preserve the profile when it cannot establish one. One candidate, witnessed
-  for a binary only: before the move, the uplifted binary is the same inode as
-  a unit file in the profile; after it, it is not. It says nothing for a
-  profile with no uplifted output.
+  keeps `.cargo-build-lock`, so its lock names still pass. It is judged like
+  any other
+  ([ADR 001, A5](adr-001-combined-target-and-artefact-cleanup.md#a5-a-profile-whose-builds-moved-is-judged-like-any-other)):
+  builds through the new directory write no unit there, wait for the held set,
+  and succeed with its units removed. A former target used only as a build
+  directory is stopped by the held `.cargo-build-lock`.
+
+While it compiles, Cargo holds `.cargo-build-lock` and, where it exists,
+`.cargo-artifact-lock` exclusively, and `.cargo-lock` shared, so the guard must
+take every lock exclusively. While a test binary, a doc test, or a `cargo run`
+program executes, and while `rustdoc` compiles doc tests, every profile lock is
+free: the guard cannot protect them. For tests and doc tests the `cargo`
+process remains, and process inspection reports the target active. Under `run`
+Cargo replaces itself with the program, and the detector reports the target
+free. That is observed, not wanted. A group holds no uplifted binary, which has
+no hash, but such a program may load a profile's libraries while it runs: a
+limit, which only the age rule narrows. Holding the host profile's locks also
+stops `build`, `check`, and `test --no-run` with `--target`, which write build
+scripts and procedural macros there.
+
+Limits of the guard found in review (2026-12-26):
+
+- A Cargo that took its locks before `cargo clean` removed the files holds
+  them on files with no name. A guard taken afterwards locks the new files,
+  reports itself current, and that Cargo still writes into the profile. No lock
+  can show it; only process inspection can.
+- Two certified lock names in the same profile that are hard links to one
+  inode make the guard contend with its own separately opened lock and answer
+  `busy`. An external hard link absent from the profile listing does not by
+  itself cause this outcome. An unknown profile lock name is unsupported.
+- Where `release/deps` is a link to `debug/deps`, a release build writes there
+  while the guard holds the `debug` locks.
+- A process forked while the guard is held, without an exec, keeps the locks
+  until it ends.
+- The release is one call into C, so an interrupt during it is raised once
+  every lock is closed. One raised before the release starts can leave a lock
+  held until the process ends, when the kernel frees it: no signal is masked.
+  Nothing in the command catches an interrupt and goes on. A lock is then held
+  longer, never less.
+
+The guard accepts a profile only on `ext2`, `ext3`, `ext4`, `xfs`, `btrfs`,
+`f2fs`, `bcachefs`, `zfs`, `tmpfs`, or `overlay`. Elsewhere it answers
+`unsupported`, because a lock there may exclude nobody: Cargo takes none on
+NFS. No check of the type can see a local filesystem that is exported and
+written by a client on another host, or a container's overlay that the host
+writes through its upper directory, where the two sides lock different inodes.
+Both are limits.
 
 Hold the profile guard for one group attempt, with fresh process inspection and
 member revalidation inside it. Release promptly so queued builders can proceed,
@@ -1438,8 +1479,8 @@ nothing skipped looks clean. Besides the access-time codes, the reasons are:
 
 - `active-build`, `lease-held`, `lease-unknown`, `whole-target-in-unit`,
   `batch-group-cap`, `batch-hold-time`, and `cancelled`;
-- `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`, and
-  `guard-unknown`;
+- `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`,
+  `guard-filesystem-unsupported`, and `guard-unknown`;
 - `fingerprint-unknown` (including an empty fingerprint directory),
   `revalidation-changed`, and `inventory-unavailable`;
 - `orphan-entry`, `unrecognized-name`, `ambiguous-build-entry`,

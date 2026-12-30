@@ -11,25 +11,37 @@ lock table, a bad descriptor - leaves the question unanswered, so it maps to
 ``UNKNOWN`` rather than to free.
 """
 
-import contextlib
+import collections
 import errno
 import fcntl
+import functools
+import operator
 import os
 import typing as typ
 
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 _HELD_ERRNOS = frozenset({errno.EWOULDBLOCK, errno.EAGAIN})
 
 
 def close_all(descriptors: list[int]) -> None:
-    """Close every descriptor in a partial acquisition."""
-    for descriptor in descriptors:
-        with contextlib.suppress(OSError):
-            os.close(descriptor)
+    """Close every descriptor and empty the list, in one call into C.
+
+    Python raises an interrupt only between bytecodes, so none can split this:
+    one raised during it arrives with everything closed, and only one raised
+    before it leaves all of them open. Errors and negative numbers are ignored.
+    """
+    # Where Python uses close_range(2), closerange(-1, 0) closes every descriptor.
+    steps: list[cabc.Callable[[], None]] = [
+        functools.partial(os.closerange, n, n + 1) for n in descriptors if n >= 0
+    ]
+    steps.append(descriptors.clear)
+    # ``operator.call`` is typed over one signature, which ``ty`` cannot fit here.
+    collections.deque(map(operator.call, steps), maxlen=0)  # ty: ignore[invalid-argument-type]
 
 
 def inside(registry: Path, candidate: Path) -> bool:

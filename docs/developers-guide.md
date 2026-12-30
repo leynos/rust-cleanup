@@ -268,10 +268,13 @@ contention, or why importing `CompletedProcess` is harmless.
 
 `tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
 `rust_cleanup.artefact_contracts`, which only its tests call until roadmap
-tasks 2.2.2 and 3.2.2 do. Remove that entry then. It also records `_fields_`,
-which `ctypes` reads from a structure's class body to define its layout.
-`df12-skylos prune` lists entries that no longer hide anything, and
-`df12-skylos prune --write` removes them.
+tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `current`, which is
+`HeldProfile.current` in `rust_cleanup.profile_guard`, and `_still_reached`,
+which only it calls, until the second listing of roadmap task 3.1.1 asks them;
+remove both entries then. It also records `_fields_`, which `ctypes` reads from
+a structure's class body to define its layout. `df12-skylos prune` lists
+entries that no longer hide anything, and `df12-skylos prune --write` removes
+them.
 
 ### Import duplication follow-up
 
@@ -438,6 +441,15 @@ The sweep is a hexagonal application: the domain defines narrow ports, the
 adapters implement them, and `sweep.py` composes both through `CleanupRun`.
 Tests script the ports instead of patching module attributes.
 
+- `profile_guard` is an adapter, not a port: it is written against the system
+  calls. Roadmap 3.1.2 puts the port above it, in `AttemptPorts`, and scripts
+  it there. Its own tests inject faults at the system calls and their thin
+  wrappers, by patching `os` and `fcntl`. An optional `mount_source` callable
+  supplies fresh mountinfo bytes per acquisition; the default reads the live
+  kernel table. This adapter evidence seam is not a user option. The pure
+  `profile_guard_mounts` decision reuses the shared parser and unchanged
+  accepted-type policy, including duplicate accepted matching entries. It
+  belongs only to profile locking; the stricter atime policy remains separate.
 - `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
   (`filesystem.py`) measure used capacity, identify a backing mount, remove one
   tree, and finish a stopped removal. `filesystem.py` implements the first two;
@@ -704,6 +716,49 @@ together (`unit_batched`), and records what the run's budget keeps (`planned`).
 `verbose`. A new `PreservationReason` needs a phrase there, or
 `tests/test_artefact_preview_output.py` fails.
 
+### Profile guard
+
+`rust_cleanup.profile_guard.profile_guard` holds every lock of one profile for
+the length of a `with` block, and yields `acquired`, `busy`, `unsupported`, or
+`unknown` with the reason to keep. No command calls it yet. It is not proof of
+safety: design §11.6 says when Cargo holds no lock, and what else the guard
+cannot see. Its `current()` maps `FileNotFoundError` and `NotADirectoryError`
+from either the path walk or the post-listing lock stat to false; permission
+failures and other read errors remain errors. A missing original path cannot
+establish a current identity.
+
+The order of locks is the build-tree lease, then the guard. A build takes its
+lease and then Cargo's locks, and may wait for either; the cleaner waits for
+neither, so it cannot complete a cycle of waiters. Hold the guard only inside a
+batch with a bounded hold time, because `flock` can let the next acquisition
+overtake a waiting `cargo`. Never call `FileLockProbe` on a guarded profile: it
+would report the guard's own lock as a build's.
+
+The scope of `rust_cleanup.anchored` is walking below a directory that others
+can change, where the result will be acted on: the profile guard, and the
+second listing and remover of roadmap task 3.1.1. Reuse it there, and write no
+second component-by-component walk. It follows no link, refuses a component on
+another device, and leaves closing to the caller's list. It creates nothing and
+checks no owner or permission: a private per-user directory stays with
+`private_directory.open_private_directory`. The single-level `dir_fd` opens of
+the lease and provenance modules need none of this.
+
+`lease_lock.close_all(descriptors)` closes each number once with
+`os.closerange`, ignoring errors, and empties the caller's list, all in one
+call into C, so no interrupt leaves some closed. A negative number is skipped:
+where Python uses `close_range(2)`, `os.closerange(-1, 0)` closes every
+descriptor of the process. `profile_guard`, `lease_registry`, `lease_unleased`,
+and `lease_unleased_locks` release through it.
+
+`HeldProfile.current()` says whether the held locks are still the profile's. It
+is `False` when the profile has gone or moved, or its lock names or files have
+changed, and raises `OSError` when a read fails. It cannot see a Cargo that
+took its locks before `cargo clean` removed them.
+
+`cargo_locks.HELD_ERRNOS` and `UNAVAILABLE_ERRNOS` say which `flock` errors
+mean a lock is held and which that locking is unavailable. The lock probe and
+the guard share them.
+
 ### Selection and pressure properties
 
 `tests/pressure_strategies.py` draws configurations through `load_config`, and
@@ -766,6 +821,14 @@ and runs the command again; the matrix's `partial_removal` records which kinds
 are eligible. `tests/test_removal_interleavings.py` steps the harness in
 `tests/removal_harness.py` through the schedules of ADR 001 A3, in the default
 suite.
+
+`tests/test_cargo_witness_holding.py` witnesses the modes Cargo holds its locks
+in and for how long, what the build detector says while tests, doc tests, and
+`run` programs execute, the host profile under `--target`, and profiles whose
+builds moved to a separate build directory. It stops Cargo at gates: files that
+the crate's programs, and wrappers around `rustc` and `rustdoc`, write and wait
+on. `tests/test_cargo_witness_guard.py` shows a build waiting while the
+production guard is held.
 
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same
@@ -1166,3 +1229,36 @@ Keep the comparison of a parsed access-time policy with the live descriptor
 flags private to `atime_mounts._corroborate`. The caller still rejects
 malformed tables, absent or duplicate mount IDs and overlay mounts first. Reuse
 `classify_sources` for classification so a caller cannot omit those checks.
+
+The guard mount-policy and race suites retain explicit calls to the existing
+`profile_guard_support.make_profile` helper. The exact two-file duplication
+exception covers their import block and that shared helper call, reported
+without unit names. It does not exempt duplicated policy or a new fixture
+implementation; the import-facade follow-up remains applicable.
+
+Cargo witness fixtures use one compiler job and one owned process group per
+Cargo invocation. The fixture-only `cargo_witness_process` helper resets
+SIGCHLD only under the controlled default disposition, observes the exclusive
+child without reaping during lock snapshots, and signals a group only while
+that original child's ID is reserved. An interrupt-reaped child or unavailable
+own-child evidence refuses a late signal. Bounded communication and reaping
+failures, including unexpected errors and interruptions, remain visible with
+the original failure; failing crate trees are retained. No arbitrary descendant
+containment is claimed. Real process controls run in isolated subreaper
+workers, reap their fixed orphan explicitly, and use original pidfds for final
+fixture recovery. They are separate from real Cargo and from
+Buildlimits-managed concurrent acceptance.
+
+The fixed descriptor and Cargo-group OS witnesses share `bounded_worker` for
+the outer multiprocessing deadline, pipe ownership and direct-child reaping. A
+repository sweep found no equivalent existing helper. This test-only helper
+accepts only the two trusted in-repository worker functions; those targets own
+nested children and their original-handle recovery. It is not a product
+supervisor or an arbitrary-descendant containment claim. Exact duplication
+exceptions cover the process suites' import block and repeated calls to the
+already shared stop helper, not repeated lifecycle implementations.
+
+The exact `bounded_worker`/`cargo_witness_group_cases` duplication exception is
+one syntactically identical close call on different owned types: a process
+handle and an IPC connection. Their lifetimes remain explicit. A shared close
+wrapper would not share a lifecycle contract or improve either guarantee.

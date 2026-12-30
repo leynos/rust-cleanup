@@ -1,0 +1,1095 @@
+# 3.1.1 Hold a profile's locks while groups are removed from it
+
+This ExecPlan (execution plan) is a living document. The sections `Constraints`,
+`Tolerances`, `Risks`, `Progress`, `Surprises & discoveries`, `Decision log`,
+`Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
+be kept up to date as work proceeds.
+
+Status: APPROVED (2026-12-26, at `894fc5d`, with conditions; Q1 to Q3 are
+answered in the Decision log)
+
+Branch: `roadmap-3-1-1`, a layer of a stack. It was cut from `126efc9`, the
+head of `roadmap-2-1-2-m4-r2`, which holds the inventory, configuration, and
+groups this task consumes. It has since been replayed onto the finished roadmap
+1.2.3, whose head is now the exclusive boundary of this layer; commit hashes in
+the dated entries below name the earlier history. The published stack stands on
+`b4fd483`. `126efc9`, `33fca88`, `692493b`, and `062ebfa` are earlier bases and
+heads, kept as history.
+
+Roadmap item: `3.1.1` in `docs/roadmap.md`.
+
+## Purpose / big picture
+
+`rust-cleanup` removes whole Cargo build directories ("targets"). A later
+release will also remove old *groups* (the files of one compiled item) from a
+target that is kept. A target holds *profiles* such as `target/debug`, and
+Cargo coordinates writers to a profile with *lock files* in it, locked with the
+kernel's `flock`.
+
+This task builds what a removal needs before it may touch one file: a *profile
+guard* that takes those locks without waiting, a way to look at a group again
+under the guard and confirm that it is the group that was planned, and a
+remover that unlinks only what that second look listed. **No command calls any
+of it in this task.** Nothing a user runs changes; roadmap 3.1.2 composes these
+parts with the sweep's other checks, and 3.2.1 is the first to remove a group
+from a real target.
+
+After it, a test can show: with a `cargo build` running, the guard answers
+`busy` and nothing changes; with the guard held, `cargo build` waits; a group
+that changed since planning is kept; and a removal stops at the first thing
+that is not as recorded.
+
+## Decisions taken by the design, and those taken here
+
+Taken already (design §§11.4, 11.6, 12; ADR 001 with A1 to A3; this plan does
+not reopen them):
+
+- the certified lock set: `.cargo-lock` and `.cargo-build-lock` required,
+  `.cargo-artifact-lock` conditional; a missing required lock or an unlisted
+  Cargo lock name gives `unsupported`;
+- only existing regular files are opened, without following links, none is
+  created or removed, and locks are never waited for;
+- the build-tree lease is outside the profile guard, one batch a unit (at most
+  512 groups and 5 seconds), and one guard a group attempt;
+- under the guard: fresh process inspection, the group listed again, an equal
+  digest, an unmoved last use that still passes the age limit, then each member
+  checked before its unlink;
+- the removal order, link groups, eligible kinds, and the meaning of a failed
+  check (A3).
+
+Taken here (D1 to D10 in the Decision log): the lock order, how each failure
+maps to a guard result, the open mode, the filesystems accepted (Q2), how a
+group is listed again, a mount check on the profile, a reason on failed
+records, the module boundaries, and the split with 3.1.2 (Q3).
+
+## Questions put to the desk (answered; see D11 to D13)
+
+- **Q1. A profile whose builds moved to a separate build directory.** The
+  roadmap entry and design §11.6 require that it be preserved by a signal other
+  than lock names. The only signal witnessed is that an uplifted output (the
+  copy Cargo places at the profile's root) no longer shares an inode with a
+  unit file. It says nothing for a profile with no uplifted output, which the
+  design then requires preserving too: every profile built only by `check`,
+  `clippy`, or `test` would never be pruned, which is much of what agents
+  build. No hazard guarded by that requirement was found. After the move, Cargo
+  writes no unit under `target/<profile>`; it uplifts there under
+  `.cargo-lock`, which the guard holds, and uplifted names are unhashed, so no
+  group contains one. A move back takes the locks the guard holds.
+  **Recommendation:** amend ADR 001, design §11.6, and the roadmap entry to
+  drop the requirement (such a profile holds only abandoned units), with
+  witnesses in `EP-M1` that no command writes a unit there after the move and
+  that the next build succeeds with old units removed. If retained, `EP-M3`
+  adds the inode signal and preserves what it cannot settle (about 70
+  production and 120 test lines more).
+- **Q2. Which filesystems may be pruned.** The design does not say what the
+  guard does where `flock` does not exclude. Cargo takes **no lock at all** on
+  NFS (its `util::flock`, as `rust_cleanup/cargo_locks.py` records; not
+  witnessed here) while the guard's `flock` there can succeed, so the guard
+  would report `acquired` beside a running build. Other hosts sharing CIFS, 9p,
+  virtiofs, or FUSE mounts are also invisible to it. **Recommendation:** an
+  allow-list, `ext2`, `ext3`, `ext4`, `xfs`, `btrfs`, `f2fs`, `bcachefs`, `zfs`,
+  `tmpfs`, and `overlay`; anything else is `unsupported` with a new reason,
+  `guard-filesystem-unsupported`. A user on another filesystem loses partial
+  cleanup, never safety. A deny-list would fail open on the next network
+  filesystem.
+- **Q3. The split with 3.1.2.** The 3.1.1 entry requires A3's member checks and
+  removal order; 3.1.2 is titled "group revalidation and confined member
+  removal". **Recommendation:** 3.1.1 delivers the guard, the second listing,
+  and the remover, unreachable from any command; 3.1.2 composes them with
+  process inspection, scope and evidence checks, dispositions, injected
+  failures, and properties over the composition. No roadmap text changes.
+
+## What Cargo holds, and what follows
+
+The committed witnesses (`tests/test_cargo_witness*.py`,
+`docs/design/cargo-lock-matrix.json`) show that, on every certified row, the
+writer commands wait while the required locks are held, and that either
+required lock alone blocks them. They do **not** show which mode Cargo takes,
+or how long it holds it. Probes run for this plan on 2026-12-26 (scripts and
+logs in the scratch sidecar, `evidence/roadmap-3-1-1/`) found the following on
+1.96.0, 1.97.1, 1.98.1, 1.99.1, and 1.100.1. `EP-M1` makes each a committed
+witness before any code relies on it.
+
+| Moment                                | `.cargo-build-lock` | `.cargo-lock` | `.cargo-artifact-lock` |
+| ------------------------------------- | ------------------- | ------------- | ---------------------- |
+| compiling in `build`, `test`, `run`   | exclusive           | shared        | exclusive              |
+| the same, and `rustdoc`, in `doc`     | exclusive           | shared        | exclusive              |
+| the same in `check`, in a new profile | exclusive           | shared        | absent                 |
+| `rustdoc` compiles doc tests (`test`) | free                | free          | free                   |
+| test binary and doc test run          | free                | free          | free                   |
+| the binary of `cargo run` runs        | free                | free          | free                   |
+
+*Table 1: Lock state seen by another open file description, witnessed on every
+certified row by `tests/test_cargo_witness_holding.py`.*
+
+A second probe (1.96.0, 1.99.1, 1.100.1; `build` and `check`) held only the
+host profile's locks, `target/debug`, and ran the command with `--target`: each
+time Cargo waited and the host profile did not change. The committed witnesses
+hold only the triple's profile, so this is new evidence for pruning
+`target/debug` beside `--target` builds.
+
+Three consequences.
+
+1. The guard must take `LOCK_EX`. A shared lock would coexist with Cargo's
+   shared hold of `.cargo-lock`.
+2. **The guard cannot protect a running test, doc test, or `cargo run`
+   program.** Doc tests compile against the profile's libraries after Cargo has
+   released every lock. For tests and doc tests the `cargo` process remains, so
+   the fresh process inspection sees the build. Under `run` Cargo replaces
+   itself with the program, and the detector answers free (observed by the desk
+   with the released detector). A group holds no uplifted binary, which has no
+   hash, but the program may load libraries of the profile while it runs: a
+   limit, which only the age rule narrows. The guard must never be treated as
+   sufficient alone.
+3. `cargo clean` without `-p` waits for nothing (A3); the held-lock check is
+   what notices it.
+
+Not witnessed by these probes: the lock state while `rustc` and `rustdoc`
+themselves run (witnessed since, see the Decision log), `cargo fix`,
+`cargo run` below the newest row for exclusion, other operating systems, and
+filesystems other than the one the probes ran on.
+
+## Design
+
+### Lock files, order, and meaning
+
+The guard opens the target with `O_DIRECTORY | O_NOFOLLOW`, then each profile
+component below it the same way, and requires the target's device. It reads the
+filesystem type of the descriptor's mount (`atime_mounts.mount_id` and
+`mount_table.parse_mount_entries`). It lists the profile's Cargo lock names and
+applies `lock_file_shortfall`. It then takes, in this order:
+
+1. `.cargo-build-lock`;
+2. `.cargo-lock`;
+3. `.cargo-artifact-lock`, if present, looked for **after** 1 and 2 are held,
+   so that no admitted writer can create it unseen (witnessed: it does not
+   appear while a writer waits).
+
+Each is opened relative to the profile handle with
+`O_RDWR | O_NOFOLLOW | O_NONBLOCK | O_CLOEXEC`, never `O_CREAT` or `O_TRUNC`,
+checked to be a regular file, and locked with `LOCK_EX | LOCK_NB`. Cargo opens
+them for writing, so on overlay both sides reach the same upper inode. After
+the last, the names are listed again and each held descriptor's device and
+inode compared with its name's.
+
+| What is seen                                         | Result and reason                             |
+| ---------------------------------------------------- | --------------------------------------------- |
+| required lock absent (also: vanished before opening) | `unsupported`, `guard-lock-missing`           |
+| conditional lock absent                              | continue                                      |
+| another `.cargo*lock` name                           | `unsupported`, `guard-lock-unlisted`          |
+| filesystem type not accepted (Q2)                    | `unsupported`, `guard-filesystem-unsupported` |
+| `flock` gives `ENOTSUP`, `EOPNOTSUPP`, `ENOSYS`      | `unsupported`, `guard-filesystem-unsupported` |
+| `flock` would block                                  | `busy`, `guard-busy`                          |
+| name is a link, FIFO, or directory                   | `unknown`, `guard-unknown`                    |
+| any other error, `ENOLCK` and `EACCES` included      | `unknown`, `guard-unknown`                    |
+| mount table or descriptor unreadable                 | `unknown`, `guard-unknown`                    |
+| names or inodes changed during acquisition           | `unknown`, `guard-unknown`                    |
+
+*Table 2: Every outcome but `acquired` closes all descriptors and keeps the
+group.*
+
+`HeldProfile.current()` is true only while every held name still leads to the
+held descriptor and the set of lock names is the set seen at acquisition.
+
+### Coexistence with the build-tree lease
+
+A build takes the build-tree lease (`rust-cleanup-lease`, shared, may wait) and
+then Cargo's locks (Cargo, may wait). The cleaner takes the build-tree lease
+(exclusive) and then the guard, and **never waits for either**. A cycle of
+waiters needs every member to be waiting, so the cleaner cannot be in one:
+there is no deadlock whatever order Cargo takes its own locks in. This task
+does not take the build-tree lease; 3.2.1 does (design §11.6). The guard's
+docstring and the developers' guide state the order.
+
+Starvation:
+
+- A launched build never meets the guard, which is held only inside a batch
+  that excludes it. It waits at most `k × (5 s + one attempt)` for `k` batches
+  (design §11.6); this task changes neither bound.
+- An unmanaged build (`cargo` run directly) meets only the guard. `flock` is
+  not fair, and the next group's acquisition can overtake a woken `cargo`. The
+  wait is still bounded by the batch, so **the guard may be used only inside a
+  bounded batch**. Also, the fresh process inspection under the next guard sees
+  the waiting `cargo` and preserves the rest; 3.1.2 must test that it does.
+- Builds that never pause starve the cleaner. That is accepted (design §11.6).
+
+The existing `FileLockProbe` briefly takes `LOCK_EX` on `.cargo-lock`. It opens
+its own file description, so under the guard it would report the profile held
+by the guard: **revalidation under the guard must not call it.** Elsewhere its
+momentary lock can make the guard answer `busy`, which only keeps a group. The
+whole-target stage and the artefact stage run one after the other in a sweep,
+and the invocation lock or, across lock paths, the non-blocking locks keep two
+sweeps apart. The whole-target path keeps its own behaviour, including treating
+an unsupported lock as free; nothing here changes it.
+
+### Listing a group again (the use of 2.1.2's digest and last use)
+
+`revalidate(held, group, invocation)` works only from the held profile handle:
+
+1. For the legacy layout, read the names in `.fingerprint`, `build`, `deps`,
+   `native`, and the profile root, and take those with the group's hash. They
+   must be exactly `group.roots`; a new or missing one keeps the group. For the
+   per-unit layout the root is the unit directory.
+2. Walk each root by handle, following no link, into `Member` records relative
+   to the target, as the planning collector makes them. No file is opened, so
+   no access time moves.
+3. Derive the fingerprint and own directories from the layout with the same
+   function planning uses, and call `manifest_of`.
+4. Keep the group unless all hold: the digest equals `group.digest`; the last
+   use equals `group.last_used`; `is_artefact_eligible` still says yes at the
+   invocation's captured time; `unit_reason` gives nothing; the profile's mount
+   check gives nothing.
+
+The result is a `CheckedGroup`: the held profile, the fresh listing, and its
+link groups. `remove_group` accepts nothing else, and refuses one whose guard
+has closed. So "only acquired leases authorize mutation" is carried by the
+types, with one runtime check.
+
+The digest has no access time, so step 4's second clause is what catches a
+build that only read the group. Under `relatime` a read within a day of the
+last recorded one moves nothing; the age limit's whole days are what cover it.
+
+### Removal
+
+`remove_group(held_group)` follows A3 as `tests/removal_harness.py` does today:
+`current()` before the group and again before the first fingerprint file; each
+link group checked in full before its first unlink, later names without the
+change time; each member checked and unlinked by its final name in a parent
+handle opened component by component; directories after files, deepest first,
+only the unit's own; lock names refused whatever the listing says. It returns
+the completed members and, if it stopped, why. The harness is deleted and its
+tests run against the production remover, so there is one implementation.
+
+## Constraints
+
+- No command path calls the guard, `revalidate`, or `remove_group`. Output,
+  events, exit statuses, and decisions of the command are unchanged.
+- No lock file is created, truncated, renamed, or removed by the guard.
+- No lock call waits.
+- No change to the build-tree lease, its registry, the launcher, or
+  `FileLockProbe`'s behaviour.
+- No new dependency, option, or configuration key. Linux only, as the certified
+  matrix is. At most 400 lines in a module and four parameters in a function.
+- Do not touch `tests/contracts/`, `scripts/`, workflows, or tool pins.
+- British English, Oxford spelling; no host, user, or private repository names.
+
+## Tolerances (exception triggers)
+
+Net lines per milestone against its own base (`git diff --numstat`), excluding
+this file. JSON under `docs/design/` counts as documentation.
+
+| Milestone | Production: estimate, limit | Tests: estimate, limit | Documentation | Files |
+| --------- | --------------------------- | ---------------------- | ------------- | ----- |
+| `EP-M1`   | 5, 15                       | 340, 560               | 110, 180      | 10    |
+| `EP-M2`   | 300, 400                    | 450, 600               | 50, 80        | 11    |
+| `EP-M3`   | 260, 350                    | 420, 560               | 40, 70        | 10    |
+| `EP-M4`   | 230, 310                    | 200, 320               | 50, 80        | 10    |
+
+*Table 3: Limits are about one and a third times the estimates.*
+
+`EP-M4`'s test figure is net of the deleted harness (275 lines); its added
+lines must not exceed 600.
+
+History: estimates here have been low. 2.1.2's first production figure doubled,
+mostly docstrings; 1.3.3's test limit rose from 500 to 900 and on to 1,230;
+1.3.5's from 1,450 to 1,650; 1.1.2, 1.2.1, and 1.2.2 rose repeatedly. Causes:
+docstrings lint requires, and checks that review asked for around deletion. The
+estimates count docstrings, and this task is all deletion checks, hence the
+wider margin.
+
+Also stop and report when: a witness in `EP-M1` disagrees with Table 1 on any
+certified row; an existing assertion must change other than those that move
+from the harness to the production remover; any command path would need to call
+the new code; a gate fails three times.
+
+## Risks
+
+- Risk: the guard is taken for proof of safety. Severity: high. Likelihood:
+  medium. Mitigation: Table 1 in design §11.6; 3.1.2's composition requires
+  process inspection; the guard's docstring says so.
+- Risk: a filesystem accepted by type does not exclude (an overlay whose lower
+  layer is remote, a `zfs` or `btrfs` setup never witnessed). Severity: high.
+  Likelihood: low. Mitigation: Q2's list; the users' guide names it in 3.2.
+- Risk: a later Cargo moves its locks or takes finer ones. Severity: high.
+  Likelihood: medium. Mitigation: unlisted names are `unsupported`; the weekly
+  witness holds current stable to the newest row. A release that keeps the
+  names and stops locking would not be caught by either before the witness run:
+  process inspection is then the only cover.
+- Risk: the second listing differs from the planning one for an unchanged
+  group, so nothing is ever removed. Severity: medium. Likelihood: medium.
+  Mitigation: a differential property over generated targets, and real Cargo
+  layouts.
+- Risk: between a member's check and its unlink it is replaced by a process
+  that takes no lock. Severity: medium. Likelihood: low. Mitigation: none can
+  close it; A3 states it.
+
+## Progress
+
+- [x] (2026-12-26) Reconnaissance, lock probes, and this draft.
+- [x] (2026-12-26) Plan approved by the desk, with Q1 to Q3 answered.
+- [x] (2026-12-26) `EP-M1` witnesses: 90 cases pass on the five rows; seven
+  seeded faults fail.
+- [x] (2026-12-26) `EP-M1` amendment of D11: ADR 001 A5 (drafted as A4), design
+  §11.6, and the roadmap entry.
+- [x] (2026-12-26) `EP-M2` profile guard, begun on `EP-M1` at 33fca88. Replayed
+  above 2.2.2 and 1.2.3, onto 062ebfa, on 2026-12-26, before `EP-M3`.
+- [ ] `EP-M3` second listing and revalidation.
+- [ ] `EP-M4` confined remover.
+
+## Surprises & discoveries
+
+- (2026-12-26) Cargo takes `.cargo-lock` **shared** while compiling on every
+  certified row; the probe's docstring says exclusive. `EP-M1` corrects the
+  sentence.
+- (2026-12-26) Every profile lock is free while tests, doc tests, and `run`
+  binaries execute (Table 1).
+- (2026-12-26) The committed witnesses never held the host profile alone during
+  a `--target` build.
+- (2026-12-26) A writer whose build directory is a former target waits for
+  `.cargo-build-lock` alone; neither other lock stops it. A guard that took
+  only the names Cargo's target profile takes would miss it.
+- (2026-12-26) A build moved to a separate build directory also waits for the
+  held set in the old profile, and writes no unit there.
+- (2026-12-26) The environment holds an editable install of the worktree, so a
+  fault planted in a copy is not imported unless the copy leads `PYTHONPATH`.
+  The first `EP-M2` fault run passed every fault for this reason; the run now
+  includes a case that fails unless the copy is what is imported.
+
+- (2026-12-26) Review found that `current()` stayed true for a profile moved
+  away, so it now walks target and profile again. It also found limits of the
+  guard that no lock can close; design §11.6 lists them.
+- (2026-12-27) Delivered as three stacked pull requests: the lock witnesses and
+  guard, the second listing, and the remover. This branch's layers were
+  replayed onto 1.2.3 at `2ca5e1c`, where ADR 001 already had an A4, so this
+  task's amendment is A5.
+- (2026-12-27) `os.closerange(-1, 0)` closes every descriptor on a Python built
+  with `close_range(2)`: it clamps the first number to 0 and passes -1 as the
+  last, which the kernel reads as the largest. The Pythons `uv` installs here
+  are built without it, so only CI showed it. `close_all` skips negative
+  numbers; `/usr/bin/python3` (3.14.8), built with it, confirms both behaviours.
+
+## Decision log
+
+All dated 2026-12-26, journeyman, proposed.
+
+- D1. Take `.cargo-build-lock`, `.cargo-lock`, then `.cargo-artifact-lock`.
+  Deterministic, and the conditional one is looked for under the required two.
+  Order does not matter for deadlock, since the guard never waits.
+- D2. Open lock files read-write, as Cargo does, so that overlay copy-up cannot
+  give the two sides different inodes; an unwritable lock is `unknown`.
+- D3. Map failures as Table 2; unlike the probe, an unsupported `flock` is
+  never "free".
+- D4. List only the group again, not the profile. Relisting a profile for each
+  of 512 groups would not fit a 5 s batch.
+- D5. Keep the whole profile when something is mounted at or below it
+  (`mount_probe.mount_reason`): a bind mount on the same device passes every
+  device and identity check, and removal would empty its source.
+- D6. A failed record carries a reason (A3 leaves this to 3.1.1):
+  `revalidation-changed` when a check failed, `removal-failed` (new) on an
+  error. `GroupDisposition` allows a reason for `failed`, and still requires
+  one for `preserved`. A person reading a report can then tell a disturbed
+  profile from a disk fault.
+- D7. Modules: `anchored` (handle-relative opening and listing),
+  `profile_guard`, `group_relisting`, `group_removal`.
+- D8. Cancellation needs no handler: every descriptor is owned by a context
+  manager, is close-on-exec, and the kernel releases the locks when the process
+  dies. `check_cancel` between groups belongs to the batch (3.2.1).
+- D9. Tests intercept `os.unlink` and `os.stat` to act between steps; the
+  remover carries no test hook.
+- D10. No build-tree lease is taken here (design §11.6 gives it to 3.2.1 and
+  4.1.1).
+
+The desk's ruling of 2026-12-26 accepted D1 to D10, with the notes below.
+
+- D11 (Q1). The requirement to preserve a moved profile is dropped, on evidence
+  only. The amendment to ADR 001, the design, and the roadmap is the last
+  commit of `EP-M1`, dated, saying what was relaxed and why, after the
+  witnesses pass on every certified row; if one disagrees, work stops. Besides
+  the two proposed, they cover the reverse case (a former target directory now
+  only a build directory: the held set stops `check`, `build`, and
+  `test --no-run`) and alternation (both forms wait for the held set, or the
+  moved one writes nothing in the profile).
+- D12 (Q2). The allow-list and `guard-filesystem-unsupported`. Limits to state
+  in the design now, and in the users' guide in 3.2: no type check can see a
+  local filesystem exported to and written by another host, or a container's
+  overlay written by the host through its upper directory, where the two sides
+  lock different inodes.
+- D13 (Q3). The split with 3.1.2 as proposed.
+- On D2: on overlay, opening read-write can copy a file up and change its inode
+  number. Names are compared with descriptors only after every open, and
+  `INV-none-made` claims nothing about inode numbers there.
+- On D4: `EP-M3` measures one revalidation in a profile with 20,000 names in
+  `deps`, and reports groups per 5 s batch before `EP-M4`. No optimization
+  first.
+- On D6: `guard-filesystem-unsupported` and `removal-failed` each need a phrase
+  in `render_artefacts.PHRASES`, which a test there enforces.
+- On D8: an interrupt between `os.open` returning and the descriptor being owned
+  cannot be excluded in Python. The process ends on it, and the kernel releases
+  what it held.
+- `EP-M1` also witnesses what the production active-build detector says while a
+  test binary, a doc test, and a `cargo run` program execute. Active is
+  required for the first two on every row; free under `run` is recorded as an
+  observed fact, not as wanted. The detector is not changed here.
+- `EP-M1` limits: 560 test lines, 180 documentation lines. The new production
+  modules may be added to the `cargo-witness` path filter. Before `EP-M2` the
+  branch is replayed above 2.2.2 and 1.2.3. Only the new witness module is run
+  locally, on all rows.
+- (2026-12-26) Replay: `EP-M1` and `EP-M2`, at 692493b on the base 126efc9
+  (exclusive), moved onto 062ebfa, which is 1.2.3 above 2.2.2. 692493b is left
+  as it was.
+- (2026-12-26) `EP-M2`: the errno sets of `cargo_locks` are now public
+  (`HELD_ERRNOS`, `UNAVAILABLE_ERRNOS`), so that the guard and the probe read
+  `flock` errors alike; the probe's behaviour is unchanged.
+- (2026-12-26) `EP-M2`: `anchored` gives every descriptor it opens to a list
+  the caller closes, as `open_directory(path, opened)` and
+  `open_below(parent, relative, opened)`, so that an interrupt between two
+  components leaves nothing open.
+- (2026-12-26) `EP-M2` faults, each planted alone in a copy and each failing
+  the guard's tests after an unfaulted copy passed (71 cases, five of them real
+  Cargo): an unsupported `flock` taken as acquired (3 failed), `LOCK_SH` (6), a
+  refusal keeping earlier descriptors (31), acquisition outside the context
+  manager (1), `O_CREAT` (3), `O_TRUNC` (18), the conditional lock looked for
+  first (1), `current()` comparing names only (6), an inheritable descriptor
+  (1), the profile opened by joined path (8), no device check (1), no file
+  system check (1), and release before yield (8, real-Cargo rows among them).
+- (2026-12-26) The desk raised `EP-M2`'s limits to 520 production and 750 test
+  lines, and granted 13 files for 11. Measured against 33fca88: production 486,
+  tests 747, 13 files. The cause: the estimates were about 1.6 times low in
+  both columns, mostly docstrings that lint requires, on the tests' nested
+  functions too.
+- (2026-12-27) Assessment of `EP-M1`: the compiler witnesses stopped before
+  `rustc` ran. The library now includes a FIFO in one more witness, so that the
+  real `rustc` and `rustdoc` wait on it while the locks are read, on every row
+  and command; the modes are those recorded.
+- (2026-12-27) Assessment of `EP-M2`: one interrupt during the release left
+  locks open. `lease_lock.close_all` now closes the rest and then raises it,
+  for every caller. A second interrupt can still leave some open.
+- (2026-12-27) Second assessment of `EP-M2`. An interrupt raised after a close
+  had returned made the retry close that number again, which another file may
+  have taken. `close_all` now notes each file before closing it, and leaves a
+  number that no longer shows it. A stranger that opens the same file in that
+  window would still be closed.
+- (2026-12-27) Release, narrowed: one interrupt raised during a close is
+  covered. One before the release starts, or a second during it, can leave a
+  lock held until the process ends. No signal is masked, and nothing in the
+  command catches `KeyboardInterrupt` and goes on. The roadmap entry carries
+  the same clarification.
+- (2026-12-27) `HeldProfile.current` lets an `OSError` out instead of answering
+  `False`. A directory gone from the path is still `False`: that is an answer,
+  not a failed read.
+- (2026-12-27) Sizes, accepted on assessment. Before the second repairs: `EP-M1`
+  tests 572 of 560, `EP-M2` tests 885 of 750 and production 521 of 520. Those
+  repairs, granted 25 production and 120 test lines, add a net 19 production
+  and 170 test lines to `EP-M2`, most of the tests in the property over the
+  locks: 540 and 1,055. The test grant is passed by 50.
+- (2026-12-27) Third assessment of `EP-M2`. The retry could still close a
+  stranger that had opened the same file under the number, and free its lock
+  early. The retry and the comparison are gone: `close_all` closes each number
+  once with `os.closerange`, and empties the list, in one call into C, which no
+  interrupt splits. This replaces the two entries above on the release: an
+  interrupt during it closes everything, and only one before it starts can
+  leave a lock held until the process ends. A test sends real `SIGINT`s to a
+  child.
+- (2026-12-27) The desk extends the test tolerance of `EP-M2` to the lines added
+  by the third and fourth rounds of review. The signal test now counts the
+  interrupts raised by the release itself and fails when there is none, and the
+  walk by handle has a generated property.
+- (2026-12-27) Sixth assessment of `EP-M2`. `close_all` has a generated property
+  over its list, with `closerange` recorded. The order test already held
+  `.cargo-build-lock` before `.cargo-lock`; the conditional lock is now made as
+  the second required one is taken, so that a look between the two would miss
+  it.
+
+## Outcomes & retrospective
+
+`EP-M1` (2026-12-26): the witnesses agree on every certified row, and the
+requirement to preserve a moved profile is dropped. Production changed by one
+docstring. 423 test lines of 560.
+
+`EP-M2` (2026-12-26): accepted at 692493b, within the raised limits in the
+Decision log. The guard takes every certified lock of one profile without
+waiting, and no command calls it. Its release of descriptors is one call into C.
+
+## Context and orientation
+
+Read at `126efc9`; the published base is `b4fd483`.
+
+- `rust_cleanup/artefact_vocabulary.py`: `CERTIFIED_LOCKS`, `LockSet`,
+  `lock_file_shortfall`, `GuardResult`, `PreservationReason`.
+- `rust_cleanup/artefact_contracts.py`: `Member` (identity of one entry),
+  `ArtefactGroup` (`target`, `profile`, `hash`, `layout`, `last_used`, `roots`,
+  `digest`, `links`), `is_artefact_eligible`, `GroupDisposition`.
+- `rust_cleanup/artefact_manifest.py`: `Listing`, `manifest_of`.
+- `rust_cleanup/artefact_layout.py`: `find_groups`, which fixes each layout's
+  roots, fingerprint directories, and own directories.
+- `rust_cleanup/artefact_kinds.py`: `unit_reason` (kind, no output, shared
+  fingerprint).
+- `rust_cleanup/artefact_collect.py`: the planning walk's records.
+- `rust_cleanup/cargo_locks.py`: the whole-target probe; its error sets.
+- `rust_cleanup/lease_registry.py`, `reclamation.py`: the build-tree lease.
+- `tests/removal_harness.py`, `tests/test_removal_interleavings.py`: A3 one
+  step at a time.
+- `tests/cargo_witness_support.py`: pinned toolchains, `witness`, `held`.
+
+Gates, one after another:
+`make fmt check-fmt lint typecheck markdownlint nixie audit test`, and
+`make cargo-witness` for witness changes.
+
+## Interfaces
+
+Agreed with the author of the 3.1.2 plan on 2026-12-26.
+
+- `profile_guard(target: Path, profile: PurePosixPath)`, a context manager
+  giving
+  `GuardOutcome(result: GuardResult, reason: PreservationReason | None,
+  held: HeldProfile | None)`.
+  `held` is set only when `acquired`, `reason` only otherwise. `HeldProfile`
+  has `target`, `profile`, and `current()` (`EP-M2`).
+- `revalidate(held, group: ArtefactGroup, invocation:
+  artefact_inventory.Invocation) -> CheckedGroup | PreservationReason`
+  (`EP-M3`). `CheckedGroup` holds the group, the guard and the fresh listing,
+  and is opaque beyond `.group`. Reasons: `revalidation-changed` (digest, last
+  use, age, locks not current), those of `unit_reason`,
+  `inventory-unavailable`, and `member-other-device` for a mount at or below
+  the profile. A closed guard raises `RuntimeError`.
+- `remove_group(checked, completed)`, with `completed: list[PurePosixPath]`,
+  returning `PreservationReason | None` (`EP-M4`; it replaces the `Removal`
+  result named below). The caller owns the list, of target-relative files and
+  directories. A name is appended before its `unlink` or `rmdir` and popped on
+  `OSError`, so an empty list means nothing was removed and the group is
+  preserved with the reason, and a non-empty one with a reason means `failed`;
+  after an interrupt it may name one more than went, never fewer. `None` means
+  every listed file is gone; a directory left because it holds unlisted content
+  is no failure. Reasons: `revalidation-changed`, `removal-failed`. `OSError`
+  is caught; `KeyboardInterrupt` and the rest propagate, and the guard's
+  context manager releases.
+- One name is appended, removed, and only then is the next appended. On a
+  normal return every entry of `completed` was removed; when an exception
+  passes through, every entry but the last was, and the last may or may not
+  have been. `EP-M4` tests this.
+- No time or cancellation argument; only `invocation.now`.
+- The caller does not call `FileLockProbe` under the guard. The guard does not
+  protect a running test, doc test, or `run` program. `ArtefactGroup` carries
+  no target identity: take it from the candidate. 3.1.2 tests that a `cargo`
+  waiting on the guard is seen by the next inspection.
+
+## Conformance basis
+
+Design §§11.4, 11.6, 11.9, and 12; ADR 001 with A1 to A3; ADR 002; roadmap
+3.1.1, requiring 1.2.1 and 2.1.2; R6 (acquired build guard).
+`combined-sweep-cases.json`: `lock_cases`, and the concurrency cases
+`build-starts-after-planning`, `unknown-lock-protocol`,
+`guard-state-unreadable`.
+
+| Requirement                                             | Milestone  |
+| ------------------------------------------------------- | ---------- |
+| Only acquired leases authorize mutation                 | M2, M3, M4 |
+| Busy, unsupported, unknown preserve                     | M2         |
+| Failed multi-lock acquisition releases earlier locks    | M2         |
+| Cancellation leaves no lock held or replacement created | M2, M4     |
+| Handle-relative, component by component, no links       | M2, M3, M4 |
+| Held locks checked before each group and fingerprint    | M2, M4     |
+| Each member checked; witnessed order; link groups       | M4         |
+| Eligible kind, output listed, shared fingerprint        | M3         |
+| Moved build directory (dropped by A5)                   | M1         |
+| Failed record's reason                                  | M4 (D6)    |
+
+## Milestones
+
+Each is one pull request, green on its own. At the end of each, check that the
+command imports none of the new modules, and that Table 3 holds.
+
+### `EP-M1` Witness what the guard rests on
+
+No production change but one docstring.
+
+| Test (in `tests/test_cargo_witness_holding.py`)                          | Stated fault, seeded in a copy of the matrix                                                   |
+| ------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------- |
+| `test_locks_and_detector_while_cargo_works`                              | `.cargo-lock` recorded exclusive; a lock recorded held while tests run; the detector misstated |
+| `test_host_profile_locks_stop_a_target_build`                            | control `nothing`: unheld, the host profile is written                                         |
+| `test_units_written_after_a_build_directory_move`                        | a moved build recorded as writing units; control `ordinary` writes them                        |
+| `test_builds_succeed_with_the_old_units_removed`                         | none seeded: it asserts that real builds succeed                                               |
+| `test_held_locks_stop_a_writer_whose_build_directory_is_a_former_target` | the lock that alone blocks it recorded as none                                                 |
+| `test_alternating_builds_each_meet_the_held_set`                         | the moved form recorded as not waiting                                                         |
+
+All 90 cases passed on the five certified rows on 2026-12-26. On 1.100.1 each
+seeded fault failed its test with an assertion, after the unfaulted copy
+passed. The gates are files that the crate's build script, tests and binary,
+and wrappers around `rustc` and `rustdoc`, write and wait on; their support is
+`tests/cargo_witness_holding.py`. Also: the matrix fields, design §11.6, the
+developers' guide, one docstring, and, last, the dated amendment of D11.
+Recovery: revert. Remaining: everything else.
+
+### `EP-M2` The profile guard
+
+`anchored`: `open_directory`, `open_below`, `names_at`, `stat_at`.
+`profile_guard`: `_filesystem_reason`, `_lock_names`, `_open_lock`,
+`_lock_result`, `_take`, `HeldProfile.current`, `profile_guard` (context
+manager yielding a `GuardOutcome`). Vocabulary: one reason.
+
+| Test                                                         | Stated fault                                  |
+| ------------------------------------------------------------ | --------------------------------------------- |
+| each row of Table 2 gives its result (and `lock_cases`)      | unsupported `flock` returns `acquired`        |
+| a child holding each lock in turn, `LOCK_SH` and `LOCK_EX`   | the guard takes `LOCK_SH`                     |
+| failure at the second or third lock frees the first          | a descriptor is left open                     |
+| `KeyboardInterrupt` at every call frees all                  | acquisition outside the context manager       |
+| no file appears or changes, for every outcome                | `O_CREAT` added to the open                   |
+| conditional lock created during acquisition is taken or kept | it is looked for before the required two      |
+| a lock replaced or a new name appears: `current()` false     | `current()` compares names only               |
+| a child given `close_fds=False` holds nothing                | `O_CLOEXEC` removed by `os.set_inheritable`   |
+| a link or swapped component is not followed                  | the profile is opened by joined path          |
+| nfs and an unlisted type are `unsupported` (crafted table)   | the type check is skipped                     |
+| real Cargo waits for the production guard, each row, `build` | the guard releases its locks before it yields |
+
+Remaining after it: the second listing and removal.
+
+### `EP-M3` The second listing
+
+`group_relisting`: `_root_names`, `_members_below`, `_shape`, `relist`,
+`revalidate`, `CheckedGroup`. `artefact_layout` shares the shape function.
+
+| Test                                                                 | Stated fault                                    |
+| -------------------------------------------------------------------- | ----------------------------------------------- |
+| property: the relisted digest and last use equal planning's          | the listing omits a subdirectory (control)      |
+| real Cargo build, check, doc layouts relist equal, both layouts      | per-unit own directories miss `run`             |
+| any one change of name, type, size, mtime, ctime, inode keeps        | the digest comparison is removed                |
+| access time alone moved keeps                                        | the last-use comparison is removed              |
+| a group no longer old enough keeps                                   | eligibility is not asked again                  |
+| a new same-hash root keeps                                           | only `group.roots` are read                     |
+| run build script, shared fingerprint, no output keep under the guard | `unit_reason` is not called                     |
+| a mount below the profile keeps                                      | the mount check is removed                      |
+| revalidation moves no access time                                    | a fingerprint file is read                      |
+| `FileLockProbe` is never called under the guard                      | the whole-target check list is reused unchanged |
+
+Remaining after it: removal. Recovery: revert; nothing calls it.
+
+### `EP-M4` The confined remover
+
+`group_removal`: `_link_groups`, `_unchanged`, `_remove_link_group`,
+`_remove_directories`, `remove_group`, `Removal`.
+
+| Test                                                             | Stated fault                                |
+| ---------------------------------------------------------------- | ------------------------------------------- |
+| every schedule of `test_removal_interleavings`, production code  | each schedule's own, as now                 |
+| locks removed or replaced before the group: nothing removed      | `current()` not asked                       |
+| the same before the first fingerprint: fingerprint stays         | the second check removed                    |
+| any one member changed: stop, members listed, the rest intact    | the member check removed                    |
+| fingerprint files go last, in path order                         | plain path order                            |
+| a parent swapped for a link to outside: outside untouched        | unlink by path                              |
+| an unlisted file survives, and its directory                     | the directory is removed recursively        |
+| lock names, containers, and the profile always survive           | directory removal climbs past the unit      |
+| a `CheckedGroup` used after its guard closed raises              | the closed check removed                    |
+| `OSError` on the n-th unlink: `failed`, `removal-failed`         | the error is swallowed and counted complete |
+| property: under drawn changes, only listed members ever go       | the member check removed                    |
+| real Cargo recovers after each eligible unit is removed this way | a build script run unit is admitted         |
+
+Remaining after it: the composition of 3.1.2. Recovery: revert, restoring the
+harness with it.
+
+## Acceptance scenarios
+
+Suggested behaviour tests, each a test in the tables above rather than a new
+framework:
+
+- Given a profile with a running build, when the guard is asked for, then it
+  answers `busy` and the profile is unchanged.
+- Given a held guard, when `cargo build` starts, then it waits, and it finishes
+  after the guard closes.
+- Given a planned group that a build has since rewritten, when it is
+  revalidated, then it is kept as `revalidation-changed`.
+- Given a removal under way, when `cargo clean` removes the lock files, then
+  nothing further is removed.
+
+## Verification plan
+
+Each test is written first and seen to fail (red), then made to pass, then
+refactored. The invariants, each with its evidence above:
+
+- `INV-excl`: while `current()` is true under the guard, no admitted writer
+  writes in the profile (real Cargo, M1 and M2). Assumes the matrix; does not
+  cover tests running, unadmitted writers, or removers that take no lock.
+- `INV-all`: the guard holds every lock of the set or none (M2).
+- `INV-none-made`: no lock file's existence or size changes (M2). Opening
+  existing files for writing can copy up an overlay inode; this accepted
+  exception is checked by comparing the acquired descriptor with its live name
+  after all required opens.
+- `INV-confined`: nothing outside the group's listed members changes (M4,
+  property over generated targets with links, mounts faked by device, and
+  interposed changes; non-vacuity: each change class must be drawn and reach
+  the remover).
+- `INV-same`: a removed group had, under the guard, the planned digest and last
+  use (M3, M4).
+
+Each milestone's command is `make test`, with `make cargo-witness` where a row
+uses real Cargo; its evidence is the gate log and the fault run, kept in the
+scratch sidecar. Faults are planted in copies of the production code, each
+caught by the named test, and recorded here with the outcome. An obligation is
+discharged when the test passes, its control shows the case was reached, and
+its fault fails it. `flock` semantics, `openat`, and the kernel's inode
+identity are assumed. No formal method is used: the schedules of a lock-free
+remover cannot be excluded, and A3 states the guarantee.
+
+## Idempotence and recovery
+
+Each milestone is edits, tests, and a commit; revert the commit to undo it. The
+probes and witnesses work below `build/` and delete their crates. The replay is
+recorded with its old head and the boundary `126efc9` before it starts.
+
+## Revision note
+
+2026-12-26: first draft.
+
+2026-12-27: the changes asked for by assessment are recorded in the Decision
+log. Progress, Outcomes, and the bases brought up to date.
+
+### Guard review on 28 December 2026
+
+Keep the lock order and final name check unchanged. The conditional open is
+still lazy and follows both required acquisitions. Only a descriptor other than
+`None` joins the held set, including descriptor zero. Separate the trial clock
+deadline from the minimum counts in the release test. The moved-build witness
+still selects its pattern separately for each container and now delegates
+removal of its matched entries to a local fixture helper.
+
+Compared with `ac9d52bc`, 1,125 injected guard schedules gave identical call
+order, opened descriptors and outcomes, including refused and missing locks,
+changed evidence and read failures. On 378 simulated interrupt histories the
+trial counts, clock reads and results agreed. Both synthetic layout fixtures
+preserved the same containers and writer sequence. These comparisons cover the
+fixture logic only. The 78 focused guard and release tests also passed before
+and after extraction, including real locks and interruptions. The comparison
+did not invoke Cargo or extend the exclusion claim.
+
+### Review reconciliation on 29 December 2026
+
+The existing work is carried forward without rewriting its history in
+`marathon-119-integrated`, head `9b86c70489cbea14d2bd2c6b1ab478684aed8e7c`, for
+PR #119. The current published base is
+`ebc5a56cb306a945cdd01dbc507c8045d5964b36` on `roadmap-1-2-3`. The original
+worktree remains untouched. The scope remains roadmap 3.1.1, ADR 001 A1–A3 and
+design §11.6; no command gains removal behaviour.
+
+The independent review requests a narrower filesystem-policy seam. The accepted
+architecture already makes `profile_guard` a syscall adapter, with
+`AttemptPorts` above it in 3.1.2. Preserve that boundary: accept an optional
+mount-table reader, called freshly for each acquisition, and isolate the
+existing mount-ID/type decision in a pure function. Reuse `mount_table` parsing
+and the existing accepted-type set without expansion. Do not introduce a second
+syscall framework or cache mount evidence. Document the distinction between an
+injectable evidence source and the higher application port.
+
+The review also identifies unbounded fixture teardown. Before running new Cargo
+witnesses, make failure and timeout paths use the existing owned-process group
+stop/reap helper. Test its use with harmless owned processes. Ensure a signal
+sender waiting for the first descriptor close can be stopped if an external
+interrupt arrives first. No unrelated process or worktree is a test fixture.
+Preserve the descriptor-release assertion and positive reclamation controls.
+
+Proof obligations are: acquisition still takes every certified lock in its
+existing order or releases all acquired descriptors; unknown mount evidence
+preserves the profile; every injected mount read is fresh; missing paths map to
+a false current-identity result while other read failures remain errors; and
+every started fixture process is reaped on both normal and exceptional paths.
+Read-only assertions concern file existence and size, with the already accepted
+overlay copy-up inode exception. A hard-link busy claim applies only to two
+certified lock names in the same profile, not an arbitrary external hard link.
+
+This is one review-repair milestone, preceded by this planning checkpoint.
+First record a design challenge on the actual source and the proposed seam.
+Then add failing tests for the teardown histories and pure policy boundaries,
+implement the repairs, and clarify the three documentation inaccuracies and
+portable lock basename assertion. Keep modules below 400 lines; use existing
+fixture helpers rather than unrelated abstractions. Run focused tests and
+actual disposable Cargo acceptance under managed build admission, followed by
+`make check-fmt`, `make typecheck`, `make lint`,
+`make test PYTEST_XDIST_WORKERS=2`, `make audit`, `make markdownlint`,
+`make nixie` and staged CodeScene review. A native lane that cannot execute
+remains blocked. Commit and push repairs as checkpoints until the whole
+milestone passes. Record per-thread evidence, reply to genuine and conflicting
+findings, and request the ordinary formal review only through the existing
+queue discipline. No merge is permitted while required review or acceptance
+remains unresolved.
+
+Recovery is a forward corrective commit; retain the original head and finite
+scratch evidence. No owner decision is needed for these accepted-contract
+repairs. Agent launches remain suspended following the owner's warning;
+lead-owned CodeGraph MCP exploration and independent GitHub source challenges
+provide the available planning review path.
+
+Independent challenge
+[8181682047](https://github.com/leynos/rust-cleanup/pull/119#issuecomment-8181682047)
+accepts the narrower adapter seam. Required cases include duplicate accepted
+mount entries, conflicting types, malformed/empty/unmatched/unreadable tables,
+fresh results across acquisitions, lock disappearance between listing and stat,
+and propagation of other read failures. The two-argument guard remains valid.
+The pure mount-policy extraction belongs in a small feature module because the
+current guard is already 396 lines. A repository sweep found the shared parser
+but no equivalent profile-lock policy; the atime classifier has deliberately
+different ambiguity rules and must not replace this decision.
+
+The same challenge requires owned process-group identity before signalling,
+including an exited leader whose descendant holds a pipe. The proposed fixture
+rule retains the exclusive direct child unreaped until failure teardown, using
+a non-reaping exit observation in the polling harness. Its reserved process ID
+then prevents group-ID reuse through the signal. Successful communication may
+reap normally. A caller that already reaped the child grants no later group
+signal authority. Bound both communicate and direct-child wait, preserve
+teardown failure rather than claiming retirement, and test timeout after the
+group signal. This assumes the harness is the only child waiter and its
+compiler fixtures do not deliberately escape their session. It does not prove
+arbitrary descendant retirement. Confirm this ownership refinement separately
+before editing fixture teardown; the independent mount-policy work is eligible.
+
+The mount-policy checkpoint passes the ordered local gates at `98198319`: 2,750
+tests, 682 optional skips and six snapshots under CPython 3.14; no new staged
+CodeScene findings. The actual predecessor policy agrees on 1,530 bounded
+inputs. The initial focused diagnostic run used Python 3.15; it is superseded
+by the full baseline run, not passed off as baseline qualification. New tests
+first failed in ten cases and passed the permission-error control; source
+freshness and missing-name handling now pass. No new Cargo witness has run and
+the complete review-repair milestone remains open.
+
+Source challenge
+[8181807952](https://github.com/leynos/rust-cleanup/pull/119#issuecomment-8181807952)
+adds automatic-reaping and Popen interrupt controls. The
+[CPython 3.14 subprocess implementation](https://github.com/python/cpython/blob/3.14/Lib/subprocess.py)
+confirms that `communicate()` and `wait()` can reap after KeyboardInterrupt,
+and `kill()` first polls. Therefore the new fixture-only process helper must
+refuse a late group signal after either operation loses the original child.
+Preserve both the original failure and any teardown failure in an exception
+group. Do not infer whole-group retirement from a successful signal or child
+wait alone.
+
+Before launching a fixture, require Python's default SIGCHLD disposition and
+explicitly reinstall it in that process to clear automatic-reaping flags. The
+harness remains the sole waiter and signal-disposition writer. Validate that
+disposition and a non-reaping own-child observation immediately before a group
+signal; any unavailable, foreign or reaped identity refuses. Keep the leader
+unreaped while polling and while awaiting its exit before a snapshot. After
+signalling, bound communication and direct-child wait separately. Close only
+the owned pipe endpoints when communication cannot finish, retain the fixture
+tree and report failure. A successful ordinary completion grants no later group
+signal. These assumptions apply only to controlled witness processes, not the
+product cleaner or arbitrary escaped descendants.
+
+A repository sweep found no existing equivalent of this witness-specific
+non-reaping group-stop helper. The existing support file is 400 lines, so move
+that I/O boundary into `cargo_witness_process.py`; keep its callers fixed to
+owned Cargo fixtures. Add trapped tests first, then real harmless child/group
+controls inside an independently bounded Python process. Include live and
+exited-unreaped leaders, an already-reaped leader with a signal trap, automatic
+or competing reaping, real communicate interruption with inherited stdout,
+group-signal errors and a post-signal communication timeout. Every control
+reports direct-child reaping and any unresolved descendant limit. This is
+fixture robustness, not a general supervisor or additional cleaner. The
+signal-sender regression also needs an independent worker deadline; a future
+timeout cannot make executor shutdown bounded by itself.
+
+The real group controls use an isolated, independently bounded worker with
+Linux's process-local child-subreaper flag, so the deliberately orphaned pipe
+holder is adopted and explicitly reaped. The fixed children additionally have a
+kernel alarm. Final fixture recovery uses held original pidfds, never a
+remembered reaped group ID. This test-only use follows the
+[Linux subreaper contract](https://man7.org/linux/man-pages/man2/PR_SET_CHILD_SUBREAPER.2const.html);
+it adds no runtime dependency or host-global setting. Ten initial trapped and
+real cases passed under CPython 3.14, including actual communicate interruption
+and an actual competing waiter. The descriptor-sender defect first failed its
+independent deadline control, then all five descriptor cases passed. Final
+baseline gates, mutation controls, source review and real Cargo remain pending.
+
+The teardown failure boundary catches BaseException only to re-raise it, or to
+aggregate it with the original failure already in flight. This permanent,
+fixture-only boundary preserves both unexpected adapter errors and interrupted
+teardown, rather than hiding the original operation. New TypeError and
+KeyboardInterrupt fault cases fail before the correction. Default SIGCHLD
+validation is shared by launch preparation and the group-signal check; it is
+not a general signal policy. Keep the sender's retrying join in the active
+trial frame: moving the join behind a function call exposed a real pending
+interrupt at helper entry. Classification runs only after the sender is joined.
+
+The two outer-deadline implementations now share `bounded_worker`, after a
+repository sweep found no existing equivalent. The helper owns only its direct
+multiprocessing child and IPC endpoints; fixed targets retain responsibility
+for their nested original handles and alarms. This removes the actual copied
+shutdown logic. Exact import/helper-call duplication exceptions retain their
+existing follow-up; no threshold or runtime exemption is broadened.
+
+Revision 2026-12-29: replace the remaining personal guard wording noted in
+review 5085259887. This changes prose only; native evidence remains bound to
+02a1d987 and no process or guard behaviour changes.
+
+### Follow-up: group-signal failure recovery
+
+Source challenge 8184511904 accepts the mount-policy seam and confirms all
+seven original threads, but finds an additional cleanup failure: an exception
+from the group signal bypasses drainage, original-child reaping and pipe
+closure. Reporting that failure does not establish retirement. The current real
+tests record reaping after test-only pidfd fallback, which cannot prove the
+helper itself recovered. This finding blocks completion of the repair.
+
+Before implementation, challenge this bounded repair: obtain an original pidfd
+only after the controlled child/non-reaping authority checks, retain it through
+the group signal, and on signal failure attempt direct-child stop via that
+original descriptor. Never signal a remembered reaped PGID. Always attempt
+bounded drainage and close owned streams on failure, retaining group-signal,
+original-operation and recovery failures. An escaped descendant remains
+incomplete teardown; direct-child recovery does not certify group retirement.
+No universal descendant enumeration or process framework is introduced.
+
+Add a real live-child group-signal-refusal case with the group boundary
+explicitly injected to refuse, while actual original-pidfd stop and reaping
+run. Capture the helper result before the test's final fallback, and assert
+that the direct child is already reaped and its pipes closed. For lost group
+authority, require zero late group signals and explicit failed teardown; record
+pre-fallback status rather than crediting fallback as helper success. Retain
+independent worker deadlines and the fixed child's kernel alarm.
+
+Expected changes are confined to the existing process helper and its two
+teardown test modules, at most 150 net Python lines, no new module or runtime
+product change. Commit this plan checkpoint, obtain a source-plan challenge,
+then use failing tests, bounded implementation, actual negative controls and
+full Python 3.14 gates before the next implementation checkpoint. Native Cargo
+evidence remains bound to 02a1d987 until a new exact-head run executes.
+
+Revision 2026-12-29: record the newly evidenced signal-failure cleanup blocker
+and a bounded original-handle recovery proposal. The guard policy assessment is
+positive; merge and complete-plan conformance remain open.
+
+The follow-up challenge 8184675196 accepts the proposed ownership ordering
+subject to explicit failure handling. Acquire the pidfd only after original
+child identity is established; a remembered PID after loss is never reopened.
+If pidfd acquisition fails, retain that error and still attempt the authorized
+group signal while its controlled child remains unreaped. Treat ESRCH from
+group signalling as failed evidence, attempt held-child recovery if available,
+and retain unknown group retirement. Interruptions enter the same recovery.
+
+After any signal-path failure, attempt bounded communication, each owned stream
+close and bounded direct-child wait independently. Aggregate all failures,
+including pidfd close, without hiding interruption or the original operation. A
+small test-only failure collector is confined to these recovery stages; it is
+not a product port or general process framework. Close the held pidfd on every
+path. Real pre-fallback assertions must be separate from final resource
+custody. Add explicit acquisition/signal/drain/close/wait fault cases and
+verify no original-handle or group signal follows lost authority.
+
+Revision 2026-12-29: define acquisition failure, ESRCH, interruption and
+all-stage aggregation from the accepted source-plan challenge. Implementation
+and actual recovery evidence remain pending.
+
+### Signal-failure recovery source outcome
+
+The helper retains an original pidfd only after controlled non-reaping child
+checks. Pidfd acquisition failure is retained while an authorized group attempt
+still runs. Failed group signalling, including ESRCH/interruption, attempts
+held-child recovery. Every pidfd close, communication, owned-stream close and
+bounded wait is independently attempted; one failure propagates unchanged and
+several propagate together. The original operation remains visible. Lost
+authority never grants a late group signal or stale-PID open. Descriptor zero
+is covered. Direct-child recovery does not prove group retirement when its
+group operation failed.
+
+The real refusal control observes helper failure, child return status and
+closed pipes before any test-only fallback. Its positive path passes. Eight
+initial cases failed against the prior helper. Final source passes all local
+Python 3.14.10 gates: 2,777 tests, 682 optional skips, six snapshots,
+formatting, types, lint, audit, Markdown/spelling and Nixie. CodeScene reports
+no introduced finding. The change is 150 net Python lines across the three
+planned files, within the 150-line limit; no product code or new module changes.
+
+A first source candidate passed deterministic gates but introduced a CodeScene
+complex-method finding. Before publication, separate the existing controlled
+identity check into the local _require_group helper, leaving command recovery
+in _signal_owned. Its scope is this test adapter only, not a new product port.
+AST comparison verifies the authority and recovery bodies are unchanged across
+that extraction; this is structural evidence, not a universal I/O proof. Final
+gates and all controls were repeated on the refined source.
+
+Four actual before/red/after controls remove held-child recovery, abort later
+recovery stages, open a remembered PID before authority checks, and omit the
+bounded wait. They produce 1/5/4/5 failures respectively. The first uses a real
+harmless child and kernel alarm; fallback retains final custody, while only the
+helper's pre-fallback state supplies acceptance. All source bytes restore
+exactly. Controls are retained under guard-review-dec29/signal-controls-final;
+pr119-signal-source-freeze.json binds final source and gate evidence.
+
+Native Cargo evidence remains at 02a1d987 until this new exact source runs.
+Independent source assessment and ordinary required checks remain outstanding;
+the master plan and stack are not complete from these source results.
+
+Revision 2026-12-29: record bounded signal-failure recovery, pre-fallback real
+acceptance, full source gates, structural refinement and four controls.
+Preserve native, group-retirement and whole-plan boundaries.
+
+### Alarm-independent real-child verification
+
+Source assessment 8185568979 accepts the repaired helper and finds a remaining
+oracle gap: the six-second safety alarm can supply a reaped child during the
+five-second communication interval after scheduling delay. Strengthen the
+pre-fallback assertion to require return status -SIGKILL and one observed group
+refusal. Remove the redundant reaped-boolean field; the original return status
+already precedes fallback. The total Python repair remains 150 net lines.
+
+A directed real-process counterexample removes held-child termination and
+inserts two seconds before group refusal. The safety alarm then retires the
+child before the communication deadline. The strengthened oracle rejects that
+actual alarm result; a deliberately weakened non-None-status oracle accepts the
+same defective execution. Original bytes restore exactly and the positive
+control passes again. This falsifies the old oracle's sufficiency rather than
+relying on an unobserved timing assumption. Four other recovery controls are
+repeated at the strengthened source and still fail 1/5/4/5 before restoration.
+All local Python 3.14.10 gates pass again: 2,777 tests, 682 optional skips and
+six snapshots, with no introduced CodeScene finding.
+
+Exact-source native run 52520990666 at f9c7907090e7d4d8a08f25f7ca4ad47e038add09
+completed successfully on hosted Python 3.14.11. Pinned 1.94.1 supplies one
+uncertified negative; 1.96.0, 1.97.1, 1.98.1 and 1.99.1 each pass 118 cases;
+1.100.1 passes 130 with the two documented row-own extra triple-command skips.
+Stable drift passes 130 with two skips, and its provisioning log reports rustc
+1.101.0. It is a drift observation, not certification of a new Cargo version;
+actual Cargo version text was not retained separately by this workflow. The
+full retrieved log is 551,860 bytes, SHA-256
+f84bb3c13fb16651b6e7dde4b1844e5b2da3d04b18dd1fa1dc04232d9cca4c7a.
+
+The helper and production guard bytes are unchanged from that native subject;
+only the real-control receipt/assertions and living documentation change here.
+Do not call the native run an exact-head run for this later checkpoint or an
+installed-wheel, managed-service or platform-matrix acceptance. New exact
+integrated qualification and ordinary required checks remain separate.
+
+Revision 2026-12-29: require original SIGKILL evidence before fallback,
+demonstrate the alarm false-positive with a real delayed execution, and record
+completed native results with exact subjects and limits.
+
+### Reconcile the actual predecessor before guard integration
+
+The live target ref roadmap-1-2-3 is now
+92d292585d5904ec69d26708f7ea64e1b789fd5f, verified with git ls-remote. The PR's
+cached baseRefOid still reports ebc5a56c; that ancestor carries PR115 but does
+not contain the later PR116 checkpoint. The target name is correct, but the
+current guard branch has not yet integrated its latest contents. Do not confuse
+the cached base snapshot with the live predecessor tip.
+
+PR116's 92d29258 source has recorded local gates (2,663 tests, 562 optional
+skips, six snapshots), native run 52427158765 and C/P assessments 8171064256
+and 8171096791. It is stable while awaiting its existing managed review queue.
+Adopt it once by forward merge before moving any PR120/PR121 branch. Preserve
+all original refs and histories; do not reimplement its atime repair or rebase
+other branches while this layer is changing.
+
+Inspect and resolve any overlap in the Cargo witness support using both
+accepted changes. Run all integrated baseline gates in order and preserve fresh
+mutation/native scope. The older exact f9c79070 run remains historical
+component evidence, not acceptance of the new integrated candidate. This
+reconciliation changes no guard, age, deletion or pressure safety decision. The
+remaining removal milestones and whole-plan completeness stay open.
+
+Revision 2026-12-29: distinguish the cached base from the actual target tip and
+schedule one bottom-up adoption of the qualified PR116 predecessor before
+restacking guarded revalidation and removal.
+
+The forward integration is conflict-free and changes only PR116's atime
+precondition witness and living plan. All seven integrated local gates pass on
+Python 3.14.10: 2,781 tests, 682 optional skips and six snapshots. Staged
+CodeScene reports no introduced finding. The former native run remains bound to
+f9c79070; the integrated merge requires a fresh native run and current-head
+checks. Guard implementation and process cleanup bytes remain unchanged.

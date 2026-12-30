@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 86 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 89 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -103,6 +103,9 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `artefact_properties`: `a_walked_group_lists_every_member`                                            | A walked group lists every written member and all below its roots                                                   | Over three units; two profiles; links and other devices                             |
 | `artefact_budget_properties`: `the_budget_keeps_the_oldest_that_fit`                                  | After each offer the oldest run that fits both limits is kept, and losses counted                                   | Four targets of four; equal last use ties by hash only                              |
 | `artefact_budget_properties`: `a_budget_short_of_what_is_retained_drops_something`                    | A byte budget one below the traced retention of an offer drops a candidate                                          | Over four profiles and 40 link groups apart from two examples; other interpreters   |
+| `profile_guard_properties`: `a_guard_is_had_only_whole_and_leaves_nothing`                            | Had only with every lock free or rightly absent; a change ends `current`; nothing stays                             | Nested profiles; other file systems; holders that change; interrupts                |
+| `anchored_properties`: `a_walk_refuses_every_link_and_device_change`                                  | A link or another device at any depth refuses the walk; only directories below open                                 | A path swapped mid-walk; real mounts; `..` and absolute paths                       |
+| `close_all`: `every_number_from_zero_up_is_given_once_in_order`                                       | One `closerange(n, n + 1)` per `n >= 0`, in order; the list empty afterwards                                        | The kernel's closing; interrupts; a list changed meanwhile                          |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a
