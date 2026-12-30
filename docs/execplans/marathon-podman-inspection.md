@@ -327,3 +327,14 @@ original EP-I4 limitations.
   creation. Require the named failures between passing runs. Preserve the real
   socket, process, deadline and teardown paths. Run the same gates and renew
   review. No manager, service or engine is involved.
+
+### EP-I7 control results
+
+All sixteen connected cases passed. The sender delivers a valid report before
+raising SIGTERM in its own process. The controller must reject the exit at the
+child-status check and the joined child must have the corresponding negative
+exit code. The test checks the absence of the receipt by name, including a
+dangling link, and the second dispatch cannot reach its callback. Three private
+faults accepted a signalled child, wrote an unexpected receipt or called the
+retry. Each failed the intended assertion between passing original and restored
+runs. No physical worker was involved.

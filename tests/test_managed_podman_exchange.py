@@ -29,6 +29,8 @@ from rust_cleanup.custody_policy import ScopePopulation
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
+    from managed_podman_phases import Chain
+
 
 @dataclasses.dataclass(frozen=True, slots=True)
 class Sender:
@@ -65,6 +67,8 @@ class Sender:
             if condition != "unbound":
                 data += turn
             _report(channel, data, condition)
+            if condition == "signalled":
+                signal.raise_signal(signal.SIGTERM)
 
 
 def _report(channel: socket.socket, data: bytes, condition: str) -> None:
@@ -103,6 +107,7 @@ def _report(channel: socket.socket, data: bytes, condition: str) -> None:
         "ancillary",
         "held",
         "failed",
+        "signalled",
         "previous",
         "engine",
     ],
@@ -156,11 +161,13 @@ def test_live_report(
             try:
                 return exchange.receive(pilot, pair, operation, facts)
             except ValueError:
-                if condition == "early":
+                if condition in {"signalled", "early", "swallowed"}:
                     child.join(5)
+                if condition == "signalled":
+                    assert child.exitcode == -signal.SIGTERM, "missing signal exit"
+                if condition == "early":
                     assert child.exitcode == 0, "peer missed the release packet"
                 if condition == "swallowed":
-                    child.join(5)
                     assert child.exitcode == 0, "missing positive child exit"
                     return "f" * 64
                 raise
@@ -170,11 +177,24 @@ def test_live_report(
             assert tuple(chain.history) == ("inputs",), "missing phase"
         else:
             error = TimeoutError if condition == "held" else ValueError
-            with pytest.raises(error, match=r"pilot|timed out"):
+            expected = {"signalled": "^failed pilot child$"}.get(
+                condition, "pilot|timed out"
+            )
+            with pytest.raises(error, match=expected):
                 chain.advance("inputs", run)
-            assert chain.spent, "reusable partial operation"
-            assert not chain.history, "accepted partial worker"
+            _refused(chain)
         assert chain.held.pending() == (chain.attempt,), "lost pending attempt"
+
+
+def _refused(chain: Chain) -> None:
+    """Require the initial exchange to remain spent without publication."""
+    assert chain.spent, "reusable partial operation"
+    assert not chain.history, "accepted partial worker"
+    assert not os.path.lexists(chain.root / "inputs.json"), "unexpected receipt"
+    retry = mock.Mock(side_effect=AssertionError("retried refused exchange"))
+    with pytest.raises(ValueError, match="spent pilot operation"):
+        chain.advance("inputs", retry)
+    retry.assert_not_called()
 
 
 def _lose_registration(stack: contextlib.ExitStack, pilot: worker.Worker) -> None:
