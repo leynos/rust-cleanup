@@ -315,7 +315,7 @@ further work before closing EP-S3.
   generated offsets. Reuse the limit tests and update the verification
   inventory. Plant strict equality and missing ancestor faults in private
   copies. Restore each and require the original examples to pass.
-- [ ] EP-S11. Separate registration and polling commands from observations.
+- [x] EP-S11. Separate registration and polling commands from observations.
   Preserve repeated original-handle checks, sticky loss, per-slot cleanup and
   polling order. Removing the registration test from a decision permits a
   substituted slot. Require the existing real replacement controls to pass.
@@ -341,7 +341,7 @@ path.
   receipt directory empty. Try the same object and another new one after
   restoring capacity. Retain the positive connected-worker controls. Move
   descendant call sites to the explicit command when carrying this change.
-- [ ] Exercise a first registration loss during verification, then restore
+- [x] Exercise a first registration loss during verification, then restore
   the slot before attempting release over the still-connected channel. Observe
   permanent refusal before delivery. Preserve release, cancellation, retirement
   and cleanup controls for all three slots. A query that polled first could
@@ -380,3 +380,32 @@ after the controller had observed loss and restored the original slot. The four
 selected tests passed before and after both changes with exact source
 restoration. This observation uses synthetic service facts and real connected
 children. It establishes no native retirement.
+
+## EP-S13. Persistent observation controls
+
+At fa5f9eba the seven gates passed with 4612 tests, 781 skips and sixteen
+snapshots. The direct comparison against 227f6715 passed CodeScene. Restored
+handle controls detected loss in all three slots with the latch removed. Early
+binding revived a refused dispatch in the private control. CI 52707073377, Act
+52707073444 and ordinary installed recovery 52707073471 passed. The descendant
+9d6c842e uses the same worker changes. Reviews 8214284236 and 8214429064
+accepted these bounded claims.
+
+Review 8214785206 accepts keeping the private exchange, admission and worker
+together. The first two feed the single release operation. A generic callback
+would still need to enforce mandatory completion. Keep the existing ports. The
+saved architecture gate remains separate.
+
+- [ ] Document the effects of admission and worker verification, including
+  in-memory journal state, descriptor registration and permanent loss.
+  Distinguish worker acquisition from inert admission construction.
+- [ ] Check that the retained inventory registry and session verification
+  preserve the names, bytes, identities and modification times in the fixture's
+  administrative directory. Repeat normal and inspection reads. Access time and
+  the descriptor position can change. This test establishes endpoint equality
+  only. In a private copy plant a persistent extra entry separately during each
+  observation and require detection between passing controls. Keep the test
+  local to the existing inventory fixture.
+- [ ] Repeat ordered gates and request renewed assessment with the exact
+  source revision. Keep EP-S3 open pending the results. No native authority or
+  shared store access is required.
