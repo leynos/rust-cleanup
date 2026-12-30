@@ -99,3 +99,22 @@ predicted additional pair. All seven local gates passed. CodeScene checked all
 exceptional timing repair passed its staged delta. All 22 separate tests
 passed. The serial and distributed results are distinct. Keep EP-X3 open for
 hosted results and review. Continue the pending-custody expansion in PR136.
+
+## EP-X4. Observe the actual recorded prefix at reread
+
+Review 8215831067 found that entering the observer could precede storage by the
+real sink. The second measurement must see exactly one failed disposition
+already stored. Zero records means that delivery was premature even if an
+identical record arrives before cancellation finishes.
+
+- [ ] Use the existing matrix_attempts.adapt constructor observer to retain
+  the real GroupExecution object. Freeze its records inside the usage callback,
+  never after unwinding. Remove the proxy record list. Preserve exception
+  identity, both lock checks, the exact confirmed prefix, physical survivors
+  and the two ordered readings. Keep assertions outside cancellation handling.
+  Correct the superseded normal-mode constraint in the original plan.
+- [ ] In a private source copy defer the production append until after the
+  measurement. Require the original six cases to miss the fault and the
+  repaired six cases to reject it between passing runs. Repeat focused timeline
+  and matrix tests, CodeScene and the seven gates. The earlier serial receipt
+  remains historical. No change to runtime or custody follows.
