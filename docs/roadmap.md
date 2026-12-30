@@ -111,8 +111,8 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     with `O_NOATIME`.
   - See
     [design §11.7](design-doc.md#117-access-time-and-resource-limits).
-  - Success: the dry-run witness, which today requires an access time to advance
-    for a fallback-admitted target, requires every one to stay, or that target's
+  - Success: the dry-run witness passes on real Cargo output: for a
+    fallback-admitted target every access time stays, or that target's
     access-time evidence is reported unavailable.
   - Candidate approach: open the fallback's evidence with `O_NOATIME`, and on
     `EPERM`, which the kernel gives for another user's file, open it without and
@@ -257,6 +257,8 @@ implementation gate explicit. See design-doc.md §§11.3, 11.5, 11.8.
   - Requires 2.1.2 and 2.2.1.
   - See
     [design §§11.5 and 11.8](design-doc.md#115-disjoint-planning-and-common-recovery).
+  - Known limit until the guard of 3.1.1 is connected: the preview may announce
+    a group on a file system type that the guard would refuse.
   - Success: a recent target can show old groups; a whole-target plan contains
     no descendants. Preview writes no payload or mode state, passes stable
     rendering snapshots, and cannot silently request an unavailable mutating

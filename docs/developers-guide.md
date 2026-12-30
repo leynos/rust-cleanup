@@ -586,11 +586,14 @@ Tests script the ports instead of patching module attributes.
   partially cleaned output. `fallback.py` holds the pure decision over
   `FallbackObservation` and the fixed tokens; `fallback_check` is the default
   survey-and-decide callable. `fallback_survey.py` performs the single bounded
-  walk (`MAX_ENTRIES`), finds profiles by shape (a directory holding
-  `.fingerprint`, `deps`, or `incremental`), and returns the observation;
-  `checker_for(store)` composes it with a provenance store. Discovery applies
-  the fallback only to the base tokens in `cargo_layout.RECONSIDERABLE`, and
-  never surveys a target the base rule accepts.
+  walk (`MAX_ENTRIES`), asks Git through `fallback_git.git_view`, finds
+  profiles by shape (a directory holding `.fingerprint`, `deps`, or
+  `incremental`), and returns the observation.
+  `checker_for(store, on_normal_read=callback)` pairs that survey with a
+  provenance store. The required callback receives the target path when a read
+  needs a plain open. Discovery applies the fallback only to the base tokens in
+  `cargo_layout.RECONSIDERABLE`, and never surveys a target the base rule
+  accepts.
 - `cargo_artefacts.py` validates the three artefact families by content, using
   `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
   helper. The fallback survey and the provenance store read through the same
@@ -762,6 +765,19 @@ cmd-mox; the witnesses run the real tools.
   when its ID, device, or flags differ, and answers `unavailable` rather than
   raising. `preserves` says which classes keep partial candidates.
   `tests/test_atime_mounts.py` covers it with crafted tables.
+- The fallback survey reads fingerprint records with `O_NOATIME`, through
+  `bounded_reads.open_without_renewal`. Only on `EPERM` does it call
+  `on_atime_renewed` and then retry without the flag, so the notice says that a
+  plain open was needed, not that the read succeeded. Giving
+  `bounded_reads.read_prefix` that callback selects this open; without one it
+  opens plainly. `cargo_artefacts.has_fingerprint_record`,
+  `cargo_artefacts.profile_families` and `fallback_survey.survey` require it,
+  so every caller says what it does with the notice.
+  `fallback_survey.checker_for` passes the same notice on as `on_normal_read`,
+  with the target's path; the sweep discards it until roadmap task 2.2.2. Any
+  other open error leaves the record unread, so the target needs its other
+  evidence. `tests/test_fallback_noatime.py` covers it, and fails rather than
+  skips on a GitHub runner where access times do not move.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
