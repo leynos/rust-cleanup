@@ -86,7 +86,7 @@ class CleanupConfig:
     scan : ScanPolicy
         Scan-root policy from the configuration file.
     artefacts : ArtefactPolicy
-        Artefact settings. Nothing removes artefacts in this release.
+        Artefact settings. Removal requires an explicit command-line opt-in.
     """
 
     normal: RetentionPolicy
