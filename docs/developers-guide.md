@@ -2166,3 +2166,8 @@ against an independent query or phase expectation. Keep the release width
 alongside the worker packet limit. Callers must supply their own observations.
 A matching packet digest cannot establish that an engine, worker or container
 is gone.
+
+Both packet comparisons use the same local ticket check before reading the
+reply. It checks source, attempt, invocation and intent. Each caller checks its
+own phase. Matching bytes cannot validate a missing expected identity. The
+returned phase digest includes the release bytes sent after the JSON.
