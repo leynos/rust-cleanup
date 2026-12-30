@@ -1789,3 +1789,22 @@ The private reader factory and keyed-count assertion split existing observer
 construction from its expected fixture table. Their reuse is confined to these
 source qualification tests. Generated nested, event-bound and path-bound
 histories qualify bookkeeping only; real removal remains in the child witness.
+
+### Process observation under both claims
+
+For the private two-target debug schedule, use `phase_claims.Claims` to bind
+the registry name and three profile locks at group entry. The effect fixture
+owns a separate lease and checks at member removal. Reusing that arrangement
+would change the sweep's own acquisition and miss a veto before removal. Use
+the existing independent flock probe on each named file during the process
+check and after unwinding. Avoid a profile glob during observation since it
+would add a directory listing to the measurement. These checks cover the
+declared fixture only. They cannot establish exclusion of unrelated removers.
+
+The opening snapshot and each group distinguish factory calls, snapshot
+attempts, returned detectors, uncertainty and entry attempts and returns. A
+missing process root and unavailable entries can both produce a detector with
+uncertain evidence. Neither permits progress on the second group. The ordinary
+legacy fixture lists 60 directories counting repeats and the per-unit fixture
+lists 49. Review changes against the separate inventory and admission controls
+before updating those totals.
