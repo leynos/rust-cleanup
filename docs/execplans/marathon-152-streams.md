@@ -131,11 +131,22 @@ same executable and test changes. This correction changes no launcher input.
 
 At 9e94fc8a all seven local gates passed with 2,089 passes, 513 skips and five
 snapshots. CI 52742268762 and Act 52742268987 passed. Review 8219781358
-confirmed the post-initialization scope. Keep the handover check inside a
-scoped mock, clarify close-on-exec handling and wrap the citations. Repeat the
-47 printing cases, both shells and the occupied-slot omission control before
-repeating the gates. Preserve the caller's original inheritable streams and
-keep the separate wrapper question open.
+confirmed the post-initialization scope.
+
+### Review repair receipt
+
+At b4cf01590fcdee530077389962f4678e5fd63429 the handover check uses a scoped
+`unittest.mock.patch.object`. The guide distinguishes close-on-exec from
+inheritable streams and the citations wrap. All 47 printing cases passed before
+and after the repair. The 16 forced cases passed under each of Dash and Bash.
+Omitting the original stream check failed 14 cases and retained both
+supplied-stream controls. Restoring it passed all 16.
+
+All seven local gates passed with 2,089 passes, 513 skips and five snapshots.
+Hosted CI 52749382207 and Act 52749382190 passed. Assessment 8220819448 found
+no defect in the inspected post-initialization scope. Formal review of the
+repair remains outstanding. The separate wrapper decision stays open in issue
+152.
 
 [^startup]: <https://github.com/python/cpython/blob/v3.14.7/Python/pylifecycle.c>
 
