@@ -1,4 +1,12 @@
-"""Challenge failed-start recovery without invoking any host commands."""
+"""Challenge failed-start recovery without invoking any host commands.
+
+The copied CLI fixture uses the active interpreter and traps external
+operations. test_actual_capability_cli_keeps_refusals_public checks the
+diagnostic and retired entry points under both project and coverage Python.
+test_copied_cli_rejects_a_mismatched_interpreter checks that the real
+installed command still enforces its interpreter guard. Neither test grants
+permission to start a service.
+"""
 
 import asyncio
 import json
@@ -6,6 +14,7 @@ import os
 import shutil
 import sys
 import types
+import typing as typ
 from pathlib import Path
 from unittest import mock
 
@@ -17,6 +26,9 @@ from cuprum import ExecutionContext
 from installed_capture import captured, python_command
 from installed_retirement_fixture import copy_command
 from managed_capability_commands import Commands
+
+if typ.TYPE_CHECKING:
+    from syrupy.assertion import SnapshotAssertion
 
 
 @pytest.mark.parametrize(
@@ -299,7 +311,7 @@ runpy.run_path(sys.argv[0], run_name='__main__')
 
 @pytest.mark.parametrize("phase", ["diagnostic", "capability", "publish-capability"])
 def test_actual_capability_cli_keeps_refusals_public(
-    copied_cli: Path, phase: str
+    copied_cli: Path, phase: str, snapshot: SnapshotAssertion
 ) -> None:
     """The copied real entry point reaches each intended refusal before commands."""
     result = captured(
@@ -316,6 +328,7 @@ def test_actual_capability_cli_keeps_refusals_public(
         "PREFIX=" + sys.prefix
     ], "the child escaped the exact active prefix"
     refusal = (result.stderr or "").rsplit("ValueError: ", 1)[-1].strip()
+    assert refusal == snapshot, "the stable refusal contract changed"
     if phase == "diagnostic":
         label, detail = refusal.split(": ", 1)
         assert label == "unknown fixture directory attributes", "refusal path missed"

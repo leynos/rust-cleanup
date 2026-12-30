@@ -1,0 +1,10 @@
+# serializer version: 1
+# name: test_actual_capability_cli_keeps_refusals_public[capability]
+  'bare-host capability disabled; use the Podman pilot'
+# ---
+# name: test_actual_capability_cli_keeps_refusals_public[diagnostic]
+  'unknown fixture directory attributes: {"names":["system.posix_acl_access"],"omitted_known":0,"redacted":1}'
+# ---
+# name: test_actual_capability_cli_keeps_refusals_public[publish-capability]
+  'bare-host capability disabled; use the Podman pilot'
+# ---
