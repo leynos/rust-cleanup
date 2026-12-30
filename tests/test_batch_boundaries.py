@@ -7,7 +7,9 @@ from unittest import mock
 
 import pytest
 from attempt_support import stub
-from attempt_world import World
+from attempt_world import FIRST, World
+from hypothesis import given
+from hypothesis import strategies as st
 from test_group_batch import UNIT, A, B, _batch, _leases, _unit
 
 from rust_cleanup.artefact_vocabulary import GroupState
@@ -21,7 +23,10 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path, PurePosixPath
 
+    from rust_cleanup.artefact_contracts import GroupDisposition
     from rust_cleanup.profile_guard import GuardOutcome
+
+    type _Row = tuple[Path, str, Path | type[LeaseIdentityError]]
 
 
 def test_batch_cap_without_prior_selection() -> None:
@@ -177,3 +182,108 @@ def test_recording_failure(*, interrupted: bool) -> None:
         assert record.state is GroupState.COMPLETED, record
         assert record.reason is None, record
         assert record.completed_members == world.removes, record
+
+
+@pytest.mark.parametrize("raised", [False, True])
+def test_recording_after_partial_removal(*, raised: bool) -> None:
+    """An uncertain final unlink cannot displace the confirmed earlier one."""
+    interrupted = OSError("removal")
+    world = (
+        World(A, ending=interrupted)
+        if raised
+        else World(A, removes=(FIRST,), ending=Reason.REMOVAL_FAILED)
+    )
+    reporting = RuntimeError("reporting")
+    sink = mock.Mock(side_effect=reporting)
+    ports = dataclasses.replace(world.ports(), record=sink)
+    expected = interrupted if raised else reporting
+    with pytest.raises(type(expected)) as caught:
+        run_batch(_batch([(A, "debug")]), _leases(world), ports, resolve=_unit)
+    assert caught.value is expected, "wrong primary"
+    sink.assert_called_once()
+    record = sink.call_args.args[0]
+    assert record.state is GroupState.FAILED, record
+    assert record.reason is Reason.REMOVAL_FAILED, record
+    assert record.completed_members == (FIRST,), record
+    for operation in ("remove", "release", "outer-release"):
+        assert world.calls.count(operation) == 1, world.calls
+    if raised:
+        assert interrupted.__notes__ == [
+            "Group recording also failed (RuntimeError)"
+        ], interrupted
+
+
+@pytest.mark.parametrize(("elapsed", "expired"), [(4.999, False), (5.0, True)])
+def test_mapping_time_is_charged(elapsed: float, *, expired: bool) -> None:
+    """A slow resolver can exhaust the lease before even the first guard."""
+    world = World(A)
+    resolve = mock.Mock(return_value=UNIT)
+    releases = []
+
+    def record(result: GroupDisposition) -> None:
+        """Observe lease custody at the point of reporting."""
+        releases.append("outer-release" in world.calls)
+        world.records.append(result)
+
+    ports = dataclasses.replace(
+        world.ports(), clock=lambda: elapsed if resolve.called else 0.0, record=record
+    )
+    run_batch(
+        _batch([(A, "debug"), (B, "release")]), _leases(world), ports, resolve=resolve
+    )
+    assert resolve.call_count == (1 if expired else 2), resolve.call_args_list
+    assert world.calls.count("guard") == (0 if expired else 2), world.calls
+    assert releases == [expired, expired], releases
+    reason = Reason.BATCH_HOLD_TIME if expired else None
+    assert [r.reason for r in world.records] == [reason, reason], world.records
+
+
+@given(
+    rows=st.lists(
+        st.tuples(
+            st.sampled_from([A, B]),
+            st.sampled_from(["debug", "release"]),
+            st.sampled_from([UNIT, B, LeaseIdentityError]),
+        ),
+        min_size=1,
+        max_size=24,
+    ),
+    mode=st.sampled_from(["free", "busy", "active"]),
+)
+def test_mapping_prefixes(rows: list[_Row], mode: str) -> None:
+    """Project each target's history independently of intervening siblings."""
+    world = World(A)
+    match mode:
+        case "busy":
+            world.guard = Guard.BUSY, Reason.GUARD_BUSY
+        case "active":
+            world.build = BuildStatus.ACTIVE
+    targets, profiles, outcomes = zip(*rows, strict=True)
+    batch = _batch(list(zip(targets, profiles, strict=True)))
+    resolve = mock.Mock(side_effect=outcomes)
+    run_batch(batch, _leases(world), world.ports(), resolve=resolve)
+    assert [r.group for r in world.records] == [r.group for r in batch.records], rows
+    assert resolve.call_args_list == list(map(mock.call, targets)), rows
+    projected = (_project(rows[:end], mode) for end in range(1, len(rows) + 1))
+    reasons, tried = zip(*projected, strict=True)
+    assert tuple(r.reason for r in world.records) == reasons, rows
+    assert world.calls.count("guard") == sum(tried), rows
+
+
+def _project(prefix: list[_Row], mode: str) -> tuple[Reason | None, bool]:
+    """Read one expected outcome from just the final target's history.
+
+    Returns
+    -------
+    tuple
+        For example, a busy profile is tried only on its first valid visit.
+    """
+    target, profile, _ = prefix[-1]
+    local = [(p, v) for t, p, v in prefix if t == target]
+    if mode == "active" and local[0][1] == UNIT:
+        return Reason.ACTIVE_BUILD, len(local) == 1
+    if any(value != UNIT for _, value in local):
+        return Reason.LEASE_UNKNOWN, False
+    if mode == "busy":
+        return Reason.GUARD_BUSY, local.count((profile, UNIT)) == 1
+    return None, True
