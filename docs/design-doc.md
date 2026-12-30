@@ -742,8 +742,8 @@ it does not replace current whole-target safety checks with a new model.
 ## 11. Proposed combined target and artefact cleanup
 
 This section is accepted design. The command previews both strategies and can
-execute the combined plan in normal mode with `--artefacts`. Pressure dispatch
-and default activation remain separate qualification steps.
+execute the combined plan in all modes with `--artefacts`. Default activation
+requires separate qualification.
 [ADR 001](adr-001-combined-target-and-artefact-cleanup.md) records the accepted
 architectural choice. The [implementation roadmap](roadmap.md) orders its
 delivery and compatibility gates.
@@ -887,9 +887,8 @@ allowed, but an artefact in daily use can briefly pass one day before its next
 read refreshes it. Partial cleanup therefore does not free artefacts used
 within the limit, even when the disk is nearly full.
 
-The settings are accepted and checked. A dry run previews what they select; no
-artefact is removed until partial cleanup is implemented, and a real run given
-`--artefacts` or `--artefact-stale-after` says so on standard error. The
+A dry run previews eligible groups. During qualification, only an explicit
+`--artefacts` enables removal. Supplying an age alone never enables it. The
 [policy file](design/artefact-policy-proposal.toml) shows them:
 
 ```toml
@@ -946,13 +945,13 @@ without silently changing whole-target activity semantics.
 
 As of roadmap 2.1.1, planning takes each accepted target's activity from such
 an inventory, which lists every directory once and can hand each entry to a
-collector. A dry run's preview supplies one; a real run supplies none, so it
-collects no profiles, groups, or member records. A collector is offered
-everything below the target except the target's own cache marker and what is
-inside a holding directory: a cache marker further down, and a holding
-directory itself, without giving activity. It costs one extra `lstat` per file.
-It is told when something could not be read, so that a partial set of entries
-is never taken for a complete one.
+collector. Preview and enabled removal supply one. Whole-only runs skip
+profile, group and member collection. A collector is offered everything below
+the target except the target's own cache marker and what is inside a holding
+directory: a cache marker further down, and a holding directory itself, without
+giving activity. It costs one extra `lstat` per file. It is told when something
+could not be read, so that a partial set of entries is never taken for a
+complete one.
 
 "One ordinary planning traversal" per target does not cover admission. A target
 admitted through the partial-output fallback is also surveyed, and listed
@@ -1288,16 +1287,16 @@ compiler does. A program of any profile is seen, so a build for a triple, whose
 build script is the host's, is too. ADR 001 A3's promise applies to the rest: a
 later build recovers.
 
-The opt-in normal-mode sweep calls `attempt_group` for each admitted group
-under its unit lease. It asks the target's identity, scope, evidence and mount,
-and the access-time class, before the guard; under it a fresh process
-inspection, the running programs of the target, the second listing and the time
-spent; then it removes. A removal stopped part way is reported `failed` with
-the confirmed prefix. An interrupted call can leave one more name missing. The
-recovery witness in `tests/test_cargo_witness_attempt.py` requires an ordinary
-command to succeed after each refusal or completed removal in its fixed build,
-check and documentation corpus. An incomplete matrix does not qualify the
-integrated candidate.
+The opt-in sweep calls `attempt_group` for each admitted group under its unit
+lease. It asks the target's identity, scope, evidence and mount, and the
+access-time class, before the guard; under it a fresh process inspection, the
+running programs of the target, the second listing and the time spent; then it
+removes. A removal stopped part way is reported `failed` with the confirmed
+prefix. An interrupted call can leave one more name missing. The recovery
+witness in `tests/test_cargo_witness_attempt.py` requires an ordinary command
+to succeed after each refusal or completed removal in its fixed build, check
+and documentation corpus. An incomplete matrix does not qualify the integrated
+candidate.
 
 The stated consequences are these. A `rust-cleanup-lease --no-wait` workload
 that shares the unit is refused while a batch holds it. A waiting launcher's
@@ -1421,7 +1420,7 @@ reproduced by the `mount-witness` workflow):
   can then see a group that is only read, so the `disabled` class is what
   protects it: that class must not be removed or relaxed. The classifier is
   `rust_cleanup/atime_mounts.py`, which the tests of this wording and the mount
-  witnesses run; in the command, only a dry run's preview calls it.
+  witnesses run. Both preview and enabled removal use it.
 - A file Cargo creates anew, such as dep-info after an edit, has a fresh `atime`
   on a `noatime` mount too, being a new file.
 - A file rewritten without being read keeps its old `atime`; cargo-sweep's
@@ -1533,9 +1532,11 @@ planning refusals, unexamined targets and skipped entries. Each reached
 `artefact_deletion` stage reports only that filesystem's completed, failed and
 preserved dispositions, confirmed member paths and distinct affected targets.
 Its start precedes the first lease attempt and its finish follows release,
-including after refusal. An interrupted stage reports a failed finish with the
-known prefix if delivery succeeds. No counters are inferred for unreported
-positions.
+including after refusal. When whole removal has already recovered or lost the
+reading, a single stage records all withheld positions without leasing. It
+finishes as `skipped` or `failed`, respectively. An interrupted stage reports a
+failed finish with the known prefix if delivery succeeds. No counters are
+inferred for unreported positions.
 
 Verbose human output can name group members; structured events must not acquire
 path, environment, or raw-error payloads. A preview lists disjoint operations
@@ -1558,7 +1559,8 @@ or profile with a reason, so nothing skipped looks clean. Besides the
 access-time codes, the reasons are:
 
 - `active-build`, `lease-held`, `lease-unknown`, `whole-target-in-unit`,
-  `batch-group-cap`, `batch-hold-time`, and `cancelled`;
+  `batch-group-cap`, `batch-hold-time`, `recovery-watermark`,
+  `usage-unavailable`, and `cancelled`;
 - `guard-busy`, `guard-lock-missing`, `guard-lock-unlisted`,
   `guard-filesystem-unsupported`, and `guard-unknown`;
 - `fingerprint-unknown` (including an empty fingerprint directory),

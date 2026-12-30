@@ -55,6 +55,8 @@ PHRASES: typ.Final[dict[Reason, str]] = {
     ),
     Reason.FINGERPRINT_UNKNOWN: "its fingerprint is not recognized",
     Reason.REVALIDATION_CHANGED: "it changed during the run",
+    Reason.RECOVERY_WATERMARK: "filesystem usage fell below the recovery watermark",
+    Reason.USAGE_UNAVAILABLE: "filesystem usage could not be measured",
     Reason.INVENTORY_UNAVAILABLE: (
         "part of this build tree, or its disk usage, could not be read"
     ),

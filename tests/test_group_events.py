@@ -128,8 +128,8 @@ def test_two_stages_with_disjoint_totals(
         assert end["outcome"] == "completed", end
 
 
-def test_unsupported_mode_has_no_deletion_stage(tmp_path: Path) -> None:
-    """An outside-mode position never appears as a refusal or completion."""
+def test_critical_mode_has_one_deletion_stage(tmp_path: Path) -> None:
+    """A critical position appears in both inventory and deletion totals."""
     held = _target(tmp_path, "held")
     unit = make_group(held)
     sink = RecordingSink()
@@ -139,12 +139,14 @@ def test_unsupported_mode_has_no_deletion_stage(tmp_path: Path) -> None:
         dry_run=False,
         prune_groups=True,
         usage_getter=lambda _: 99.0,
+        lease_guard=LeaseRegistry(tmp_path / "leases"),
     )
-    start, end = stages(sink)
+    start, end, deletion, result = stages(sink)
     assert start["operation"] == "artefact_inventory", start
-    assert end["groups_outside_mode"] == 1, end
-    assert (held / f"debug/deps/libp-{unit}.rlib").exists(), held
-    assert end["groups_planned"] == end["groups_preserved"] == 0, end
+    assert end["groups_outside_mode"] == 0, end
+    assert not (held / f"debug/deps/libp-{unit}.rlib").exists(), held
+    assert end["groups_planned"] == result["groups_completed"] == 1, end
+    assert deletion["operation"] == "artefact_deletion", deletion
 
 
 @pytest.mark.parametrize("positions", [1, 512])

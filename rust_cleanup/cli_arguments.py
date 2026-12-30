@@ -157,7 +157,7 @@ class PolicyOverrides:
         Parameter(
             help=(
                 "Remove eligible old artefact groups from retained targets in "
-                "normal mode. Preview without removal using --dry-run"
+                "all modes. Preview without removal using --dry-run"
             )
         ),
     ] = None

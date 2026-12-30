@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 95 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 96 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -110,6 +110,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `close_all`: `every_number_from_zero_up_is_given_once_in_order`                                       | One `closerange(n, n + 1)` per `n >= 0`, in order; the list empty afterwards                                        | The kernel's closing; interrupts; a list changed meanwhile                                       |
 | `group_relisting`: `check`                                                                            | An unchanged group is listed as planning listed it; a linked container leaves no legacy group                       | Changes between plan and listing; over three units; other links                                  |
 | `group_removal_properties`: `removal_keeps_its_invariants`                                            | Files changed before their group's check survive; outputs first; shared fingerprints refused                        | Two intruders; survival after a change inside a group's window                                   |
+| `group_recovery`: `sizes_cannot_change_the_measured_prefix`                                           | Ordered attempts and stop reasons follow the same readings under two output sizes                                   | One filesystem, at most one whole target and eight groups, scripted failures                     |
 | `group_batch`: `busy_profiles_are_tried_only_once`                                                    | Each busy target and profile pair reaches its guard once, with all dispositions in plan order                       | More than 24 positions, actual lock contention                                                   |
 | `normal_selection_history`: `whole_invalidation_never_admits_a_descendant_or_sibling`                 | The frozen whole-unit veto survives late activity and the independent group is removed                              | More than four shared units, real writer timing                                                  |
 | `group_survival_properties`: `only_the_units_own_names_ever_go`                                       | With two outputs optionally linked and an optional external alias, only a quiet unit loses its own names            | Changes during removal; over three neighbours; three profiles; other devices; kinds Cargo writes |

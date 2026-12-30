@@ -39,7 +39,7 @@ def test_help_text_is_stable(
     # Ignore terminal right padding while preserving wrapping and indentation.
     help_text = "\n".join(line.rstrip() for line in seen.stdout.split("\n"))
     assert "--artefacts" in help_text, help_text
-    assert "normal mode" in help_text, help_text
+    assert "all modes" in " ".join(help_text.split()), help_text
     assert help_text == snapshot, "the help text changed"
 
 

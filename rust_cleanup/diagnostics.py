@@ -211,7 +211,7 @@ class CleanupOutcome:
     artefact_report : ArtefactReport | None
         Group and member totals for a completed selection, if enabled.
     group_records : tuple[GroupDisposition, ...]
-        Terminal group outcomes for an explicit normal-mode run.
+        Terminal group outcomes for an explicitly enabled run.
     artefacts : ArtefactPreview | None
         What a dry run would plan for old artefact groups, or ``None``.
     omitted : int

@@ -217,20 +217,23 @@ def test_preview_keeps_every_mode() -> None:
 
 @pytest.mark.parametrize("change", ["intact", "substitute", "swap", "omit", "extra"])
 def test_only_executable_positions_reach_the_terminal_report(change: str) -> None:
-    """Equal hashes cannot substitute a profile, target or excluded device."""
+    """Equal hashes cannot substitute a profile, target or other device."""
     current = stub(
-        diagnostics=stub(identity="here", selected_mode=Mode.NORMAL), usage_failed=False
-    )
-    excluded = stub(
-        diagnostics=stub(identity="there", selected_mode=Mode.CRITICAL),
+        diagnostics=stub(identity="here", selected_mode=Mode.NORMAL),
         usage_failed=False,
+        watermark=None,
+    )
+    other = stub(
+        diagnostics=stub(identity="there", selected_mode=Mode.CRITICAL, usage_after=95),
+        usage_failed=False,
+        watermark=90,
     )
     first = _record(_group("/one"), State.COMPLETED, 1)
     second = _record(_group("/one", profile="release"), State.FAILED, 1)
     third = _record(_group("/two"), State.PRESERVED)
     outside = _record(_group("/other"), State.COMPLETED, 1)
     fixed = stub(
-        filesystems=(current, excluded),
+        filesystems=(current, other),
         preview=_plan(first, outside, second, third),
         targets={
             Path("/one"): stub(filesystem="here"),
@@ -257,13 +260,19 @@ def test_only_executable_positions_reach_the_terminal_report(change: str) -> Non
         execution.records.extend(stream)
 
     with mock.patch.object(execution, "_dispatch", dispatch):
-        execution.reclaim_groups(excluded)
-        assert not execution.records, "dispatched a critical plan"
         if change != "intact":
             with pytest.raises(ValueError, match="terminal position"):
                 execution.reclaim_groups(current)
             return
         execution.reclaim_groups(current)
+
+    def finish(_plan: object, positions: cabc.Sequence[GroupDisposition]) -> None:
+        """Dispatch the other partition independently."""
+        assert [p.group for p in positions] == [outside.group], "wrong second partition"
+        execution.records.append(outside)
+
+    with mock.patch.object(execution, "_dispatch", finish):
+        execution.reclaim_groups(other)
     result = execution.terminal_projection()
-    assert result["group_records"] == stream, "changed stream"
-    assert result["artefact_report"].outside_mode == 1, "lost exclusion"
+    assert result["group_records"] == (*stream, outside), "changed stream"
+    assert result["artefact_report"].outside_mode == 0, "excluded pressure"

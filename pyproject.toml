@@ -863,6 +863,14 @@ reason = "Nose matches one unnamed close() call across unrelated owned objects: 
 members = ["tests/test_normal_group_usage.py", "tests/test_group_interruptions.py"]
 reason = "Only imports of the same profile, target and lease fixtures match. Keep observation and reporting tests independent. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
+[[tool.duplication_gate.allow]]
+members = ["tests/test_group_interruptions.py", "tests/test_group_refresh.py"]
+reason = "The shared lines import guard and event fixtures, type Path and request isolate_xdg. The interruption and clock assertions differ. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_group_pressure_faults.py", "tests/test_normal_group_usage.py"]
+reason = "Both matches contain only imports and the Path type guard. Keep the pressure and normal usage oracles independent. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
 
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/group_batch.py", "tests/test_normal_group_interrupt.py", "tests/test_batch_boundaries.py"]

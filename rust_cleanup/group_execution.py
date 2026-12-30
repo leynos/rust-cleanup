@@ -17,10 +17,11 @@ from rust_cleanup.artefact_reporting import (
     group_stage,
     project,
 )
+from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_attempt import AttemptPorts, preserve_primary
 from rust_cleanup.group_batch import UnitBatch, run_batch
 from rust_cleanup.group_removal import remove_group
-from rust_cleanup.pressure import Mode
+from rust_cleanup.plans import is_recovered
 from rust_cleanup.usage import refresh_usage
 
 if typ.TYPE_CHECKING:
@@ -32,12 +33,24 @@ if typ.TYPE_CHECKING:
         ArtefactPreview,
         FixedSelection,
     )
-    from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
     from rust_cleanup.group_relisting import CheckedGroup
     from rust_cleanup.plans import FilesystemPlan
     from rust_cleanup.pressure import FilesystemIdentity
     from rust_cleanup.reclamation import Reclaimer
     from rust_cleanup.sweep_telemetry import SweepTrace
+
+
+def _stop_reason(plan: FilesystemPlan) -> Reason | None:
+    """Check the shared budget before leasing or resolving.
+
+    Returns
+    -------
+    Reason | None
+        A failed reading stops the filesystem even after earlier progress.
+    """
+    if plan.usage_failed:
+        return Reason.USAGE_UNAVAILABLE
+    return Reason.RECOVERY_WATERMARK if is_recovered(plan) else None
 
 
 class GroupExecution:
@@ -58,11 +71,7 @@ class GroupExecution:
             target = fixed.targets[record.group.target]
             self._groups[target.filesystem].append(record)
 
-        self.outside_mode = sum(
-            len(self._groups.pop(plan.diagnostics.identity, ()))
-            for plan in fixed.filesystems
-            if plan.diagnostics.selected_mode is not Mode.NORMAL
-        )
+        self.outside_mode = 0
 
     def reclaim_groups(self, plan: FilesystemPlan) -> None:
         """Attempt retained groups once after whole-target reclamation.
@@ -100,10 +109,14 @@ class GroupExecution:
         """Publish only this filesystem's delivered records, even on failure."""
         start = len(self.records)
 
+        withheld = _stop_reason(plan)
+
         def summarize() -> None:
             """Attach the known prefix without counting an unobserved tail."""
             counts = GroupCounts.from_dispositions(self.records[start:])
             fields.update(deletion_fields(counts, lost_usage=plan.usage_failed))
+            if withheld:
+                fields["outcome"] = "failed" if plan.usage_failed else "skipped"
 
         try:
             self._dispatch(plan, positions)
@@ -190,7 +203,7 @@ class GroupExecution:
                     batch,
                     owner.lease_guard,
                     ports,
-                    should_stop=lambda: plan.usage_failed,
+                    stop_reason=lambda: _stop_reason(plan),
                 )
         except BaseException as primary:
             with preserve_primary(primary, "Usage warning"):
