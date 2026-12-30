@@ -66,17 +66,17 @@ def test_reused_number(
                 A test digest if the wrong handle is mistakenly accepted.
             """
             operation = worker.Admission(case, chain, intent["source"], "inputs")
+            operation.begin()
             ticket = peers._ticket(operation, condition)
             channel, child = connect_probe(stack, ticket, condition)
             pilot, population = peers._bind(stack, group, child.pid, condition)
             if slot == "process":
                 original = pilot.pidfd
                 other = os.pidfd_open(pilot.process["pid"])
-                stack.callback(os.close, other)
             else:
                 original = pilot.boundaries[int(slot == "companion")][0]
                 other = os.eventfd(0)
-                stack.callback(os.close, other)
+            stack.callback(os.close, other)
             retained = os.dup(original)
             stack.callback(os.close, retained)
             if condition == "retire":
@@ -159,3 +159,42 @@ def test_scope_directory_lifetime(tmp_path: Path, *, present: bool) -> None:
         if present:
             with pytest.raises(OSError, check=lambda error: error.errno == errno.EBADF):
                 os.fstat(events)
+
+
+def test_refused_dispatch_stays_spent(
+    checkout: Path, roster: tuple[Path, Path, dict], intent: dict
+) -> None:
+    """A capacity recovery cannot revive either the request or the dispatch."""
+    with (
+        peers._attempt(checkout, roster, intent) as (case, chain),
+        mock.patch.object(limits, "capacity") as capacity,
+    ):
+
+        def retry() -> str:
+            """Catch a failed admission and offer an unearned observation.
+
+            Returns
+            -------
+            str
+                A correctly shaped digest with no supporting worker.
+            """
+            first = worker.Admission(case, chain, intent["source"], "inputs")
+            assert chain.dispatching == "inputs", "construction spent the dispatch"
+            assert chain.current_worker is None, "construction bound a worker"
+            capacity.configure_mock(side_effect=ValueError("shortfall"))
+            with pytest.raises(ValueError, match="shortfall"):
+                first.begin()
+            capacity.configure_mock(side_effect=None)
+            with pytest.raises(ValueError, match="expired worker dispatch"):
+                first.verify()
+            second = worker.Admission(case, chain, intent["source"], "inputs")
+            for request in (first, second):
+                with pytest.raises(ValueError, match="outside worker dispatch"):
+                    request.begin()
+            return peers._OBSERVATION
+
+        with pytest.raises(ValueError, match="missing pilot admission"):
+            chain.advance("inputs", retry)
+        assert chain.spent, "phase survived refused admission"
+        assert chain.held.pending() == (chain.attempt,), "lost pending intent"
+        assert not list(chain.root.iterdir()), "refusal earned a receipt"

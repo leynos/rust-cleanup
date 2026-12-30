@@ -2102,6 +2102,11 @@ cannot produce a successful result. Process tests use actual children with
 synthetic service and resource observations. They do not establish supervised
 Podman execution, engine retirement or a working installed service.
 
+Constructing an `Admission` leaves the dispatch untouched. Call `begin()` once
+inside the phase callback before starting the worker. This consumes the
+dispatch before validation and binds the admission only after all checks pass.
+Restored capacity cannot revive a refused dispatch.
+
 A supervised chain requires an admission and positive retirement for every
 phase. Only metadata tests may advance a plain chain with a digest alone.
 Worker affinity and ancestor capacity are separate from controller headroom.

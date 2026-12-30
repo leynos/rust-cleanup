@@ -123,14 +123,23 @@ class Admission:
         require(not self.observed.cancelled, "cancelled pilot worker")
         self.verify()
 
-    def __post_init__(self) -> None:
-        """Spend the only creation opportunity before requesting a worker."""
+    def begin(self) -> None:
+        """Consume the dispatch before checking capacity or starting a worker.
+
+        An initial refusal leaves the phase spent and no current admission.
+        Restoring a resource later cannot revive that dispatch.
+        """
         require(self.chain.dispatching == self.phase, "outside worker dispatch")
         self.chain.dispatching = None
+        self._validate()
         self.chain.current_worker = self
-        self.verify()
 
     def verify(self) -> None:
+        """Recheck only a successfully admitted operation before release."""
+        require(self.chain.current_worker is self, "expired worker dispatch")
+        self._validate()
+
+    def _validate(self) -> None:
         """Recheck journal, source, capacity and the current case authority.
 
         Raises
@@ -138,7 +147,6 @@ class Admission:
         TypeError
             The case lacks a live coordinating grant.
         """
-        require(self.chain.current_worker is self, "expired worker dispatch")
         owner = self.case.owner
         if not isinstance(owner, inventory._Coordinator):
             message = "unbound pilot coordinator"

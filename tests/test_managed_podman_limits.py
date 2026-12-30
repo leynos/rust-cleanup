@@ -196,6 +196,7 @@ def _pollable(facts: dict) -> cabc.Callable[..., tuple[int, dict]]:
 
 
 type Ancestor = tuple[int, int | None, int, int, int]
+_FLOOR: Ancestor = (10, 0, 0, 0, 0)
 _OFFSET = st.integers(-1, 2)
 _ANCESTOR = st.tuples(
     st.integers(0, 65535),
@@ -236,6 +237,13 @@ def _expect_capacity(reason: str) -> contextlib.AbstractContextManager:
 @given(st.lists(_ANCESTOR, min_size=1, max_size=4))
 @example([(0, -1, 1, 0, 0), (1, None, 0, 0, 0)])
 @example([(10, 0, 0, 0, 0)])
+@example([_FLOOR] * 4)
+@example([(10, -1, 0, 0, 0)] + [_FLOOR] * 3)
+@example([_FLOOR, (10, -1, 0, 0, 0), _FLOOR, _FLOOR])
+@example([(10, 0, 0, -1, 0)] + [_FLOOR] * 3)
+@example([_FLOOR, (10, 0, 0, -1, 0), _FLOOR, _FLOOR])
+@example([(10, 0, 0, 0, -1)] + [_FLOOR] * 3)
+@example([_FLOOR, (10, 0, 0, 0, -1), _FLOOR, _FLOOR])
 def test_ancestor_floors(entries: list[Ancestor]) -> None:
     """Admission depends on every ancestor, independent of hierarchy order."""
     pid = any(e[1] == -1 for e in entries)
