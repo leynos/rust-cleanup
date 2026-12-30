@@ -1515,7 +1515,7 @@ the mandatory refusal for both workflow and task entry. No local or hosted
 account, service, engine, compiler or managed workload is authorized by this
 integration. The ordinary installed test job remains separate.
 
-- [ ] EP-J1. Challenge the rehearsal. Joining PR144 first conflicts in
+- [x] EP-J1. Challenge the rehearsal. Joining PR144 first conflicts in
   leftovers between strict path resolution and the shared lease decision. Join
   prerequisite PR137 at `23fc046352721a39e98ea5eeb6ae0cff50ee29cf` first. Its
   runtime already composes those changes. Require identical runtime trees.
@@ -1525,14 +1525,14 @@ integration. The ordinary installed test job remains separate.
   `77d860b8f9886634f545ceefd99af859f4bdfe07`. Preserve both histories, both
   workflows and the independent evidence boundaries. Reconsider any further
   conflict before proceeding.
-- [ ] EP-J2. Compare package sources with PR137, installed tests and workflow
+- [x] EP-J2. Compare package sources with PR137, installed tests and workflow
   with PR144 and the retired route with the starting head. Require unchanged
   refusal even with the historical switches. In leased Git exports exercise the
   existing negative controls by changing inert test inputs or asserted
   expectations only. Never re-enable a host route. Restore exact bytes. Rerun
   path replacement and uncertain lease controls. A missing check blocks the
   corresponding claim.
-- [ ] EP-J3. Run formatting, CodeScene on staged and predecessor differences,
+- [x] EP-J3. Run formatting, CodeScene on staged and predecessor differences,
   make check-fmt, typecheck, lint, test with two workers and the shared lock,
   audit, markdownlint and nixie. Record the joined revision, hosted results and
   review. Keep M1a open. A green ordinary wheel or a successful refusal cannot
@@ -1671,3 +1671,13 @@ successor 153e4c017bf6d0889f1ec125f6abc07cbb78feb2 now contains f0c99d95. Its
 seven gates passed with 16 snapshots, and its hosted CI, Act and installed run
 52741832840 passed separately. The latter covered 810 inputs. Neither packet
 exercises managed admission. Physical M1a, M1b and M2 remain open.
+
+### Reconciliation after review 8220509473
+
+EP-J1 through EP-J3 cover the historical source join only. The two joins
+522a148a and abe1a346 and the repaired f0c99d95 are all ancestors of bc9ddfc7.
+Tests, runtime and workflows match f0c99d95 there. At bc9ddfc7, CI 52747510817,
+Act 52747510946, both witnesses 52747511309 and 52747510838 and installed
+recovery 52747511010 passed. The packet comparison above continues to describe
+f0c99d95 only. No managed service ran for these checks. Keep physical
+acceptance open and repeat integration after the next predecessor change.
