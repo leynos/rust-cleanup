@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 74 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 78 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -92,6 +92,10 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `atime_mount_properties`: `the_class_is_the_one_the_table_of_cases_gives`                             | Both sources give one row's class, or none                                                                     | `strictatime` with `ro`; unbindable                                            |
 | `atime_mount_properties`: `a_mount_id_has_at_most_twenty_digits`                                      | Up to 20 digits parse; 21 and more do not                                                                      | Over 60 digits; parent ID                                                      |
 | `atime_mount_properties`: `a_nul_anywhere_makes_a_table_unusable`                                     | A NUL at any offset gives `unavailable`                                                                        | One entry; one NUL                                                             |
+| `artefact_properties`: `the_groups_are_those_built`                                                   | Groups hold exactly the members they were built from, under ruined units and barred containers                 | Over six units; three profiles; two ways at once on one container              |
+| `artefact_properties`: `one_recent_time_keeps_a_group`                                                | Each source of last use, made recent alone, keeps its group                                                    | One group; ages under two days; several recent sources                         |
+| `artefact_manifest`: `every_stat_value_has_a_digest_of_its_own`                                       | Any device, inode, size, and time a `stat` can hold gives a digest, and a nanosecond changes it                | Values a file system could not report; listings of several members             |
+| `artefact_properties`: `a_walked_group_lists_every_member`                                            | A walked group lists every written member and all below its roots                                              | Over three units; two profiles; links and other devices                        |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a

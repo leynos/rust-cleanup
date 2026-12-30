@@ -7,7 +7,18 @@ The records and plans that carry them are in
 
 import dataclasses
 import enum
+import re
 import typing as typ
+
+# Cargo's layout names (design §11.2): containers, skips, hashes, and depths.
+CONTAINERS = frozenset({".fingerprint", "build", "deps", "native"})
+SKIPPED = frozenset({"incremental", "examples", "doc"})
+HASHED = re.compile(r"[^.]*-([0-9a-fA-F]{16})(\..*)?")
+PROFILE_DEPTHS = (1, 2)
+# Cargo writes this marker only when it creates the target directory itself.
+CACHEDIR_TAG = "CACHEDIR.TAG"
+# How the name of a directory that holds a removal begins (see ``holding``).
+HOLDING_PREFIX = ".rust-cleanup-removing-"
 
 
 class GroupLayout(enum.StrEnum):
@@ -15,6 +26,15 @@ class GroupLayout(enum.StrEnum):
 
     LEGACY = "legacy"
     PER_UNIT = "per-unit"
+
+
+class FileType(enum.StrEnum):
+    """What an entry is, read without following a link."""
+
+    FILE = "file"
+    DIRECTORY = "directory"
+    LINK = "link"
+    OTHER = "other"
 
 
 class GuardResult(enum.StrEnum):

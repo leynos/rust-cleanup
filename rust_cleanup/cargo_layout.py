@@ -24,15 +24,14 @@ import os
 import stat
 import typing as typ
 
+# Re-exported: this module is where the whole-target rules look for it.
+from rust_cleanup.artefact_vocabulary import CACHEDIR_TAG as CACHEDIR_TAG
 from rust_cleanup.holding import is_holding
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
 CARGO_INFO = ".rustc_info.json"
-
-# Cargo writes this marker only when it creates the target directory itself.
-CACHEDIR_TAG = "CACHEDIR.TAG"
 
 # One of these inside a profile is enough to prove Cargo owns the directory.
 PROFILE_ARTEFACTS = frozenset({".cargo-lock", ".fingerprint", "deps", "build"})
