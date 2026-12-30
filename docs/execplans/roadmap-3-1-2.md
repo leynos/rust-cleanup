@@ -405,6 +405,13 @@ change; any command path would need the new code; a gate fails three times.
 
 ## Progress
 
+- [x] 2026-12-30. EP-M1R planning at dbfb79dc and 01e58897 led to the
+  teardown repair at 3aad561f and the hosted receipt at 7931debe. The local
+  seven gates passed with 3,054 tests, 722 optional skips and six snapshots.
+  See the pinned native section below for the 25 running-program cases,
+  workflow IDs and inspection limits. That evidence supersedes earlier pending
+  statements for those commits only.
+
 - [x] 2026-12-28 01:31 UTC. Applied the first layer from `919339a3` to
   `001a186e` on `marathon-3-1-2-running`. The original four branches remain
   intact. All 25 cases in `make cargo-witness` with
@@ -861,3 +868,23 @@ draft while the parent programme is unfinished. A saved Unit Architecture
 pre-merge blocker has unavailable details/freshness and must be refreshed or
 reconciled before merging; do not waive it from the scoped verdict. The next
 layer owns conservative interruption accounting and its full own acceptance.
+
+### EP-M2 part 1. Component spelling property
+
+Review 8135719335 requests generated coverage and an explicit failure contract.
+Response 8215302524 found no need for a third verdict. Retain the Boolean query
+and its documented refusal semantics pending reconciliation. No change to
+runtime, process access or Cargo fixtures. Charge the property to EP-M2 part 1
+and keep the existing test module below 400 lines.
+
+- [ ] Generate private table entries, a symlinked directory alias, a sibling
+  with a shared prefix, doubled separators, parent components and a deleted
+  suffix. Compare link text by whole components against the resolved directory.
+  For refused links compare both absolute argument spellings with both
+  directory spellings. Derive expected locations from fixture geometry.
+  Relative arguments alone give no location. Retain the named regressions.
+- [ ] Update the inventory. Run the focused suite and inventory test. In
+  leased copies substitute a text prefix and omit argument resolution. Each
+  must fail between passes. Repeat CodeScene, seven gates and hosted checks.
+  Keep the prior receipt if the cases disagree with the accepted contract.
+  Never interpret a process observation as an acquired guard.
