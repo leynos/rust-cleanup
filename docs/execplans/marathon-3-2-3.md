@@ -188,7 +188,15 @@ git rev-parse HEAD HEAD:rust_cleanup
 test ! -L build
 mkdir -p build
 case_root=$(mktemp -d "$PWD/build/installed-acceptance.XXXXXXXX")
-uv build --wheel --out-dir "$case_root/wheels"
+source_id=$(git rev-parse HEAD)
+runtime_id=$(git rev-parse "$source_id:rust_cleanup")
+export_dir="$case_root/export"
+mkdir "$export_dir"
+git archive --format=tar -o "$case_root/source.tar" "$source_id"
+tar -xf "$case_root/source.tar" -C "$export_dir"
+git --work-tree="$export_dir" diff --exit-code --no-ext-diff "$source_id" --
+test -z "$(git --work-tree="$export_dir" ls-files --others)"
+uv build --wheel --out-dir "$case_root/wheels" "$export_dir"
 set -- "$case_root"/wheels/*.whl
 test "$#" -eq 1 && test -f "$1" || exit 1
 sha256sum "$1"
@@ -197,6 +205,11 @@ uv pip install --python "$case_root/.venv/bin/python" "$1"
 uv pip check --python "$case_root/.venv/bin/python"
 uv pip freeze --python "$case_root/.venv/bin/python"
 ```
+
+Keep the verified export and archive under the same ownership and teardown
+checks as the stage. Require the expected runtime tree as a separate full
+forty-digit lower-case hexadecimal input. A failure after case retirement does
+not imply that the case still exists.
 
 Verify wheel metadata, RECORD and both console scripts. Record interpreter
 version, distribution version, Cyclopts and resolved dependencies, and
@@ -588,7 +601,8 @@ xdist and hidden inherited selection filters and record any missed row.
 ```sh
 .venv/bin/python -m pytest -q tests/test_installed_contracts.py
 export RUST_CLEANUP_INSTALLED_STAGE="$case_root"
-export RUST_CLEANUP_INSTALLED_SOURCE="$(git rev-parse HEAD)"
+export RUST_CLEANUP_INSTALLED_SOURCE="$source_id"
+export RUST_CLEANUP_INSTALLED_RUNTIME="$runtime_id"
 export RUST_CLEANUP_INSTALLED_SHA256="$(sha256sum "$1" | cut -d' ' -f1)"
 export RUSTUP_AUTO_INSTALL=0
 # Only after the unmanaged host checks above have passed
@@ -596,7 +610,7 @@ export RUST_CLEANUP_INSTALLED_ADMISSION=unmanaged-serial
 .venv/bin/python -m pytest -vs tests/test_installed_contracts.py -k test_installed_wheel_identity
 RUST_CLEANUP_SWEEP_WITNESS=required .venv/bin/python -m pytest -v tests/test_installed_corpus.py
 RUST_CLEANUP_CARGO_WITNESS=required .venv/bin/python -m pytest -v tests/test_installed_recovery.py
-unset RUST_CLEANUP_INSTALLED_STAGE RUST_CLEANUP_INSTALLED_SOURCE
+unset RUST_CLEANUP_INSTALLED_STAGE RUST_CLEANUP_INSTALLED_SOURCE RUST_CLEANUP_INSTALLED_RUNTIME
 unset RUST_CLEANUP_INSTALLED_SHA256 RUST_CLEANUP_INSTALLED_ADMISSION
 ```
 

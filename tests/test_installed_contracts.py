@@ -4,8 +4,10 @@ import base64
 import hashlib
 import io
 import json
+import os
 import typing as typ
 import zipfile
+from unittest import mock
 
 import installed_support as support
 import installed_wheel as wheel
@@ -82,11 +84,11 @@ def artefact(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> wheel.Wheel:
     for name, entry in SCRIPTS.items():
         path = folder / name
         path.write_text(
-            f"#!{folder}/python\nfrom {entry.partition(':')[0]} import main\n"
-            "sys.exit(main())\n"
+            f"#!{folder}/python\n"
+            + wheel.CONSOLE_BODY.format(module=entry.partition(":")[0], function="main")
         )
         path.chmod(0o700)
-    return wheel.Wheel(stage, SOURCE, _archive(stage))
+    return wheel.Wheel(stage, SOURCE, _archive(stage), "c" * 40)
 
 
 @pytest.fixture
@@ -102,6 +104,7 @@ def candidate(artefact: wheel.Wheel) -> support.Candidate:
         artefact.stage,
         SOURCE,
         artefact.wheel_sha256,
+        artefact.runtime,
         support._stage(artefact.stage),
         artefact.verify(),
     )
@@ -372,3 +375,22 @@ def test_installed_wheel_identity() -> None:
     admitted = support.require_candidate()
     admitted.check_stage()
     assert admitted.verify() == admitted.pins, "installed command changed"
+
+
+@pytest.mark.parametrize("runtime", ["", "wrong", "a" * 40, "c" * 40])
+def test_runtime_pin_precedes_probe(
+    artefact: wheel.Wheel, monkeypatch: pytest.MonkeyPatch, runtime: str
+) -> None:
+    """Only the committed runtime may reach the installed probe."""
+    values = (str(artefact.stage), SOURCE, artefact.wheel_sha256, runtime)
+    pins = dict(zip(support.PINS, values, strict=True))
+    calls = []
+    monkeypatch.setattr(wheel.Wheel, "probe", lambda _: calls.append(True) or {})
+    with mock.patch.dict(os.environ, pins, clear=True):
+        if runtime == "c" * 40:
+            assert support.require_candidate().pins[0] == runtime, "wrong tree"
+            assert calls == [True], "probe not reached"
+        else:
+            with pytest.raises(ValueError, match=r"incomplete|runtime pin"):
+                support.require_candidate()
+            assert not calls, "probed the wrong runtime"
