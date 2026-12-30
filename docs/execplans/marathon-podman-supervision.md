@@ -306,7 +306,7 @@ qualify a supervised engine. The descendant inspection plan checks report
 correspondence separately. The saved architecture and property checks require
 further work before closing EP-S3.
 
-- [ ] EP-S10. Generate finite ancestor chains with independent current and
+- [x] EP-S10. Generate finite ancestor chains with independent current and
   maximum PID counts including unlimited entries. Admission requires room for
   384 additional tasks at every finite ancestor. Thus permuting ancestors
   preserves admission and an unlimited child cannot hide a constrained parent.
@@ -333,7 +333,7 @@ in the private negative control. The expected refusal did not occur. A check
 that merely rejects an unobserved digest after the callback cannot exclude this
 path.
 
-- [ ] EP-S12 before EP-S11. Make construction inert and spend the phase
+- [x] EP-S12 before EP-S11. Make construction inert and spend the phase
   explicitly before validation. Verify the original inputs before binding the
   current worker. A failed check leaves no way to create or verify an admission
   for that dispatch. A callback catching the refusal and returning a valid
@@ -347,7 +347,7 @@ path.
   and cleanup controls for all three slots. A query that polled first could
   touch a replacement. Make the registration command explicit before each poll.
   Keep real kernel and socket observations.
-- [ ] Supplement EP-S10 with a single shortfall at each ancestor position
+- [x] Supplement EP-S10 with a single shortfall at each ancestor position
   and otherwise exact floors. Exercise each resource independently. Keep
   unknown capacity and actual native admission outside this generated domain.
 
@@ -356,3 +356,27 @@ restoration controls. Keep the 400-line limit. Review the resulting diff, run
 the focused managed Podman tests and repeat the EP-S3 gates. The architectural
 change stays within the private harness. No new transport, live service or
 engine access follows from it.
+
+### Capacity and recovery results
+
+At 974890f6 the 204 managed Podman tests passed. All seven checks passed with
+4579 passes, 810 skips and sixteen snapshots. Requiring more than 384 spare
+tasks rejected the exact threshold. Checking only the first ancestor missed the
+constrained parent. Both controls passed before and after each fault.
+
+The refused-admission regression accepted the retained worker after capacity
+returned on that revision. At af4e2b9c, explicit admission first spends the
+dispatch, then validates and only then records the current operation. Both the
+retained and new request fail after the refusal. This revision adds exact
+control and single-shortfall examples for every position through reversal. All
+seven checks passed with 4580 passes, 810 skips and sixteen snapshots.
+
+The verification controls first passed all fifteen handle cases on the prior
+polling path. Separate registration refresh from the poll and retain the first
+lost registration through cleanup. All fifteen passed again. In a private
+export restoring premature admission binding allowed the refused request to
+verify. Removing the loss latch let each of three workers receive a release
+after the controller had observed loss and restored the original slot. The four
+selected tests passed before and after both changes with exact source
+restoration. This observation uses synthetic service facts and real connected
+children. It establishes no native retirement.

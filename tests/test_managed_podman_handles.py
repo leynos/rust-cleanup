@@ -39,7 +39,29 @@ def transition(release_limits: tuple[str, Path], slot: str) -> tuple[str, Path, 
     return *release_limits, slot
 
 
-@pytest.mark.parametrize("condition", ["release", "cancel", "retire"])
+def _replacement_slots(
+    stack: contextlib.ExitStack, pilot: worker.Worker, slot: str
+) -> tuple[int, int, int]:
+    """Retain the original description independently of the slot under test.
+
+    Returns
+    -------
+    tuple
+        Original slot, replacement and saved description for restoration.
+    """
+    if slot == "process":
+        original = pilot.pidfd
+        other = os.pidfd_open(pilot.process["pid"])
+    else:
+        original = pilot.boundaries[int(slot == "companion")][0]
+        other = os.eventfd(0)
+    stack.callback(os.close, other)
+    retained = os.dup(original)
+    stack.callback(os.close, retained)
+    return original, other, retained
+
+
+@pytest.mark.parametrize("condition", ["release", "cancel", "retire", "verify"])
 @pytest.mark.parametrize("slot", ["process", "primary", "companion"])
 def test_reused_number(
     checkout: Path,
@@ -70,15 +92,7 @@ def test_reused_number(
             ticket = peers._ticket(operation, condition)
             channel, child = connect_probe(stack, ticket, condition)
             pilot, population = peers._bind(stack, group, child.pid, condition)
-            if slot == "process":
-                original = pilot.pidfd
-                other = os.pidfd_open(pilot.process["pid"])
-            else:
-                original = pilot.boundaries[int(slot == "companion")][0]
-                other = os.eventfd(0)
-            stack.callback(os.close, other)
-            retained = os.dup(original)
-            stack.callback(os.close, retained)
+            original, other, retained = _replacement_slots(stack, pilot, slot)
             if condition == "retire":
                 peers._release(pilot, operation, (channel, child), "ok")
                 population.configure_mock(return_value=ScopePopulation.EMPTY)
@@ -102,7 +116,11 @@ def test_reused_number(
             if condition == "cancel":
                 pilot.cancel()
                 send.assert_not_called()
-            if condition == "release":
+            if condition == "verify":
+                with pytest.raises(ValueError, match="lost pilot handle"):
+                    pilot.verify()
+                os.dup2(retained, original, inheritable=False)
+            if condition in {"release", "verify"}:
                 peers._release(pilot, operation, (channel, child), "ok")
                 assert not operation.observed, "released after losing a handle"
             return peers._OBSERVATION
