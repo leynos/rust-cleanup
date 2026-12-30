@@ -314,3 +314,23 @@ The joined tree passed the input comparison and all 68 focused cases. CodeScene
 found no issues against PR146. All seven gates passed with 4,700 passes, 786
 skips and 16 snapshots. These are source and journal tests. No managed pilot or
 service ran.
+
+## EP-J4. Expose synchronization scenarios and the inventory boundary
+
+At 8a996ab9 all three hosted jobs passed including CI 52723423989. Assessment
+8216888072 found no further functional gap. The Unit Architecture row in
+8189493298 requests explicit scenarios and an independent clock seam.
+
+- [ ] Replace suffix decoding with explicit record, recovery, prior
+      confirmation,
+  synchronization phase and exception fields. Preserve all eight histories and
+  their order. Keep the first confirmation and refusal on the same controller,
+  and retain the restart check.
+- [ ] Remove the pending-method patch. Advance the injected clock after real
+  directory enumeration. A clock call counter alone cannot distinguish a single
+  read before inventory from one after it. In a private copy move the read
+  earlier and require only the delayed case to fail. Repeat file and directory
+  durability controls and all journal cases. Check that no expired attempt
+  directory exists. Repeat CodeScene and the seven gates. Preserve the previous
+  source and receipts if any scenario loses coverage. This remains test-only
+  and cannot grant pilot admission.
