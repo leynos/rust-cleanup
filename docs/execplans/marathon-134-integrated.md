@@ -117,3 +117,12 @@ equal to the committed package tree. Check absence individually and alone,
 malformed values and wrong trees before probing. Retain the expectation on the
 candidate for later verification. PR144 must replace inherited values and check
 the child. Retire only confirmed owned trees.
+
+### Manual repeat after review 8216586878
+
+The final invocation previously had no subsequent identity comparison. Repeat
+the export diff and extra-file check at both boundaries. Compare the complete
+sorted installed receipt and stage identity before retirement. Keep the source
+and runtime fixed throughout. A mismatch invalidates the trial. Run both shell
+blocks through syntax validation. The actual serial qualification remains
+separate and depends on PR144.

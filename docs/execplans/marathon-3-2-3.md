@@ -607,9 +607,28 @@ export RUST_CLEANUP_INSTALLED_SHA256="$(sha256sum "$1" | cut -d' ' -f1)"
 export RUSTUP_AUTO_INSTALL=0
 # Only after the unmanaged host checks above have passed
 export RUST_CLEANUP_INSTALLED_ADMISSION=unmanaged-serial
+verify_installed_subject() {
+    test "$(git rev-parse HEAD)" = "$source_id" || return 1
+    git --work-tree="$export_dir" diff --exit-code --no-ext-diff "$source_id" -- || return 1
+    extra=$(git --work-tree="$export_dir" ls-files --others) || return 1
+    test -z "$extra" || return 1
+    .venv/bin/python -I - <<'PYTHON'
+import sys
+sys.path.insert(0, "tests")
+import installed_support
+candidate = installed_support.require_candidate()
+candidate.check_stage()
+print(candidate.location)
+PYTHON
+}
+initial_subject=$(verify_installed_subject)
+printf '%s\n' "$initial_subject"
 .venv/bin/python -m pytest -vs tests/test_installed_contracts.py -k test_installed_wheel_identity
 RUST_CLEANUP_SWEEP_WITNESS=required .venv/bin/python -m pytest -v tests/test_installed_corpus.py
 RUST_CLEANUP_CARGO_WITNESS=required .venv/bin/python -m pytest -v tests/test_installed_recovery.py
+final_subject=$(verify_installed_subject)
+printf '%s\n' "$final_subject"
+test "$initial_subject" = "$final_subject"
 unset RUST_CLEANUP_INSTALLED_STAGE RUST_CLEANUP_INSTALLED_SOURCE RUST_CLEANUP_INSTALLED_RUNTIME
 unset RUST_CLEANUP_INSTALLED_SHA256 RUST_CLEANUP_INSTALLED_ADMISSION
 ```
