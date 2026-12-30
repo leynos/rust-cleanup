@@ -228,3 +228,30 @@ evidence keyword and failed prematurely. After forwarding it, loss of a
 registration immediately after readiness reached the forbidden wait. The
 corrected exchange refused before that call. Keep the ordinary retirement
 checks for earlier workers, and require pending intent after failure.
+
+## Review 8212985611
+
+- [ ] EP-I5. Establish the ordering of the supervised acknowledgement and
+  report before EP-I4. A child already knows the ticket. A queue containing
+  ready, observed and the correct report could predate release even if the
+  child subsequently read the release and exited cleanly.
+
+Send a fresh, fixed-width controller identifier only in the release packet,
+after observing readiness and checking the grant. Require an exact echo on the
+acknowledgement and on both kinds of supervised report. Include the identifier
+in the compared bytes and resulting phase digest. Keep the entire exchange
+bounded and one-shot. Preserve the independent identity pins and close the
+spent connection on error. Use standard-library generation, with no new
+credential or external service. The echo establishes packet correspondence for
+cooperating peers. It cannot attest that the underlying facts were collected at
+a particular time.
+
+Exercise a real peer that queues the old complete sequence before reading
+release. Also exercise a correct acknowledgement followed by an unbound report,
+a wrong echo and an ordinary successful exchange. Retain exact message, EOF,
+lost reply, controller exit, replay, status and interrupted publication
+controls. Require the original pending attempt, no receipt and no retry on each
+failure. Repeat the private omission controls and local gates on the final
+worker. Allow 1500 net code lines within the existing modules for these
+additional protocol and process controls. No engine command, host test or
+change to the cleaner.
