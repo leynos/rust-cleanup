@@ -75,6 +75,7 @@ class Sender:
     "condition",
     [
         "ok",
+        "lost-before-wait",
         "missing",
         "swallowed",
         "empty",
@@ -131,6 +132,8 @@ def test_live_report(
                     ScopePopulation.EMPTY,
                 ]
             )
+            if condition == "lost-before-wait":
+                _lose_registration(stack, pilot)
             if condition == "held":
                 stack.enter_context(mock.patch.object(worker, "_TIMEOUT", 0.5))
             try:
@@ -152,3 +155,34 @@ def test_live_report(
             assert chain.spent, "reusable partial operation"
             assert not chain.history, "accepted partial worker"
         assert chain.held.pending() == (chain.attempt,), "lost pending attempt"
+
+
+def _lose_registration(stack: contextlib.ExitStack, pilot: worker.Worker) -> None:
+    """Withdraw the original registration only after positive exit readiness."""
+    poll = exchange.fixture._poll
+
+    def withdraw(
+        descriptor: int, milliseconds: int = 0, *, evidence: dict | None = None
+    ) -> bool:
+        """Disallow consuming status through a handle with lost evidence.
+
+        Returns
+        -------
+        bool
+            The actual kernel readiness result.
+        """
+        ready = poll(descriptor, milliseconds, evidence=evidence)
+        if ready and milliseconds:
+            assert descriptor == pilot.pidfd, "unexpected process poll"
+            pilot._poller.unregister(descriptor)
+            stack.callback(os.close, descriptor)
+            stack.enter_context(
+                mock.patch.object(
+                    os,
+                    "waitid",
+                    side_effect=AssertionError("wait with lost registration"),
+                )
+            )
+        return ready
+
+    stack.enter_context(mock.patch.object(exchange.fixture, "_poll", withdraw))

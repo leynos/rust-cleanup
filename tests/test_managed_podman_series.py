@@ -221,7 +221,7 @@ def test_confirmation(running: tuple[str, Crew]) -> None:
         result = original(descriptor, scope)
         current = crew.workers[id(scope)]
         inspector = list(crew.workers.values())[-1]
-        if descriptor == 18 and fixture._poll(inspector.pidfd):
+        if descriptor == current.boundaries[-1][0] and fixture._poll(inspector.pidfd):
             target = first if condition == "earlier" else inspector
             if current is target:
                 faults.append(condition)

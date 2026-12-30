@@ -2138,6 +2138,22 @@ retirement budget again immediately before recording an intent, even when the
 controller is still held. An orphan retirement is invalid evidence and cannot
 turn into a confirmation.
 
+### Pilot handle lifetime
+
+The supervised fixture transfers ownership immediately at acquisition through
+the optional callback in `managed_capability_fixture`. The ordinary fixture
+retains its exit-stack cleanup. Only the supervised worker registers handles
+with its private epoll instance. It requires the same slot and open file
+description for every poll, release, cancellation and retirement. Once a
+registration fails, restoring the original handle cannot authorize the worker.
+At teardown close only slots whose registration still matches. Keep the poller
+alive until these checks finish.
+
+This requires exclusive ownership throughout each check and use. It cannot
+detect a substitution restored between checks. An unsupported poll operation
+blocks the trial. Synthetic event descriptors do not qualify native service
+boundaries.
+
 The pilot inspection test compares a bounded packet with the exact bytes
 derived from independent inputs. The synthetic 5.8.9 phase reports and absence
 response have fixed shapes. Compare bytes without parsing untrusted fields or

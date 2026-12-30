@@ -49,9 +49,11 @@ def receive(
             result = facts.container
         else:
             result = phase.compare(report, pilot.process["pid"], facts)
+    pilot._check_handles()
     require(fixture._poll(pilot.pidfd, 5000), "pilot child still running")
     # This synthetic lane owns the direct child. An unrelated manager's
     # process cannot satisfy this wait, even if its numeric PID is reused.
+    pilot._check_handles()
     status = os.waitid(os.P_PIDFD, pilot.pidfd, os.WEXITED | os.WNOWAIT)
     require(
         status is not None
@@ -60,5 +62,6 @@ def receive(
         and status.si_status == 0,
         "failed pilot child",
     )
+    pilot._check_handles()
     operation.observed = pilot
     return result

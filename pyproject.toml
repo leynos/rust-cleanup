@@ -956,3 +956,7 @@ reason = "Both the phase reader and the independent handshake test call the shar
 [[tool.duplication_gate.allow]]
 members = ["tests/test_managed_podman_exchange.py", "tests/test_managed_podman_series.py"]
 reason = "Both connected suites import the same inventory and capacity fixtures. Those fixture imports keep the single-peer and complete lifecycle tests independently runnable."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_managed_podman_exchange.py", "tests/test_managed_podman_handles.py"]
+reason = "Only the five pytest fixture imports for roster, admitted, hierarchy, release_limits and checkout match. Keep the handle and packet suites independently collectable without coupling their failure oracles. Recheck any new match against docs/execplans/marathon-podman-inspection.md#original-handle-join."

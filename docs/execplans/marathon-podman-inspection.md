@@ -211,3 +211,20 @@ the live reader and at worker admission. The added control now refuses before
 startup. All 28 connected exchange and series cases passed together on the
 working tree. Retain the original host and native qualification limits. No
 physical journal retirement is exposed by the series controller.
+
+## Original handle join
+
+At 886f8fff all seven gates passed with 4655 tests, 810 skips and 16 snapshots.
+The independent private replays rejected swallowed errors, extra empty replies,
+lost earlier capacity, skipped final worker checks and changed input facts.
+Every selected fault failed between passing original and restored controls.
+
+Join PR150 at c27e728f. Its real descriptors invalidated an integer-only test
+assumption. Both delayed companion cases failed to inject work. Select the
+actual worker's companion slot. All six confirmation cases passed in the
+rehearsal. Check the registrations before polling, before consuming exit status
+and before publishing the observation. The first test double omitted the
+evidence keyword and failed prematurely. After forwarding it, loss of a
+registration immediately after readiness reached the forbidden wait. The
+corrected exchange refused before that call. Keep the ordinary retirement
+checks for earlier workers, and require pending intent after failure.

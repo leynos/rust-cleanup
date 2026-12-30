@@ -20,6 +20,7 @@ from test_managed_podman import task as task
 from test_managed_podman_channel import connect_probe
 from test_managed_podman_inventory import _digest
 from test_managed_podman_inventory import roster as roster
+from test_managed_podman_limits import _pollable
 from test_managed_podman_limits import admitted as admitted
 from test_managed_podman_limits import hierarchy as hierarchy
 from test_managed_podman_limits import release_limits as release_limits
@@ -125,8 +126,10 @@ def test_recheck(tmp_path: Path, change: str) -> None:
     scope = {"path": str(tmp_path), "device": info.st_dev, "inode": info.st_ino}
     with (
         contextlib.ExitStack() as stack,
-        mock.patch.object(fixture, "_process", return_value=(12, process)) as inspect,
-        mock.patch.object(fixture, "_scope", return_value=(13, scope)),
+        mock.patch.object(
+            fixture, "_process", side_effect=_pollable(process)
+        ) as inspect,
+        mock.patch.object(fixture, "_scope", side_effect=_pollable(scope)),
         mock.patch.object(fixture, "_poll", return_value=False) as poll,
         mock.patch.object(limits, "worker_capacity"),
         mock.patch.object(
@@ -143,7 +146,7 @@ def test_recheck(tmp_path: Path, change: str) -> None:
             case "InvocationID" | "MainPID":
                 snapshot.return_value = _SNAPSHOT.replace(values[change], "1234")
             case "directory":
-                scope["inode"] += 1
+                original.boundaries[0][1]["inode"] += 1
             case "effective":
                 applied.return_value = {"pids.max": "300"}
             case "exit":
@@ -155,7 +158,9 @@ def test_recheck(tmp_path: Path, change: str) -> None:
             case "empty":
                 population.return_value = ScopePopulation.EMPTY
             case _:
-                inspect.return_value = (14, process | {change: "different"})
+                inspect.configure_mock(
+                    side_effect=_pollable(process | {change: "different"})
+                )
         with pytest.raises(ValueError, match=r"pilot|worker|fixture"):
             original.verify()
 
@@ -178,9 +183,7 @@ def _bind(
     info = root.stat()
     scope = {"path": str(root), "device": info.st_dev, "inode": info.st_ino}
     stack.enter_context(
-        mock.patch.object(
-            fixture, "_scope", side_effect=[(17, scope), (18, scope.copy())]
-        )
+        mock.patch.object(fixture, "_scope", side_effect=_pollable(scope))
     )
     population = stack.enter_context(
         mock.patch.object(
@@ -192,7 +195,11 @@ def _bind(
         inspect = fixture._process
 
         def nested(
-            handles: contextlib.ExitStack, unit: dict, uid: int
+            handles: contextlib.ExitStack,
+            unit: dict,
+            uid: int,
+            *,
+            retain: cabc.Callable[[int], None] | None = None,
         ) -> tuple[int, dict]:
             """Observe a real child in a synthetic nested service group.
 
@@ -201,7 +208,7 @@ def _bind(
             tuple
                 Actual pidfd and worker facts with a nested membership.
             """
-            fd, observed = inspect(handles, unit, uid)
+            fd, observed = inspect(handles, unit, uid, retain=retain)
             return fd, observed | {"cgroup": membership + "/nested"}
 
         stack.enter_context(mock.patch.object(fixture, "_process", side_effect=nested))
