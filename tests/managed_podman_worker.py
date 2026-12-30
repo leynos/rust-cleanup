@@ -143,6 +143,7 @@ class Admission:
     claimed: bool = dataclasses.field(default=False, init=False)
 
     observed: Worker | None = dataclasses.field(default=None, init=False)
+    creation: phases.Creation | None = dataclasses.field(default=None, init=False)
 
     def finish(self) -> None:
         """Prevent receipt publication before positive original retirement.
@@ -171,7 +172,11 @@ class Admission:
         self.chain.current_worker = self
 
     def verify(self) -> None:
-        """Recheck only a successfully admitted operation before release."""
+        """Recheck a live admission before release.
+
+        Reading the journal remembers observed names in memory so that a
+        later check can reject a missing record. It grants no new dispatch.
+        """
         require(self.chain.current_worker is self, "expired worker dispatch")
         self._validate()
 
@@ -216,7 +221,7 @@ class Admission:
 
 
 class Worker:
-    """Hold an observed main process and its original service boundary."""
+    """Acquire the poller and handles for a process and its service boundary."""
 
     def __init__(
         self,
@@ -301,7 +306,11 @@ class Worker:
         return fixture._poll(self.pidfd)
 
     def verify(self) -> None:
-        """Check current unit, live process and actual controls against originals."""
+        """Refresh registrations before polling the original process and unit.
+
+        Any detected registration loss stays latched. Even restoration of
+        the original handle cannot make the worker releasable again.
+        """
         require(not self._refresh_and_poll(), "pilot worker already exited")
         values = fixture.properties(self.snapshot())
         require(values == self.process["unit"], "different pilot invocation")

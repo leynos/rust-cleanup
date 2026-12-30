@@ -363,3 +363,12 @@ phase needs two values.
   suite, CodeScene and seven gates. Retain the prior EP-I7 result on e86c971a
   with 4709 passes, 781 skips and 16 snapshots. A native pilot and service
   remain outside this test-only qualification.
+
+Review 8216251263 requires two independent observations. Bind the creation pair
+retained by the live admission at exchange completion to the pair returned by
+the series. Compare both before journal publication. Require the actual
+serialized phase bytes to include the packet digest as well as the ID. Use two
+otherwise identical receipt inputs with different release identifiers to check
+the lifecycle predecessor. Inject altered results and a failure before the
+receipt write alongside the existing two publication failures. Each invalid
+result or interruption must leave the series spent and pending.

@@ -44,7 +44,7 @@ provenance or observation as pending.
   before release, cancellation after release, wrong intent, absent or changed
   handles, ineffective limits and missing retirement. Document unavailable
   transport evidence. No engine arguments or account operations.
-- [ ] EP-S3. Repeat the invariant tests and negative controls in private
+- [x] EP-S3. Repeat the invariant tests and negative controls in private
   fixtures. Run make fmt, staged CodeScene, make check-fmt, typecheck, lint,
   test with two workers under the shared lock, audit, markdownlint and nixie.
   Record exact source, controls, teardown, hosted results and review before
@@ -315,7 +315,7 @@ further work before closing EP-S3.
   generated offsets. Reuse the limit tests and update the verification
   inventory. Plant strict equality and missing ancestor faults in private
   copies. Restore each and require the original examples to pass.
-- [ ] EP-S11. Separate registration and polling commands from observations.
+- [x] EP-S11. Separate registration and polling commands from observations.
   Preserve repeated original-handle checks, sticky loss, per-slot cleanup and
   polling order. Removing the registration test from a decision permits a
   substituted slot. Require the existing real replacement controls to pass.
@@ -341,7 +341,7 @@ path.
   receipt directory empty. Try the same object and another new one after
   restoring capacity. Retain the positive connected-worker controls. Move
   descendant call sites to the explicit command when carrying this change.
-- [ ] Exercise a first registration loss during verification, then restore
+- [x] Exercise a first registration loss during verification, then restore
   the slot before attempting release over the still-connected channel. Observe
   permanent refusal before delivery. Preserve release, cancellation, retirement
   and cleanup controls for all three slots. A query that polled first could
@@ -380,3 +380,56 @@ after the controller had observed loss and restored the original slot. The four
 selected tests passed before and after both changes with exact source
 restoration. This observation uses synthetic service facts and real connected
 children. It establishes no native retirement.
+
+## EP-S13. Persistent observation controls
+
+At fa5f9eba the seven gates passed with 4612 tests, 781 skips and sixteen
+snapshots. The direct comparison against 227f6715 passed CodeScene. Restored
+handle controls detected loss in all three slots with the latch removed. Early
+binding revived a refused dispatch in the private control. CI 52707073377, Act
+52707073444 and ordinary installed recovery 52707073471 passed. The descendant
+9d6c842e uses the same worker changes. Reviews 8214284236 and 8214429064
+accepted these bounded claims.
+
+Review 8214785206 accepts keeping the private exchange, admission and worker
+together. The first two feed the single release operation. A generic callback
+would still need to enforce mandatory completion. Keep the existing ports. The
+saved architecture gate remains separate.
+
+- [x] Document the effects of admission and worker verification, including
+  in-memory journal state, descriptor registration and permanent loss.
+  Distinguish worker acquisition from inert admission construction.
+- [x] Check that the retained inventory registry and session verification
+  preserve the names, bytes, identities and modification times in the fixture's
+  administrative directory. Repeat normal and inspection reads. Access time and
+  the descriptor position can change. This test establishes endpoint equality
+  only. In a private copy plant a persistent extra entry separately during each
+  observation and require detection between passing controls. Keep the test
+  local to the existing inventory fixture.
+- [x] Repeat ordered gates and request renewed assessment with the exact
+  source revision. Keep EP-S3 open pending the results. No native authority or
+  shared store access is required.
+
+### EP-S13 observations
+
+The new control covers the original inventory and live session marker in the
+real private session directory. It compares all immediate file names, contents,
+device and inode numbers and modification times after each call. The pending
+checkout must still be present. In separate private copies, appending to an
+extra file from registry and from session verification failed the respective
+equality checks. Both passed before each planted fault and after exact
+restoration. No access-time invariant is implied.
+
+### EP-S3 and EP-S13 handover
+
+At f73a2f94a19063df2a55957f8179b596f4d92a9c against PR147 at
+227f6715b162e663e902a96b273087462f761a80, 43 focused tests and all seven local
+gates passed with 4613 passes, 781 skips and 16 snapshots. Hosted CI
+52713727838, Act 52713728063 and installed recovery 52713727712 passed.
+Assessment 8215328349 found no additional defect in the inspected source.
+Recheck the outstanding architecture assessment before merge.
+
+The private session tests close their held resources and leave pending stores
+registered. Neither those tests nor the installed recovery job retired a real
+store. The successor must still establish physical retirement in a disposable
+Podman environment. No host account or service is part of this receipt.

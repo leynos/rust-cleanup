@@ -145,13 +145,13 @@ class Series:
         chain = self.chain
         observed: list[Original] = []
 
-        def run() -> str:
+        def run() -> str | phases.Creation:
             """Derive the receipt from the actual channel, never a callback hash.
 
             Returns
             -------
-            str
-                Original creation ID or matched phase packet digest.
+            str | phases.Creation
+                Matched packet digest, paired with the full ID for creation.
             """
             evidence = self.expected
             operation = worker.Admission(self.case, chain, evidence.source, name)
@@ -165,7 +165,9 @@ class Series:
             original.retired()
             self._check()
             observed.append(original)
-            return evidence.outputs.container if name == "created" else result
+            if name == "created":
+                return phases.Creation(evidence.outputs.container, result)
+            return result
 
         chain.advance(name, run)
         (self.workers[name],) = observed

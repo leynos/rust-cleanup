@@ -1,6 +1,7 @@
 """Test the metadata boundary without starting workers, engines or services."""
 
 import contextlib
+import hashlib
 import os
 import typing as typ
 from unittest import mock
@@ -142,3 +143,46 @@ def test_rewritten_previous_hash_prevents_verification(
         with pytest.raises(ValueError, match="changed pilot receipt"):
             chain.verify(held)
         assert held.pending() == (TOKEN,), "incorrect retirement"
+
+
+@pytest.mark.parametrize(
+    ("name", "result"),
+    [
+        ("created", OBJECT),
+        ("created", phases.Creation(OBJECT, "")),
+        ("created", phases.Creation("", "a" * 64)),
+        ("created", phases.Creation("a" * 64, OBJECT)),
+        ("created", phases.Creation(OBJECT, "b" * 64)),
+        ("inputs", phases.Creation(OBJECT, "a" * 64)),
+    ],
+)
+def test_creation_requires_the_observed_pair(
+    task: Path, intent: dict, name: str, result: str | phases.Creation
+) -> None:
+    """A second well-formed packet or a swapped pair cannot stand in."""
+    with _chain(task, intent) as (held, chain, root):
+        chain._supervised = True
+        chain.current_worker = mock.Mock(creation=phases.Creation(OBJECT, "a" * 64))
+        with pytest.raises(ValueError, match=r"creation report|observation digest"):
+            chain._result(name, result)
+        assert held.pending() == (chain.attempt,), "lost pending attempt"
+        assert not list(root.iterdir()), "unexpected publication"
+
+
+def check_creation(
+    chain: phases.Chain, tmp_path: Path, packet: tuple[bytes, bytes], container: str
+) -> None:
+    """Check live packet provenance and vary only the release identifier."""
+    data, turn = packet
+    created, previous = phases.journal._read(chain.root / "created.json")
+    journal, _ = phases.journal._read(chain.held.root / chain.attempt / "created.json")
+    lifecycle, _ = phases.journal._read(chain.root / "lifecycle.json")
+    assert journal["id"] == created["result"] == container, "wrong ID"
+    assert created["report"] == hashlib.sha256(data + turn).hexdigest(), "wrong packet"
+    assert previous == lifecycle["previous"], "wrong creation predecessor"
+    changed = hashlib.sha256(data + bytes([turn[0] ^ 1]) + turn[1:]).hexdigest()
+    assert changed != created["report"], "release ignored"
+    path = tmp_path / "other.json"
+    phases.record(path, created | {"report": changed})
+    _, alternate = phases.journal._read(path)
+    assert alternate != lifecycle["previous"], "release absent from history"

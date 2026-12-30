@@ -2,10 +2,12 @@
 
 import contextlib
 import dataclasses
+import json
 import typing as typ
 from unittest import mock
 
 import managed_capability_fixture as fixture
+import managed_podman_inspection as inspection
 import managed_podman_limits as limits
 import managed_podman_phases as phases
 import managed_podman_series as series
@@ -22,6 +24,7 @@ from test_managed_podman_inventory import roster as roster
 from test_managed_podman_limits import admitted as admitted
 from test_managed_podman_limits import hierarchy as hierarchy
 from test_managed_podman_limits import release_limits as release_limits
+from test_managed_podman_phases import check_creation
 from test_managed_podman_session import checkout as checkout
 
 from rust_cleanup.custody_policy import ScopePopulation
@@ -140,7 +143,9 @@ def running(
         yield condition, crew
 
 
-@pytest.mark.parametrize("condition", ["ok", *phases._PHASES, "creation"])
+@pytest.mark.parametrize(
+    "condition", ["ok", *phases._PHASES, "creation", "before-created"]
+)
 def test_publication(running: tuple[str, Crew]) -> None:
     """Each failed durable write leaves its full prefix pending and spent."""
     condition, crew = running
@@ -148,6 +153,7 @@ def test_publication(running: tuple[str, Crew]) -> None:
     chain = trial.chain
     with contextlib.ExitStack() as stack:
         write = phases.record
+        before = condition == "before-created"
 
         def publish(path: Path, value: dict, *, should_sync: bool = False) -> None:
             """Interrupt after writing the selected transition.
@@ -157,30 +163,21 @@ def test_publication(running: tuple[str, Crew]) -> None:
             InterruptedError
                 Publication returned but the caller lost its outcome.
             """
+            if before and path.stem == "created":
+                raise InterruptedError
             write(path, value, should_sync=should_sync)
             if path.stem == condition:
                 raise InterruptedError
 
         publisher = phases.journal if condition == "creation" else phases
-        if condition == "creation":
-            condition = "created"
+        before_receipt = condition in {"creation", "before-created"}
+        condition = {"creation": "created", "before-created": "created"}.get(
+            condition, condition
+        )
         stack.enter_context(mock.patch.object(publisher, "record", side_effect=publish))
         for phase in phases._PHASES:
             if phase == condition:
-                with pytest.raises(InterruptedError):
-                    trial.advance(phase, crew.start)
-                with pytest.raises(ValueError, match="spent pilot series"):
-                    trial.advance(phase, crew.start)
-                assert crew.started.count(phase) == 1, "repeated release"
-                assert phase not in chain.history, "interrupted phase accepted"
-                if publisher is phases.journal:
-                    created = chain.held.root / chain.attempt / "created.json"
-                    assert created.is_file(), "creation never became durable"
-                    assert not (chain.root / "created.json").exists(), (
-                        "unexpected receipt"
-                    )
-                else:
-                    assert (chain.root / f"{phase}.json").is_file(), "missing receipt"
+                _failed_publication(crew, phase, before_receipt=before_receipt)
                 break
             trial.advance(phase, crew.start)
         else:
@@ -324,3 +321,66 @@ def test_refused_start_stays_pending(running: tuple[str, Crew]) -> None:
     assert {path: path.read_bytes() for path in chain.root.iterdir()} == files, (
         "refusal changed durable receipts"
     )
+
+
+@pytest.mark.parametrize("condition", ["bound"])
+def test_creation_packet_reaches_lifecycle(
+    running: tuple[str, Crew], tmp_path: Path
+) -> None:
+    """Check the full ID and the packet independently of the series callback."""
+    _, crew = running
+    chain = crew.trial.chain
+    compare = inspection.Phase.compare
+    packets = []
+
+    def observe(
+        phase: inspection.Phase,
+        *exchange: *tuple[socket.socket, int, dict, bytes],
+    ) -> str:
+        """Capture the compared bytes for an independent receipt oracle.
+
+        Returns
+        -------
+        str
+            The actual phase response.
+        """
+        result = compare(phase, *exchange)
+        _, pid, facts, turn = exchange
+        if phase.ticket.phase == "created":
+            binding = json.loads(phase.ticket.message("facts", pid))
+            data = json.dumps(
+                [binding, phase.previous, facts], sort_keys=True, separators=(",", ":")
+            ).encode()
+            packets.append((data, turn))
+        return result
+
+    with mock.patch.object(inspection.Phase, "compare", observe):
+        for name in phases._PHASES:
+            crew.trial.advance(name, crew.start)
+    [packet] = packets
+    check_creation(chain, tmp_path, packet, _OUTPUTS.container)
+
+
+def _failed_publication(crew: Crew, phase: str, *, before_receipt: bool) -> None:
+    """Distinguish journal and phase writes while requiring a spent attempt."""
+    trial = crew.trial
+    chain = trial.chain
+    with pytest.raises(InterruptedError):
+        trial.advance(phase, crew.start)
+    with pytest.raises(ValueError, match="spent pilot series"):
+        trial.advance(phase, crew.start)
+    assert crew.started.count(phase) == 1, "repeated release"
+    assert phase not in chain.history, "interrupted phase accepted"
+    assert chain.spent, "chain was rearmed"
+    assert trial.spent, "series was rearmed"
+    with pytest.raises(ValueError, match="spent pilot series"):
+        trial.advance("lifecycle", crew.start)
+    assert chain.held.expected[chain.attempt].isdisjoint(phases.journal._RETIREMENTS), (
+        "unexpected retirement"
+    )
+    if before_receipt:
+        created = chain.held.root / chain.attempt / "created.json"
+        assert created.is_file(), "creation never became durable"
+        assert not (chain.root / "created.json").exists(), "unexpected receipt"
+    else:
+        assert (chain.root / f"{phase}.json").is_file(), "missing receipt"

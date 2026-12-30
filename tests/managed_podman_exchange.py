@@ -5,6 +5,7 @@ import typing as typ
 
 import managed_capability_fixture as fixture
 import managed_podman_inspection as inspection
+import managed_podman_phases as phases
 import managed_podman_worker as worker
 from installed_contract import require
 
@@ -49,6 +50,8 @@ def receive(
             result = facts.container
         else:
             result = phase.compare(report, pilot.process["pid"], facts, turn)
+            if operation.phase == "created":
+                operation.creation = phases.Creation(facts["container"], result)
     pilot._check_handles()
     require(fixture._poll(pilot.pidfd, 5000), "pilot child still running")
     # This synthetic lane owns the direct child. An unrelated manager's
