@@ -81,16 +81,12 @@ def cleanup_scan_roots(
 ) -> CleanupOutcome:
     """Apply one pressure-aware sweep across every selected scan root.
 
-    The roots are scanned together and their candidates aggregated, so one
-    invocation takes one lock and performs one planning and reclamation pass.
-    A scan root that is missing is handled by selection rather than here; an
-    empty sequence is a valid request to scan nothing.
+    For example, an empty sequence requests one sweep with no roots.
 
     Parameters
     ----------
     roots : collections.abc.Sequence[pathlib.Path]
-        Scan roots, canonicalized once for direct callers. The CLI supplies
-        the previously selected canonical names.
+        Scan roots, including stable aliases resolved once here.
 
     run : CleanupRun | None, default=None
         Sweep options and injected adapters. ``None`` uses a default run.
@@ -101,11 +97,21 @@ def cleanup_scan_roots(
         Aggregate counts, mode decisions, per-target records, and
         unresolved-pressure status.
     """
-    effective = run or CleanupRun()
-    selected = (
-        roots if effective.roots_selected else tuple(path.resolve() for path in roots)
-    )
-    sweep = _CleanupSweep(selected, effective)
+    selected = tuple(path.resolve() for path in roots)
+    return cleanup_selected_roots(selected, run or CleanupRun())
+
+
+def cleanup_selected_roots(
+    roots: cabc.Sequence[Path], run: CleanupRun
+) -> CleanupOutcome:
+    """Sweep canonical names without following a new alias after selection.
+
+    Returns
+    -------
+    CleanupOutcome
+        One aggregate result. For example, a redirected root fails discovery.
+    """
+    sweep = _CleanupSweep(roots, run)
     return sweep.execute()
 
 

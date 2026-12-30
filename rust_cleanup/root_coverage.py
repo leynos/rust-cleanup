@@ -1,4 +1,9 @@
-"""Classify selection evidence before any walk or reporting takes place."""
+"""Classify selection evidence before any walk or reporting takes place.
+
+Count only the bounded categories returned by root selection. An invalid
+explicit argument withholds the entire request. Discovery owns later walk
+failures, so this partition alone never establishes complete coverage.
+"""
 
 import dataclasses
 import enum

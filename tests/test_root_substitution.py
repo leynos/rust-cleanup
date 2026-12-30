@@ -15,7 +15,7 @@ from removal_support import contents
 from test_late_scope import _arrange, _assert_removed, _during_lease
 from test_root_coverage import _record
 
-from rust_cleanup import cli, discovery, sweep, sweep_discovery
+from rust_cleanup import CleanupRun, cli, discovery, sweep, sweep_discovery
 from rust_cleanup.active_build import ProcActiveBuildDetector
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.statsd_endpoint import STATSD_ENDPOINT_VARIABLE
@@ -23,7 +23,7 @@ from rust_cleanup.statsd_endpoint import STATSD_ENDPOINT_VARIABLE
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-    from rust_cleanup import CleanupOutcome, CleanupRun
+    from rust_cleanup import CleanupOutcome
 
 pytestmark = pytest.mark.usefixtures("isolate_xdg")
 
@@ -103,7 +103,7 @@ def test_selected_root_cannot_be_redirected_to_home(
     link = home / relative.parts[0]
     outside = make_target(home.joinpath(*relative.parts[1:]) / "outside", "cold", 1)
     monkeypatch.delenv(STATSD_ENDPOINT_VARIABLE, raising=False)
-    real_sweep = cli.cleanup_scan_roots
+    real_sweep = cli.cleanup_selected_roots
     walked = _observe_walk(home, monkeypatch)
     refused = mock.Mock(return_value=False)
 
@@ -128,7 +128,7 @@ def test_selected_root_cannot_be_redirected_to_home(
         )
         return real_sweep(roots, private)
 
-    monkeypatch.setattr(cli, "cleanup_scan_roots", substitute)
+    monkeypatch.setattr(cli, "cleanup_selected_roots", substitute)
     status = cli.main(_arguments(home, selection[0], root))
     errors = capsys.readouterr().err
     _check_origin(errors, selection[0])
@@ -307,3 +307,14 @@ def test_each_lease_rechecks_the_restored_name(
             assert contents(actual) == original, change
             move.restore()
         _assert_removed(initial, initial.sweep(registry))
+
+
+def test_direct_caller_can_select_an_alias(tmp_path: Path) -> None:
+    """Resolve a stable direct alias while leaving an empty selection empty."""
+    directory = tmp_path / "work"
+    directory.mkdir()
+    alias = tmp_path / "alias"
+    alias.symlink_to(directory)
+    run = CleanupRun(dry_run=True, active_build_detector=InactiveBuilds())
+    assert sweep.cleanup_scan_roots((alias,), run).roots == (directory,), alias
+    assert not sweep.cleanup_scan_roots((), run).roots, "empty selection widened"
