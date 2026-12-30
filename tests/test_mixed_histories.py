@@ -23,6 +23,7 @@ if typ.TYPE_CHECKING:
     from test_mixed_policy import Readings
 
     from rust_cleanup import CleanupOutcome
+    from rust_cleanup.diagnostics import FilesystemDiagnostics
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -125,6 +126,16 @@ class Step:
         initial = self.readings[0]
         assert diag.recovery_unavailable == (initial is None), diag
         mutated = not preview and initial is not None
+        self._check_effects(outcome, diag, mutated=mutated)
+        if mutated and self.entry.ending not in {"lost", "lost-late"}:
+            assert initial is not None, self.readings
+            self.volume.committed.append(initial)
+        assert history.saved(mount) == self.volume.saved, history
+
+    def _check_effects(
+        self, outcome: CleanupOutcome, diag: FilesystemDiagnostics, *, mutated: bool
+    ) -> None:
+        """Compare whole and partial effects with the delivered records."""
         assert self.whole.exists() != mutated, diag
         group_attempted = mutated and (
             self.expected is Mode.NORMAL or self.entry.ending not in {"early", "lost"}
@@ -134,10 +145,6 @@ class Step:
         assert len(records) == int(mutated), records
         if records:
             assert (records[0].state == "completed") == group_attempted, records
-        if mutated and self.entry.ending not in {"lost", "lost-late"}:
-            assert initial is not None, self.readings
-            self.volume.committed.append(initial)
-        assert history.saved(mount) == self.volume.saved, history
 
 
 type Turn = tuple[bool, Input, Input]
@@ -173,15 +180,22 @@ def _turn(turn: Turn, volumes: tuple[Volume, Volume], index: int) -> None:
         ),
     )
     result = cleanup_scan_roots(tuple(s.scope for s in steps), run)
+    _check_result(result, history, steps, preview=preview)
+    if preview:
+        assert stamp(path) == before, path
+    for step in steps:
+        step.check(result, history, preview=preview)
+
+
+def _check_result(
+    result: CleanupOutcome, history: History, steps: list[Step], *, preview: bool
+) -> None:
+    """Require a complete result and exact usage consumption across both volumes."""
     assert len(result.filesystems) == 2, result
     assert result.unresolved_pressure == (
         not preview and any(s.unresolved for s in steps)
     ), result
     assert not any(history.streams.values()), history
-    if preview:
-        assert stamp(path) == before, path
-    for step in steps:
-        step.check(result, history, preview=preview)
 
 
 @settings(max_examples=12, deadline=None)
