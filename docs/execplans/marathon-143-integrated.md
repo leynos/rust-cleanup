@@ -44,3 +44,36 @@ Use the existing observer and inventory fixtures. New helpers require a
 demonstrated gap and a documented bounded purpose. Use leased evidence, stop
 the affected lane on ownership or capacity loss and never release a different
 worker's lease or delete a real build tree.
+
+## Review 8211895628
+
+Check both original claims at the process observation itself. A veto can
+precede any member removal. Observe the production holders without taking an
+extra lease. Bind the original device and inode pairs before each group,
+require shared contention and exclusive profile states at the snapshot, and
+require independent reacquisition of those same identities after unwinding.
+Replace an original lock in each class to challenge the release oracle. Do not
+count a new name as release of its predecessor.
+
+Keep the opening enumeration separate from each full target, profile, layout
+and hash identity. Count factory calls, attempted and returned snapshots,
+process table listings and attempted and returned entry reads separately.
+Introduce the process after every expected first output has disappeared. The
+second group must survive with the active-build reason. In a separate
+no-process control both groups must progress. Fail process-root and individual
+entry reads independently and verify conservative preservation. Distinguish a
+completed detector reporting uncertainty from successful process inspection.
+
+Run the PR138 absolute and duplicate controls in their own dry-run forest. For
+this mutating two-target fixture also pin ordinary inventory calls and
+directory listing counts independent of the quiet comparator. Seed an extra
+walk common to both reports. Both unplaced-event controls must continue to
+refuse otherwise equal counts. Require dropped key, count, inventory and audit
+checks to fail while the physical protection assertion still passes.
+
+Keep cancellation identity, adapter restoration, child deadlines, event and
+path bounds, filtered options, private base temporary directory and parent
+sentinel checks. Verify exact source digests, child origins and qualified PR137
+and PR138 ancestry before accepting PR139. Rehearsal results are provisional. A
+timeout, capacity loss or missing original claim cannot earn a passing
+observation.
