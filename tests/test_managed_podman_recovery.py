@@ -4,10 +4,10 @@ import contextlib
 import datetime as dt
 import errno
 import fcntl
-import functools
 import os
 import stat
 import typing as typ
+from functools import partial
 
 import managed_podman_journal as journal
 import pytest
@@ -46,10 +46,7 @@ class SyncCase(typ.NamedTuple):
     ],
 )
 def test_failed_record_sync_never_returns_admission_authority(
-    task: Path,
-    intent: dict,
-    monkeypatch: pytest.MonkeyPatch,
-    case: SyncCase,
+    task: Path, intent: dict, monkeypatch: pytest.MonkeyPatch, case: SyncCase
 ) -> None:
     """Actual owned metadata writes cannot skip file or containing-directory sync."""
     if case.recovery:
@@ -87,11 +84,9 @@ def test_failed_record_sync_never_returns_admission_authority(
 
         monkeypatch.setattr(os, "fsync", sync)
         action = (
-            functools.partial(owned.begin, intent)
+            partial(owned.begin, intent)
             if case.record == "intent"
-            else functools.partial(
-                owned.retired, TOKEN, OBJECT, absent=True, quiescent=True
-            )
+            else partial(owned.retired, TOKEN, OBJECT, absent=True, quiescent=True)
         )
         with pytest.raises(case.failure, match="injected record sync"):
             action()
@@ -113,7 +108,7 @@ def test_failed_record_sync_never_returns_admission_authority(
             assert not owned.pending(), "fresh confirmation did not retire the attempt"
 
 
-@pytest.mark.parametrize("when", ["empty", "before", "history"])
+@pytest.mark.parametrize("when", ["empty", "before", "history", "validated"])
 def test_clock_expiry_while_held_refuses_new_work(
     task: Path, intent: dict, monkeypatch: pytest.MonkeyPatch, when: str
 ) -> None:
@@ -125,28 +120,35 @@ def test_clock_expiry_while_held_refuses_new_work(
             owned.created(TOKEN, OBJECT)
             owned.retired(TOKEN, OBJECT, absent=True, quiescent=True)
         assert not owned.pending(), "the history was not valid and resolved"
+        if when in {"empty", "before"}:
+            instant[0] += dt.timedelta(days=3)
         if when == "history":
-            scan = os.scandir
+            enumerate_directory = os.scandir
 
             @contextlib.contextmanager
-            def timed_scan(
-                path: Path,
-            ) -> cabc.Generator[cabc.Iterator[os.DirEntry[str]]]:
-                """Expire the lease at the end of real directory enumeration.
+            def scan(path: Path) -> cabc.Generator[cabc.Iterator[os.DirEntry[str]]]:
+                """Expire the lease after enumeration.
 
                 Yields
                 ------
                 Iterator
-                    The unmodified entries from the filesystem.
+                    The original directory entries.
                 """
-                with scan(path) as entries:
+                with enumerate_directory(path) as entries:
                     yield entries
                 if path == task:
                     instant[0] = NOW + dt.timedelta(days=3)
 
-            monkeypatch.setattr(os, "scandir", timed_scan)
-        else:
-            instant[0] += dt.timedelta(days=3)
+            monkeypatch.setattr(os, "scandir", scan)
+        if when == "validated":
+            validate = journal.contract.retirement
+
+            def checked(value: dict, original: dict) -> None:
+                """Expire the lease only after the real retirement check."""
+                validate(value, original)
+                instant[0] += dt.timedelta(days=3)
+
+            monkeypatch.setattr(journal.contract, "retirement", checked)
         with pytest.raises(ValueError, match="expired"):
             owned.begin(_another(intent))
         assert not (task / ("f" * 32)).exists(), "expired admission published an intent"
