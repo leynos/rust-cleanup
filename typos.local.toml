@@ -14,6 +14,9 @@ accepted = []
 ignore = [
   # Exact generated matrix case ID; its embedded letters are not prose.
   '\b68afe55c9420\b',
+  # Exact pytest-truncated directory names in the traversal receipt.
+  '(?m)^      "case": "test_actual_incomplete_discove0",$',
+  '(?m)^      "case": "test_actual_incomplete_discove1",$',
   # Three exact Cargo unit identifiers in the installed recovery receipt.
   '(?m)^          "unit": "probe-(3a7653ba95fb89d6|6dffeb711c8ca8ba|ad4dbe33bd60204a)"$',
   # The builder's cold fallback lacks the live dictionary's allowances for

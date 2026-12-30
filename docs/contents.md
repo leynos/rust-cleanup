@@ -81,6 +81,9 @@ engineering references.
 - [Concurrent Cargo qualification programme](design/concurrent-cargo-qualification-programme.md)
   records the remaining 4.2.2 work and the boundaries of its stack slices.
 
+- [Traversal phase qualification](design/traversal-phase-observer-2026-12-28.md)
+  records independent discovery, whole-recheck and fallback controls.
+
 ## Engineering practice
 
 - [Refreshed producer companion acceptance](design/current-producer-custody-2026-12-28.md)

@@ -165,3 +165,13 @@ and real guarded removal. `tests/test_phase_observer.py` checks its full-key
 reports and independent controls; `tests/test_phase_observer_properties.py`
 generates bounded bookkeeping histories. These modules are test-only and do not
 supply production eligibility, telemetry or native-host evidence.
+
+The traversal extension keeps `traversal_observer` separate from the independent
+`traversal_contract` oracle. `traversal_child` owns the fixed isolated
+`traversal_probe`; `traversal_fixtures` owns baseline evidence and
+`traversal_inputs` binds explicit fixture ports. `traversal_schedule` and
+`traversal_veto` execute ordinary and shared-unit histories. The six
+`test_traversal_*` suites qualify attribution, child lifetime, mode/fault
+matrices, raw correspondence and bounded context histories. Captured adapter
+controls also check parent state before its enclosing scope exits. These are
+test-only modules, with the reuse policy documented in the developers' guide.

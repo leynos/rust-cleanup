@@ -2093,3 +2093,63 @@ uncertain evidence. Neither permits progress on the second group. The ordinary
 legacy fixture lists 60 directories counting repeats and the per-unit fixture
 lists 49. Review changes against the separate inventory and admission controls
 before updating those totals.
+
+`traversal_observer` extends the phase observer for discovery, fallback
+surveys, provenance enrolment and whole-target rechecks. Its reuse scope is
+source qualification and later workload measurement only. Captured selectors
+and real guards/remover remain unchanged; fixture inputs bind process and mount
+evidence explicitly, including group-stage inspection. Full group keys include
+layout, so hashes never cross grammars. `traversal_contract` supplies
+independently declared call counts, path envelopes, lineage and interval
+oracles. Equivalent fresh quiet fixtures check the raw listing series and
+physical outcomes.
+
+The fixed traversal child has a private session, bounded immutable report and
+terminal output sent to DEVNULL. Its deadline signals only its unreaped owned
+group, then reaps and independently checks absence. Unknown retirement retains
+all evidence. This narrow driver is necessary because the existing Cuprum
+boundary cannot create that private session; it is not a generic process port.
+The probe runs Python and Git against owned fixtures, never native Cargo.
+Synthetic process tables, generation facts and mount evidence establish no
+native filesystem, managed writer, throughput or peak-memory qualification.
+
+The traversal duplication exceptions retain independent schedule state
+machines: the existing phase Case makes a process appear after confirmed group
+removal, while Veto first proves a selectable sibling and freezes whole
+selection before introducing activity. Both already reuse inert_sweep and real
+guards; sharing their state transitions would couple distinct oracles. Other
+exceptions name import-only or single observation/control statements, including
+irreversible child-only audit-hook installation. No production algorithm or
+duplication threshold is exempted. Inputs parses its two mode fields once
+rather than duplicating that operation.
+
+The correspondence comparator reads raw events, preserving each directory's
+chronological listdir/scandir history. Only the owned case root and complete
+certified holding-name components normalize. Cross-directory enumeration may
+interleave; observed scope intervals independently impose the planned phase
+order. Signed raw deltas retain removals and additions, and the extra inventory
+control requires every change within its one selected target. A whole activity
+inventory must keep the same target as every enclosing whole scope.
+
+The two independent real-row placement and ancestor controls retain explicit
+raw/physical invariance assertions. Their considered duplication exception
+names both functions; the shared run_probe and actual contract already provide
+the meaningful common execution boundary. No assertion-only helper hides the
+negative evidence.
+
+The traversal nested-adapter controls keep their Boundary/Call metadata,
+signature-bound argument shapes and identity oracle local to their test module.
+They describe captured source signatures and are not new production ports. The
+expected-phase model in the property module is independent of observer state. A
+considered single-line duplication exception retains the separate cardinality
+assertions for adapter delegation and the feasible-pair universe; no threshold
+changes.
+
+For traversal qualification the child imports from the pytest project root. The
+driver compares the resolved locations and source digests of its declared
+observers and production modules with that checkout before accepting a row. An
+editable installation from a neighbouring worktree invalidates the result if
+its files were loaded. The enrolment adapter records only the answers delivered
+at the enrolment site. The schedule predicts those answers from the three
+original targets before cleanup. These checks apply to the private source
+fixture. The separate phase probe retains the held-claim witness.

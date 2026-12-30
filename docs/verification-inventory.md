@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 121 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 123 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -21,6 +21,8 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `reclamation_delivery_properties`: `terminal_history_is_unique_and_bounded`                           | Ordered failed-record keys retain at most the declared limit; every repeated or overflowing delivery stays uncertain                    | Pure records, 0–24 deliveries over 8 keys and limits 1–8; no filesystem or actual removal claim                        |
 | `reclamation_delivery_properties`: `only_a_full_physical_prefix_can_qualify_completion`               | Only a complete independently checked physical member prefix can qualify a forged completed delivery                                    | Both certified fixture layouts and 0–10 removal positions; no native Cargo or race theorem                             |
 | `reclamation_effects`: `failed_unlinks_never_count_as_completed_groups`                               | Every generated failure position leaves exactly the confirmed physical prefix and supplies no completed-group time                      | Two fixed layouts; at most ten owned members; no concurrent replacement or native Cargo                                |
+| `traversal_correspondence`: `signed_raw_delta_matches_independent_list_counts`                        | Signed raw event/path deltas equal independent list counts and reverse with opposite sign                                               | Two lists of at most twelve events, two event kinds and three relative paths; no OS or unknown-path proof              |
+| `traversal_observer_properties`: `nested_lineage_and_intervals_survive_every_bounded_unwind`          | Context lineage, raw intervals, intermediate parent phase/stack and original error identity match an independent event schedule         | One to six nested phases, return/error/cancellation; synthetic events only, no OS lifetime proof                       |
 | `phase_observer_properties`: `nested_histories_restore_phase_and_keep_exact_placement`                | Every note and synthetic audit intent belongs to its full-key nested phase; raised bodies restore previous phase and exception identity | At most 12 nested scopes, six key identities and two event domains; synthetic bookkeeping, not native audit evidence   |
 | `phase_observer_properties`: `event_boundary_refuses_before_publishing_a_partial_operation`           | Near-limit note/audit histories retain exactly the accepted operation and placement counts                                              | Initial counts within two of the 20,000-event bound and up to five operations; synthetic prefix state                  |
 | `phase_observer_properties`: `path_boundary_retains_one_listing_or_refuses_before_placement`          | The length boundary accepts one placed event or refuses without partial listing state                                                   | Synthetic absolute paths of 4,095–4,097 characters; no native filesystem path-limit claim                              |
