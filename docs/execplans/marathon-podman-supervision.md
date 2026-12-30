@@ -193,3 +193,39 @@ immediately after starting the peer. Reuse this only in local probe tests. The
 capacity fixture redirects the mount root and retains the production worker
 reader. The focused worker, channel and limit suites passed 55 tests. These
 tests cannot establish real delegation or retirement.
+
+## Original handle amendment after assessment 8212097234
+
+The three hosted checks passed at 9572027f, including
+[CI](https://github.com/leynos/rust-cleanup/actions/runs/52687259103), [Act](https://github.com/leynos/rust-cleanup/actions/runs/52687259162)
+and
+[installed recovery](https://github.com/leynos/rust-cleanup/actions/runs/52687259204).
+Whole-plan review found that retaining descriptor numbers and checking scope
+directory identities did not exclude descriptor reuse. Keep EP-S3 open. Under
+standing plan revision authority add at most 180 further code lines in the
+existing modules and one optional test module for this repair. No engine or
+command authority changes. Preserve the original per-file limit.
+
+- [ ] EP-S7. Bind each live worker pidfd and events descriptor at initial
+  acquisition. Use a private, controller-owned Linux epoll instance. As
+  documented in [epoll(7)](https://man7.org/linux/man-pages/man7/epoll.7.html),
+  the registration key includes both the descriptor number and its open file
+  description. A modification of that registration must succeed before release,
+  retirement or cancellation. Check the original descriptor sequence too. Treat
+  a lost registration or unsupported descriptor as refusal. Keep the poller
+  under the same exit stack as the original handles. This assumes exclusive
+  ownership during each check and operation. No protection against arbitrary
+  concurrent descriptor manipulation is claimed.
+- [ ] EP-S8. Replace an owned pidfd or events descriptor at its original number
+  in a private child fixture. Require pending intent and no publication. Check
+  cancellation through a recording double so no substitute receives a signal.
+  Preserve ordinary positive retirement, child teardown and session exclusion.
+  Replace earlier integer-only doubles with owned pollable test handles.
+  Recheck the focused suite, seven gates and CodeScene as in EP-S3. Reassess
+  the joined inspection successor separately.
+
+A preliminary local experiment registered a self pidfd and an eventfd in
+separate pollers. Modifying the registration succeeded initially and after
+restoring the same description. A different description at the same number
+failed even with an original duplicate still open. This does not qualify a
+native cgroup or service.
