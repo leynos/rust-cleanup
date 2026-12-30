@@ -1618,6 +1618,10 @@ feature, package dependency, or production configuration change.
 
 ### 11.9. Verification and acceptance gates
 
+The [pending custody record](design/combined-custody-2026-12-30.md) adds the
+pending-link veto and repeats installed recovery. Managed writer lifetime
+requires a separate concurrent witness.
+
 The [interaction receipt](design/combined-matrix-2026-12-30.md) separates
 prepared inputs from witnessed execution. Preserve this distinction when adding
 a refusal or a new custody state.

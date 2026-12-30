@@ -5,6 +5,9 @@ engineering references.
 
 ## Project guides
 
+- [Pending custody evidence](design/combined-custody-2026-12-30.md) records
+  the joined matrix and the new installed recovery trials.
+
 - [Combined policy evidence](design/combined-matrix-2026-12-30.md) records
   reachable pairs and the limits of the serial qualification.
 

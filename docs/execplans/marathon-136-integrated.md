@@ -98,3 +98,11 @@ the existing lease protection reason. The shared mapping gives unknown for an
 acquired status with a missing or wrong holder. Retain the dedicated fenced,
 busy, unknown and both invalid acquisition tests. A named expected order keeps
 the full ordering assertion within the module limit.
+
+## Joined candidate
+
+The [joined receipt](../design/combined-custody-2026-12-30.md) records the
+local EP-C2 controls and the serial portion of EP-C3 at 6c7bb26d. The first
+lint run rejected the oversized test module. The next seven gates passed. Keep
+hosted review and managed acceptance separate. No service or account fixture
+ran in this lane.
