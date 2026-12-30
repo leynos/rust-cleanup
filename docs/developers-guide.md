@@ -268,10 +268,7 @@ contention, or why importing `CompletedProcess` is harmless.
 
 `tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
 `rust_cleanup.artefact_contracts`, which only its tests call until roadmap
-tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `revalidate` in
-`rust_cleanup.group_relisting` and `remove_group` in
-`rust_cleanup.group_removal`, which only tests call until the composition of
-roadmap task 3.1.2 does; remove those entries then. It also records `_fields_`,
+tasks 2.2.2 and 3.2.2 do. Remove that entry then. It also records `_fields_`,
 which `ctypes` reads from a structure's class body to define its layout.
 `df12-skylos prune` lists entries that no longer hide anything, and
 `df12-skylos prune --write` removes them.
@@ -442,9 +439,10 @@ adapters implement them, and `sweep.py` composes both through `CleanupRun`.
 Tests script the ports instead of patching module attributes.
 
 - `profile_guard`, `revalidate`, and `remove_group` are adapters, not ports:
-  each is written against the system calls. Roadmap 3.1.2 puts the port above
-  them, in `AttemptPorts`, and scripts it there. An adapter's own tests inject
-  faults at the system calls and their thin wrappers, by patching `os` and
+  each is written against system calls. `AttemptPorts` in `group_attempt.py`
+  supplies the port above them. The tests in `tests/attempt_world.py` script
+  that port. Adapter tests inject faults at the system calls and their thin
+  wrappers by patching `os` and `fcntl`, and supply a mount table by path.
   `fcntl`. An optional `mount_source` callable supplies fresh mountinfo bytes
   per guard acquisition; the default reads the live kernel table. This adapter
   evidence seam is not a user option. The pure `profile_guard_mounts` decision
@@ -496,15 +494,23 @@ Tests script the ports instead of patching module attributes.
   and stops at the first `filesystem_decision` start event. A missing event
   fails the measurement.
 - `runs_within` (`running_programs.py`) says whether a process's executable
-  lies below a directory, under ADR 001 A6. Compare the returned `Observation`
-  as a named value. Check absolute argument text before resolving aliases. A
-  missing executable can still be named. Other resolution errors produce
-  `UNKNOWN`. Always compare observations explicitly. Both `MATCH` and `UNKNOWN`
-  preserve the target. Only `NO_MATCH` permits further checks. All three enum
-  members are truthy. This query supplies no lock. Nothing calls it yet.
-  `tests/test_unreached_modules.py` follows the imports of every console entry
-  point and fails if one reaches it. Name there each module built ahead of its
-  first caller.
+  lies below a directory, under ADR 001 A6. Only the group attempt calls it.
+  Its private default adapter compares the returned `Observation` explicitly.
+  Test the absolute argument before resolving aliases. Only a missing name
+  permits incomplete resolution. Other errors yield `UNKNOWN`. Both `MATCH` and
+  `UNKNOWN` preserve the target. Only `NO_MATCH` permits further checks. All
+  three enum members are truthy. This query supplies no lock. Keep the Boolean
+  projection local to the attempt port. `tests/test_unreached_modules.py`
+  follows the imports of every console entry point and fails if one reaches it.
+  Name there each module built ahead of its first caller.
+- `attempt_group` (`group_attempt.py`) attempts one planned group and says what
+  its outcome stops: nothing, the profile, or the target, by Table 2 of the
+  3.1.2 plan. Its `AttemptPorts` default to the production guard, second
+  listing, remover, and running-program check, so a caller gives the target
+  checks, the invocation, and where records go. Locks that cannot be read count
+  as changed, and a remover's `inventory-unavailable` is judged like any other
+  refusal: the group alone stops when nothing went, the locks are current, and
+  it lists again as checked.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
@@ -743,6 +749,14 @@ another device, and leaves closing to the caller's list. It creates nothing and
 checks no owner or permission: a private per-user directory stays with
 `private_directory.open_private_directory`. The single-level `dir_fd` opens of
 the lease and provenance modules need none of this.
+
+Only `attempt_group` uses the private `_Progress` record. It keeps the member
+list and remembers entry into removal through guard release. On unexpected
+exit, discard the last remaining name. The original parent handles have closed
+and a lookup by name could see a replacement. If a failed operation already
+popped its name, this rule can omit an earlier successful removal. Use the
+failed disposition to trigger a usage reread even when both the confirmed
+member count and affected retained-target count are zero.
 
 `lease_lock.close_all(descriptors)` closes each number once with
 `os.closerange`, ignoring errors, and empties the caller's list, all in one
@@ -1323,14 +1337,22 @@ workers, reap their fixed orphan explicitly, and use original pidfds for final
 fixture recovery. They are separate from real Cargo and from
 Buildlimits-managed concurrent acceptance.
 
+The unlocked-build gate in `held_process` retains each session leader until the
+single group stop. Its private reader drains the merged stream while the gate
+is held and retains at most 4096 bytes. Nested clean and build commands reuse
+the crate launch environment, check the existing signal disposition, and refuse
+truncated output. Each owns a separate group. A successful exit and a closed
+pipe cannot establish descendant retirement. The isolated driver checks a
+nested descendant that closes its pipe before teardown.
+
 The waiting-build caller owns teardown from process creation through lock
 release and communication. Its private `cargo_witness_waiting_cases` adapter
 reuses the existing group driver while substituting only launch/observation
-ports. This is confined to the waiting-case failure histories, rather than a
-new process supervisor. Its real harmless pipe holders must be killed and the
-leader reaped before the driver's separate original-pidfd fallback runs. A
-missing retirement receipt fails the witness; outer worker reaping alone proves
-no nested retirement. Real Cargo remains a separate hosted witness.
+ports. The same driver also exercises the nested command. Its real harmless
+pipe holders must be killed and the leader reaped before the driver's separate
+original-pidfd fallback runs. A missing retirement receipt fails the witness;
+outer worker reaping alone proves no nested retirement. Real Cargo remains a
+separate hosted witness.
 
 The fixed descriptor and Cargo-group OS witnesses share `bounded_worker` for
 the outer multiprocessing deadline, pipe ownership and direct-child reaping. A

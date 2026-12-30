@@ -12,6 +12,7 @@ on:
       - rust_cleanup/anchored.py
       - rust_cleanup/artefact_*.py
       - rust_cleanup/atime_mounts.py
+      - rust_cleanup/group_attempt.py
       - rust_cleanup/group_relisting.py
       - rust_cleanup/group_removal.py
       - rust_cleanup/group_surroundings.py
@@ -21,6 +22,8 @@ on:
       - rust_cleanup/holding.py
       - rust_cleanup/mount_table.py
       - rust_cleanup/profile_guard*.py
+      - tests/attempt_support.py
+      - tests/held_process.py
       - tests/cargo_witness_*.py
       - tests/cargo_removal_support.py
       - tests/group_removal_support.py

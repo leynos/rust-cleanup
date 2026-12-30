@@ -106,14 +106,16 @@ def _assert_failure(
         assert actual is original, "teardown replaced the original error"
 
 
-@pytest.mark.parametrize("fault", ["observation", "timeout"])
+@pytest.mark.parametrize("fault", ["observation", "timeout", "nested"])
 def test_real_waiting_failure_retires_descendant_before_fallback(fault: str) -> None:
     """Actual owned pipe holders die by SIGKILL before independent fixture cleanup."""
     evidence = run_worker(cases.run, seconds=12, arguments=(fault,))
     assert isinstance(evidence, dict), "the worker returned no retirement receipt"
     receipt = typ.cast("dict[str, object]", evidence)
     expected = "ValueError" if fault == "observation" else "TimeoutExpired"
-    assert receipt.get("error") == expected, "the intended fault was not reached"
+    assert receipt.get("error") == (None if fault == "nested" else expected), (
+        "the intended fault was not reached"
+    )
     assert receipt["caller_reaped_leader"], "caller left its original leader unreaped"
     assert receipt["caller_closed_pipes"], "caller left its owned pipes open"
     assert receipt["caller_killed_descendant"], "caller did not kill its pipe holder"

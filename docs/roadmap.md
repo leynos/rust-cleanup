@@ -323,6 +323,9 @@ design-doc.md §§11.5–11.9.
   - Success: a mixed-age fixture loses a cold whole target and only the old
     group inside a recent retained target. A busy target is preserved, and an
     invalidated whole-target operation never gains a fallback descendant plan.
+  - Requirement, from 3.1.2: a group too large to check within the hold time
+    does not keep younger groups of its profile from being cleaned in every
+    run. 4.2.2 measures whether such groups occur.
 - [ ] 3.2.2. Extend human summaries, bounded events, and result projections with
   separate group and member outcomes.
   - Requires 3.2.1.

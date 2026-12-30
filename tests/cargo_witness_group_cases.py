@@ -26,10 +26,13 @@ _CHILD = """
 import os, signal, sys, time
 signal.signal(signal.SIGALRM, signal.SIG_DFL)
 signal.alarm(6)
-if sys.argv[1] in ('pipe', 'interrupt'):
+if sys.argv[1] in ('pipe', 'interrupt', 'closed'):
     leaf = os.fork()
     if leaf == 0:
         signal.alarm(6)
+        if sys.argv[1] == 'closed':
+            os.close(1)
+            os.close(2)
         time.sleep(60)
     print(leaf, flush=True)
 else:

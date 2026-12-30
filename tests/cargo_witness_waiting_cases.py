@@ -13,6 +13,7 @@ import cargo_witness_group_cases as groups
 import cargo_witness_process as fixture
 import cargo_witness_support as support
 import test_cargo_witness_running as waiting
+from held_process import nested
 
 from rust_cleanup.reclaim import BuildStatus
 
@@ -77,24 +78,11 @@ def run(connection: Connection, fault: str) -> None:
     def exercise(process: subprocess.Popen[bytes], _case: str, receipt: dict) -> None:
         """Call the repaired witness and observe outcomes before fallback."""
         fixture.wait_exited(process, 2)
-        observation = mock.Mock(return_value=(True, b"waiting"))
-        if fault == "observation":
-            observation.configure_mock(side_effect=ValueError("observation failed"))
-        with (
-            arranged(process, Path.cwd(), observation),
-            mock.patch.object(support, "DEADLINE_SECONDS", 0.05),
-        ):
-            try:
-                waiting.test_the_detector_sees_a_build_that_waits_for_held_locks({
-                    "cargo": "owned-python"
-                })
-            except (ValueError, subprocess.TimeoutExpired) as error:
-                receipt["error"] = type(error).__name__
+        stream = process.stdout
+        _invoke_case(process, fault, receipt)
         receipt["caller_reaped_leader"] = process.returncode is not None
         # The fixed driver owns one merged output pipe and no input pipe.
-        receipt["caller_closed_pipes"] = (
-            process.stdout is not None and process.stdout.closed
-        )
+        receipt["caller_closed_pipes"] = stream is not None and stream.closed
         deadline = time.monotonic() + 1
         while (
             outcome := os.waitid(
@@ -112,4 +100,23 @@ def run(connection: Connection, fault: str) -> None:
         mock.patch.object(groups, "_leaf", leaf),
         mock.patch.object(groups, "_exercise", exercise),
     ):
-        groups.run(connection, "pipe")
+        groups.run(connection, "closed" if fault == "nested" else "pipe")
+
+
+def _invoke_case(process: subprocess.Popen[bytes], fault: str, receipt: dict) -> None:
+    """Drive a nested command or the original waiting case."""
+    if fault == "nested":
+        crate = mock.Mock(path=Path.cwd(), _launch=mock.Mock(return_value=process))
+        nested(crate, "clean")
+    else:
+        observation = mock.Mock(return_value=(True, b"waiting"))
+        if fault == "observation":
+            observation.configure_mock(side_effect=ValueError("observation failed"))
+        with (
+            arranged(process, Path.cwd(), observation),
+            mock.patch.object(support, "DEADLINE_SECONDS", 0.05),
+        ):
+            try:
+                invoke()
+            except (ValueError, subprocess.TimeoutExpired) as error:
+                receipt["error"] = type(error).__name__

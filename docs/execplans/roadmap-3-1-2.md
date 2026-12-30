@@ -6,15 +6,12 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: APPROVED (2026-12-26, at `13fa6bc`, with Q1 to Q6 answered and seven
-corrections, all recorded below). `EP-M1` and the first part of `EP-M2` are
-done; the group attempt is not yet written.
+corrections, all recorded below). `EP-M1` and `EP-M2` are done; `EP-M3` and
+`EP-M4` are not started.
 
-Original branch: `roadmap-3-1-2`. It was cut from `20d3b76` and moved on
-2026-12-26 onto `33fca88`, the accepted end of 3.1.1's `EP-M1` (old head
-`1a425b3`), later onto `21a7e64`, and on 2026-12-27 onto the head of 3.1.1's
-third part (`b1ac266`), the original boundary. It will be replayed again as the
-layers below merge: 3.1.1 and, below it, tasks 2.2.2 and 1.3.5, which the
-roadmap requires.
+Branch: `marathon-3-1-2-attempt`, based on `ef20ea58` (PR #123). The original
+first two layers were `919339a3` and `a8b954cb`, based on `b1ac266`. Their work
+is carried onto the published guard at `001a186e`.
 
 Roadmap item: `3.1.2` in `docs/roadmap.md`: "group revalidation and confined
 member removal with fingerprint metadata removed last".
@@ -57,7 +54,9 @@ universal guarantee for arbitrary concurrent moves.
 - The edits to 3.1.1's modules are none. A missing capability is asked of their
   owner.
 - No build-tree lease, batch, event, counter, or setting (3.2.1 and 3.2.2).
-- Every doubt preserves: an error before the first unlink gives `preserved`.
+- An exception before remover entry gives `preserved`. From remover entry
+  through guard release an exception gives `failed`, even before the first
+  confirmed unlink. A normal refusal follows Table 2.
 - At most 400 lines in a module and four parameters in a function. No new
   dependency. British English, Oxford spelling; no host, user, or private
   repository names.
@@ -91,7 +90,7 @@ for them. Steps 6 to 10 run under it.
    asked of a new classifier;
 5. take the profile guard, without waiting;
 6. a fresh process inspection of the target;
-7. running programs of the profile (Q4);
+7. running programs of the target (Q4, amended 2026-12-27);
 8. `revalidate`: the group listed again, its digest and last use equal to the
    plan's, still old enough, an eligible kind, no mount in the profile;
 9. the time spent so far (Q3);
@@ -129,13 +128,25 @@ come after the guard is held. Probed on 1.101.0 for how that Cargo was started
 | elsewhere, `--target-dir=` the project's | active    | yes    |
 
 *Table 1: What answers for an unlocked Cargo held in its build script. "Yes":
-the build script runs from the profile, so step 7 finds it.*
+the build script runs from below the target, so step 7 finds it.*
 
-Where step 6 says free, step 7 answers only while that Cargo runs a program
-from the profile; while it runs `rustc`, step 6 sees the compiler's working
-directory. Between the two jobs neither sees it. That Cargo takes, in effect,
-no lock, so ADR 001 A3's promise is what bounds the harm: a later build
-recovers.
+**Step 7 asks of the whole target** (2026-12-27, after an independent review).
+A build for a triple runs its build script from `debug` while it writes
+`<triple>/debug`. Asked of the profile, step 7 missed it: with real Cargo
+1.100.1, started with a joined manifest path and `--target`, a unit of
+`<triple>/debug` was removed under it. The real-Cargo witness has such a case
+for the host's own triple, and `test_group_attempt_built.py` one that needs no
+Cargo.
+
+**What `INV-unlocked` does not cover.** Neither step sees an unlocked Cargo
+that the detector cannot place, at a moment when no program of the target runs.
+Probed on 1.100.1 (2026-12-27, `uncovered_probe.py` in the scratch directory),
+the first Cargo started elsewhere with a joined manifest path. Held inside
+`rustc`, it was seen through the compiler, with the target inside the workspace
+and outside it. Held while its only other process had `/` for a working
+directory and named neither workspace nor target, it was not, and a unit was
+removed under it. That Cargo takes, in effect, no lock, so ADR 001 A3's promise
+is what bounds the harm: the probe's later build succeeded.
 
 The whole-target checks of the Cargo lock probe and of target-wide activity are
 **not** run. The probe would see our own lock. The target's newest modification
@@ -164,35 +175,60 @@ fingerprint, so under the guard no admitted build reads one unseen.
 The attempt returns, with its record, what it stops: nothing, the profile, or
 the whole target. The batch (3.2.1) obeys it.
 
-| What happened                                               | Record      | Stops                 |
-| ----------------------------------------------------------- | ----------- | --------------------- |
-| guard `busy`, `unsupported`, or `unknown`                   | `preserved` | the profile           |
-| `revalidate` gives the group's own reason, locks current    | `preserved` | nothing               |
-| `revalidate` gives a mount, or the held locks have changed  | `preserved` | the profile           |
-| the target's identity, scope, evidence, or mount            | `preserved` | the target            |
-| the access-time class, asked afresh, is not usable          | `preserved` | the target            |
-| build inspection says active or uncertain                   | `preserved` | the target            |
-| a running program lies under the profile                    | `preserved` | the profile           |
-| step 9: checks and listing took too long, `batch-hold-time` | `preserved` | the profile           |
-| `remove_group` gives a reason and has removed nothing       | `preserved` | the profile           |
-| it gives a reason after a removal, `removal-failed` too     | `failed`    | the profile           |
-| an interrupt, `cancelled`; any other exception, the latter  | either      | the exception goes on |
+| What happened                                                                      | Record      | Stops                 |
+| ---------------------------------------------------------------------------------- | ----------- | --------------------- |
+| guard `busy`, `unsupported`, or `unknown`                                          | `preserved` | the profile           |
+| `revalidate` gives the group's own reason, locks current                           | `preserved` | nothing               |
+| `revalidate` gives a mount, or the locks have changed or cannot be read            | `preserved` | the profile           |
+| the target's identity, scope, evidence, or mount                                   | `preserved` | the target            |
+| the access-time class, asked afresh, is not usable                                 | `preserved` | the target            |
+| build inspection says active or uncertain                                          | `preserved` | the target            |
+| a running program lies under the target                                            | `preserved` | the target            |
+| step 9: checks and listing took too long, `batch-hold-time`                        | `preserved` | the profile           |
+| `remove_group` gives a reason, nothing removed, locks held, group still as checked | `preserved` | nothing               |
+| `remove_group` gives a reason, nothing removed, otherwise                          | `preserved` | the profile           |
+| it gives a reason after a removal, `removal-failed` too                            | `failed`    | the profile           |
+| an interrupt, `cancelled`; any other exception, the latter                         | either      | the exception goes on |
 
-*Table 2: A busy guard preserves at once; nothing waits or retries. A guard's
-answer is the profile's: a running build is about to use these groups, and A3
-ends work there.*
+*Table 2: An exception before entering removal preserves the group. From
+remover entry through guard release it yields a failed group, even with no
+confirmed removals. A busy guard preserves at once; nothing waits or retries. A
+guard's answer is the profile's: a running build is about to use these groups,
+and A3 ends work there.*
+
+A remover's `inventory-unavailable` has no row of its own (decided 2026-12-27,
+at the replay). It is judged as any refusal: a group with more directories than
+the process may open gives it on every run, so stopping the profile for it
+would keep every younger group for ever, and a read failure that is the
+profile's fails the second listing too and stops the profile.
 
 Where the profile or the target stops, its groups not attempted are recorded
-`preserved` with the reason that stopped it. A profile whose checks and listing
-take longer than `BATCH_MAX_HOLD_SECONDS` is therefore kept, after holding its
-locks once, and is reported as `batch-hold-time`; without the stop it would
-hold them that long for every group and remove nothing.
+`preserved` with the reason that stopped it. Some troubles of a whole profile
+stop nothing: a target's marker in a shared directory, or a mount table that
+cannot be read, reaches `revalidate` with the locks current. Each later group
+is then refused again, and a batch may pay a guard for each.
+
+`attempt_group` refuses a disposition whose state is not `planned` with
+`ValueError`, before anything is asked. A group that the batch cap withheld has
+to be planned again before it can be attempted. A profile whose checks and
+listing take longer than `BATCH_MAX_HOLD_SECONDS` is therefore kept, after
+holding its locks once, and is reported as `batch-hold-time`; without the stop
+it would hold them that long for every group and remove nothing.
+
+**Known limit: a group too large to check in time** (2026-12-27). If a group
+needs longer than `BATCH_MAX_HOLD_SECONDS` to check and is the oldest of its
+profile, every run attempts it first, keeps it, and stops the profile, so the
+younger groups are never cleaned. It only keeps too much, and needs one group
+with a very large listing or a very slow disk. It is for 3.2.1, which decides
+the order and the batch bounds; 4.2.2 measures whether it occurs.
 
 An interrupt or unexpected exception is never swallowed, but partial work is
 reported first (the `cancelled-batch` contract case): the attempt hands its
 record to `ports.record` on the way out and the exception propagates. Every
-attempt records exactly once, with `cancelled` for an interrupt and
-`removal-failed` for anything else.
+attempt records once, with `cancelled` for an interrupt and `removal-failed`
+for anything else. Two moments are not covered, and leave no record: a second
+interrupt while the first is being recorded, and one between the last check and
+the call that records. Closing either would risk two records.
 
 **The list of removed members.** The attempt owns it and passes it to
 `remove_group`, which appends a name, removes it, and only then takes the next;
@@ -204,16 +240,17 @@ remover's parent handles have closed before the caller handles the exception. A
 fresh-path lookup cannot confirm the uncertain entry if its original parent
 moved. The later attempt must retain the confirmed prefix, discard the
 uncertain final name from confirmed members, and report a potentially changed
-failed attempt even when no member is confirmed. An error before any append
-still preserves. The existing disposition format permits a failed record with
-no confirmed members. Qualify this correction in the group-attempt layer; do
-not infer removal from a missing replacement pathname.
+failed attempt even when no member is confirmed. Entry into removal marks the
+boundary, including before the first append. After a failed syscall pops a
+name, dropping the remaining tail can undercount an earlier successful removal.
+A zero affected-target count therefore cannot rule out a change. Reread usage
+on failure regardless of that count.
 
 ### Time under the guard
 
 A `cargo` started while we hold the guard waits for it. The bound is one group
 attempt: the next attempt takes the guard again, sees the waiting `cargo` in
-its inspection, and stops the profile. An attempt has no deadline once it has
+its inspection, and stops the target. An attempt has no deadline once it has
 unlinked, because abandoning it leaves a part-removed group (design §11.6).
 Before its first unlink it may be abandoned freely (step 9).
 
@@ -221,7 +258,11 @@ Measured for this plan (2026-12-26, 32 CPUs, load average about 40, about 400
 processes): one process inspection takes 0.05 s at the median of 20 and 0.14 s
 at worst. 3.1.1 will report the cost of one revalidation in a profile with
 20,000 names; EP-M2 reports the whole attempt. At 0.05 s an inspection, a 5 s
-batch holds at most about 100 groups, not 512 (Q1).
+batch holds at most about 100 groups, not 512 (Q1). `EP-M2`'s whole attempt,
+over 30 fresh one-unit targets with the host's inspection and the production
+guard, listing, and remover (406 processes, load average 8;
+`attempt_rate_probe.py`): 0.037 s at the median and 0.045 s at worst, so about
+130 small groups in 5 s. Large groups and busy hosts take longer.
 
 ### The order of removal, and each half-removed state
 
@@ -284,7 +325,9 @@ age limit less one day: Cargo read the fingerprints when it built, which under
 `stale_after = "1d"` that margin can be nothing.** Step 7 closes the common
 case.
 
-**Step 7.** `runs_within(directory, proc_root)` takes a directory and no
+**Step 7.** The attempt asks it of the target, so that a long-running program
+from any profile keeps every profile (2026-12-27; it keeps more, and that is
+accepted). `runs_within(directory, proc_root)` takes a directory and no
 artefact type, so that whole-target removal can use it later. It returns
 `MATCH` when a process's executable lies below the directory, compared by whole
 path components, so `debug-old` is not below `debug`. After an unlink the link
@@ -303,11 +346,12 @@ Limits, stated in A6 and later the users' guide: a process of any user that
 refuses and names itself relatively or falsely; one whose first argument is
 refused too, as under `hidepid=1`, where counting it would keep every directory
 for ever; one the table does not show, as under `hidepid=2` or 4; one in
-another mount namespace, which shows its own path; a program started after the
-check, since `exec` takes no lock; a script or a program elsewhere that only
-reads or loads files here; a hard link run from outside; and a process whose
-first thread has exited while others run. Any user can keep a directory by
-naming a process after it, which loses nothing.
+another mount namespace, which shows its own path; a program run through a bind
+mount, which shows another path; a program started after the check, since
+`exec` takes no lock; a script or a program elsewhere that only reads or loads
+files here; a hard link run from outside; and a process whose first thread has
+exited while others run. Any user can keep a directory by naming a process
+after it, which loses nothing.
 
 Cost measured on 2026-12-26 (load average 66, 32 CPUs, about 430 processes):
 reading every link takes 0.02 s at the median and 0.04 s at worst; the build
@@ -338,10 +382,10 @@ directory; built by its `EP-M2` to `EP-M4`:
 - `group_removal.remove_group(checked, completed)`, giving a
   `PreservationReason` or `None`. It appends each file's and directory's path,
   relative to the target, before removing it, and takes it off again on
-  `OSError`; so an empty list means nothing was removed. `None` means every
-  listed file is gone. Removal-operation errors yield `removal-failed`; failed
-  reads can yield `inventory-unavailable`, while gone/replaced paths yield
-  `revalidation-changed`. Other exceptions propagate.
+  `OSError`; only on normal return does an empty list rule out removal. `None`
+  means every listed file is gone. Removal-operation errors yield
+  `removal-failed`; failed reads can yield `inventory-unavailable`, while
+  gone/replaced paths yield `revalidation-changed`. Other exceptions propagate.
 - Neither takes a deadline or a cancellation argument.
 - `FileLockProbe` is never called under the guard.
 
@@ -360,12 +404,20 @@ def attempt_group(
 ```
 
 `planned` carries the group and its estimate; `identity` comes from the planned
-candidate, as `ArtefactGroup` holds none. `AttemptPorts` includes `record`,
-called once with each attempt's disposition. A `preserved` record has a reason
-and no members; a `failed` one may have no confirmed members after an uncertain
+candidate, as `ArtefactGroup` holds none. `AttemptPorts` holds `checks`,
+`invocation`, and `record`, called once with each attempt's disposition; the
+remover, clock, guard, second listing, running-program check, and classifier
+default to the production ones. The caller must hold the unit's lease and have
+applied the whole-target veto. A `preserved` record has a reason and no
+members; a `failed` one may have no confirmed members after an uncertain
 attempt.
 
 ## Tolerances (exception triggers)
+
+The 27 December handoff records a grant of 435 production lines across the
+first two layers. They use 434. The additional 25 lines cover the second
+listing after a refusal and the check for a program anywhere in the target. The
+earlier figures below record the original estimates.
 
 Net lines per milestone against its own base, excluding this file. History:
 2.1.2's first production figure doubled; 3.1.1's `EP-M1` came in under; test
@@ -383,6 +435,22 @@ limits around deletion have risen on every task.
 2026-12-26: `EP-M2` part 2 has its own test limit of 420 lines, set by the
 desk, because part 1's tests took 403 of the 600. Its real-Cargo witness
 modules have a separate limit of 140 lines. The desk's 20% rule holds for both.
+
+2026-12-26: the desk raised `EP-M2`'s production limit to 390 and part 2's test
+limit to 650. The attempt and the docstrings lint requires came to 280 lines,
+and testing it both over stand-in ports and against the production guard and
+second listing came to 648. The real-Cargo witness keeps its 140. The desk then
+set the test limit at 660, with the helper both built-target callers share,
+`tests/attempt_support.py`, counted in it. The case that exchanges the whole
+target, asked for after the desk read the module, took the tests past 660 under
+the desk's 20% rule. With the split the 400-line module limit forced
+(`tests/attempt_world.py`) and lint's assertion messages, part 2's tests are
+821 lines against 660, the real remover's case included: 29 past that rule. On
+2026-12-26 the desk granted 830 and had the hard-link built case kept. The
+replay onto `21a7e64` then added two built cases, 843 lines, within the 20%
+rule over 830. The duplication gate matched two import blocks, recorded as
+exceptions, and the running witness's wait-and-inspect block, which now has a
+helper.
 
 Stop and report when: a limit is reached; a witness disagrees with Table 3 or
 4; 3.1.1's interfaces cannot express Table 2; an existing assertion must
@@ -435,13 +503,18 @@ change; any command path would need the new code; a gate fails three times.
   times.
 - [x] (2026-12-27) Replayed onto `b1ac266` (old boundary `21a7e64`, old head
   `69d35a2`). 3.1.1's amendment takes A5, so this task's is A6.
-- [ ] `EP-M2`, part 2: the group attempt and its preservation cases, when
-  3.1.1's interfaces exist in code. With it: `INV-unlocked`, witnessed with
-  real Cargo on every certified row for each way of Table 1; `INV-atime`; and
-  the rows that name 3.1.2 in 3.1.1's list of where each of planning's reasons
-  to refuse is asked again. The witnesses assert the attempt's answer,
-  `active-build`, and not which step gave it, so that a mended detector changes
-  nothing.
+- [x] (2026-12-26) `EP-M2`, part 2: the group attempt, on 3.1.1's `EP-M4`,
+  with its `remove_group` as the remover. `INV-unlocked` is witnessed with real
+  Cargo (30 cases: six ways, five rows) and `INV-atime` has its case. Every
+  planted fault was caught three times in three, each after a passing control.
+  Of 3.1.1's "Where each of planning's refusals is asked again", the attempt
+  answers for active build (its process inspection) and the access-time class
+  (step 4). The row "lease held or unknown, whole target in unit" is not
+  answered here: the build-tree lease is 3.2.1's, around the attempts.
+- [x] (2026-12-27) `EP-M2` replayed onto `b1ac266` (old boundary `69d35a2`,
+  old head `a3647e2`) and brought up to 3.1.1 as finished: locks that cannot be
+  read count as changed, the remover's `inventory-unavailable` is placed, and
+  `atime-overlay` is divided with the other reasons.
 - [ ] `EP-M3` injected failures, later sweeps, and survival properties.
 - [ ] `EP-M4` real-Cargo stages, documents, roadmap.
 
@@ -482,11 +555,87 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
   fingerprint is whole.
 - **Q6.** Steps 1 to 4 run before the guard.
 
+- 2026-12-26, journeyman, `EP-M2` part 2. The attempt asks the four target
+  questions of `DeletionChecks`' ports itself, so that no existing module
+  changes. A replaced, out of scope or no longer accepted target is
+  `revalidation-changed`; a mount on it `member-other-device`; unreadable mounts
+  `inventory-unavailable`. The hold time runs from the guard's acquisition.
+  The access-time class is asked of the profile directory; a mount below it is
+  `revalidate`'s to find.
+- 2026-12-26: the move onto 3.1.1's `EP-M3` (`19ceeea`), with no conflict. The
+  boundary of this layer is now `19ceeea`.
+- 2026-12-26: replayed onto `EP-M4` (`d54ac01`). One conflict, in
+  `pyproject.toml`'s duplication exceptions; both sides kept. `revalidate` and
+  `remove_group` have their caller, so their dead-code entries are gone.
+- 2026-12-26: replayed onto `21a7e64`, with no conflict. Its `revalidate`
+  gives `nested-target-root` and `shared-fingerprint` for a group listed with
+  either; two built-target cases hold that each stops the group alone.
+- 2026-12-26: two pull requests. Part 1 ends at `69d35a2` on branch
+  `roadmap-3-1-2-part1`; part 2 was replayed onto it. Two built cases rested on
+  the change time moving within a clock tick and could have flaked: the used
+  case now sets the record's access time, and the second name is followed by
+  restamping until the change time has moved. Part 2's tests are 854 lines,
+  within the 20% rule over 830.
+- 2026-12-26: the attempt asks for neither "lease held or unknown" nor "whole
+  target in unit". ADR 001 takes the lease once a batch, outside the guard, and
+  gives it to 3.2.1 and 4.1.1; `attempt_group` says what its caller owes.
+
+- 2026-12-27, the desk, on the independent review of 3.1.2. Step 7 asks of the
+  target and stops the target. The inspections' arguments, the untellable
+  entry, and the start of the hold time each have a test that the reviewer's
+  fault fails; the access-time class is still asked of the profile. A
+  disposition that is not `planned` is refused. The two moments without a
+  record are stated, not closed. A profile's trouble that stops nothing stays
+  as it is. The production limit of `EP-M2` rose by 20 lines, to 410; the two
+  modules are 400.
+
+- 2026-12-27, the desk: the unlocked witness must not leave a Cargo running,
+  nor fail it for being slow. `tests/held_process.py` lends the first Cargo,
+  ends its process group on every way out, and waits for the gate or for Cargo
+  to exit, ten minutes at most, saying which and giving Cargo's output.
+  `tests/test_held_process.py` holds that without Cargo.
+
+- 2026-12-27, the desk, on the review of 3.1.1: a group that the remover
+  refuses every time must not keep its profile from being cleaned past it, as
+  one wider than the descriptor limit would, the oldest being attempted first.
+  A refusal that removed nothing, with the held locks current and the group
+  listing as checked when asked again, now stops nothing. The desk proposed the
+  first two conditions; the journeyman added the third, so that a refusal that
+  found something changed still ends work in the profile, as A3 rules. Anything
+  after a removal stops the profile as before. This amends Q2.
+  `batch-hold-time` (Q3) has the same shape. The desk ruled no change in this
+  task: a group that needs more than the hold time to check would also use up
+  the batch's own hold time, which is asked between groups, so stopping nothing
+  would not let the next group go in that run, and the next run would begin
+  with the same oldest group. It has to be solved where the order and the batch
+  bounds are decided, and is handed to 3.2.1, whose roadmap entry now asks for
+  it. The desk approved this rule and ADR 001's exception at `47fc68f`.
+- 2026-12-27: the desk granted `EP-M2` part 2 test lines up to 1,250 without
+  the real-Cargo witness module, for the harness that ends the witness's Cargo
+  and for the refusal tests, both asked for after the earlier figure of 1,115.
+  The production limit stays 410.
+
+- 2026-12-27, journeyman, at the replay onto `b1ac266`: the second layer's
+  tests are 1,301 lines without the unlocked witness, against the 1,250
+  granted, taken under the 20% rule for test lines. Its production code and the
+  first layer's are 433 lines against 410; the lines are asked of the desk.
+
 ## Outcomes & retrospective
 
-`EP-M1` and the first part of `EP-M2`: the witnesses hold what a running
-program and a waiting build meet, and `runs_within` answers for any directory.
-Nothing calls it yet.
+2026-12-26, after `EP-M2`: `attempt_group` composes the target checks, the
+guard, the inspections, 3.1.1's second listing and remover, and ends in one
+record and a stop. No command reaches it, and a test holds that. The witnesses
+for a running program, a waiting build, and an unlocked Cargo are committed.
+Not yet shown: each failure part way, what a later sweep does with the remains,
+the survival properties (`EP-M3`), and builds after a stopped attempt (`EP-M4`).
+`INV-unreached` and Table 2 are covered; the rest of Table 6 that belongs to
+the attempt's order has its planted faults. Test line estimates ran well under
+the result: the limit was raised four times.
+
+2026-12-27, after the replay onto 3.1.1 as finished: the composition needed two
+changes, both toward keeping: a lock check that cannot read counts as changed,
+and the division of reasons takes in `atime-overlay`. `AttemptPorts` is the
+port above the three adapters, as the developers' guide says.
 
 ## Conformance basis
 
@@ -627,14 +776,20 @@ states the guarantee.
 ## Idempotence and recovery
 
 Every step is an edit and a test run. Each milestone is a commit; revert it to
-undo it. All removal in tests is below temporary directories or `build/`. The
-replay is recorded with its old head and the boundary `20d3b76` before it
-starts.
+undo it. All removal in tests is below temporary directories or `build/`. Each
+replay is recorded with the boundary below this layer before it starts; the
+present one is `21a7e64`.
 
 ## Revision note
 
+2026-12-27: the second layer replayed: Table 2 says what an unreadable lock
+check and the remover's `inventory-unavailable` stop, and why.
+
 2026-12-27: replayed onto `b1ac266`; the amendment on running programs is
 renumbered A6, and the outcomes of the first layer are stated.
+
+2026-12-26: read against the finished `EP-M2`: status, interfaces as built, the
+attempt's measured cost, outcomes, and the boundary `21a7e64`.
 
 2026-12-26: approval recorded: Table 2's stops, the list of removed members,
 step 7's rules and cost, the remains left for good, the unreachability test,
@@ -649,6 +804,40 @@ takes its final head.
 Revision note, 28 December 2026. The first layer now targets the published
 third guard layer. The next layer must carry the group attempt onto this base
 and recheck both the refusal and interruption paths.
+
+Revision note, 28 December 2026. Carried the attempt onto the published process
+check and kept the guard tests' system-call fault injection. The remover drops
+the provisional last entry on an operating system error. An interruption can
+leave that entry pending. The old lookup is superseded by the prefix rule.
+Failure histories and recovery still follow separately.
+
+Revision note, 28 December 2026. A real child disappeared between opening and
+reading its process status. The gate test now recognizes that exit on either
+operation. The injected read error failed before the correction. Other errors
+still fail the test. This affects only the test harness.
+
+### Hosted multicall regression on 28 December 2026
+
+Both hosted jobs on `d5590bbe` reported that coreutils rejected the copied
+program names. A local dispatcher that checked only `argv[0]` accepted the
+original applet name when launching the copy. That control gave us false
+confidence. The hosted lint and Act jobs on `32c1fbfc` still rejected `program`
+and `build-script-build` despite the `/usr/bin/sleep` argument. Both children
+exited during inspection. The hosted behaviour disproves the assumption that
+setting the first argument suffices.
+
+Copy `/bin/sh` to each exact executable path. With an empty environment and a
+constant command, the shell signals readiness with its built-in `printf` and
+waits in its built-in `read` on a private pipe. Wait at most five seconds for
+one byte. Require the procfs executable to match the copy before and after the
+attempt, check that the child stayed alive and always reap it. The tests still
+require the production active-build veto and an untouched remover. No cleaner
+or Cargo behaviour changes.
+
+For a negative control, put a private `sleep` alias to `/bin/false` first on
+the test search path. Both old tests failed on the early exit. Both passed with
+the new fixture, including a separate run using Dash in place of the host's
+Bash. The focused attempt modules passed all 88 cases.
 
 ### Adopt the currently qualified guard/removal predecessor
 

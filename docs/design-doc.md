@@ -1278,9 +1278,11 @@ never holds two partial-cleanup build-tree leases at once.
 Known limit of the process checks (2026-12-26). A Cargo whose lock files were
 removed under it, as by `cargo clean`, is not stopped by the guard, and only
 looking at processes can find it. Started elsewhere with `--manifest-path=` or
-a relative `--manifest-path`, it is seen by neither check between running a
-compiler and running a program of the profile. ADR 001 A3's promise then
-applies: a later build recovers.
+a relative `--manifest-path`, neither check sees it while it runs no program
+from the target and nothing that names the workspace or the target, as a
+compiler does. A program of any profile is seen, so a build for a triple, whose
+build script is the host's, is too. ADR 001 A3's promise applies to the rest: a
+later build recovers.
 
 The stated consequences are these. A `rust-cleanup-lease --no-wait` workload
 that shares the unit is refused while a batch holds it. A waiting launcher's
@@ -1495,6 +1497,13 @@ Add separately named planned, completed, failed, and preserved group counts,
 completed member-path counts, and affected retained-target counts. Logical byte
 estimates must be labelled estimates rather than bytes freed, and partial
 failure must not increment a completed-group count.
+
+If an exception escapes after entry into the remover, including during guard
+release, record failure even with no confirmed paths. The final listed path may
+be provisional. Omit it even when an earlier error already popped another path.
+This lower bound can undercount removed members and affected targets. Use
+failure itself to require a fresh pressure measurement. An exception before
+entry preserves the group. Returned refusals keep their ordinary semantics.
 
 Add bounded artefact inventory and deletion event operations and aggregate
 counters to the existing emitter. Verbose human output can name group members;
