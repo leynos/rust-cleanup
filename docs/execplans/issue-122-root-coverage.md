@@ -517,3 +517,8 @@ build output. The corrected installed service witness remains separate.
   to fail between passes. Repeat the redirection and receipt tests, CodeScene,
   seven gates and review. Maintain the within-walk limitation. Restore the
   original test if the observer changes the walk.
+
+The 43 focused tests passed. Walking the private sibling without including its
+candidates failed the ordered directory assertion. The generated case passed
+both before the change and after restoration. This control narrows the
+traversal claim to the observed generated schedules.
