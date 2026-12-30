@@ -75,3 +75,13 @@ admission listings in both layouts. A counter stuck at one failed at the
 duplicate count. Reporting a duplicate without walking failed at the physical
 listing comparison. The unmodified observer passed before and after. Keep the
 exact integrated replay outstanding until PR137 is qualified.
+
+## Review 8211233264
+
+Include the preview module in the child origin comparison. Demanding that path
+failed for both layouts on the prior report. With the field present all four
+planning tests passed. In separate exported copies the common walk, lost call
+and missing duplicate listing each failed both layouts at its expected
+assertion between passing originals and restorations. This checks actual
+behaviour in the child. Compare the restored probe, sweep, activity and preview
+sources with the candidate as well. Repeat after joining PR137.

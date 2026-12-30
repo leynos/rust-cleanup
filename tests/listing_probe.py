@@ -109,6 +109,7 @@ def main(root: str, state: str, source: str) -> None:
         "probe": str(Path(__file__).resolve()),
         "sweep": sys.modules["rust_cleanup.sweep"].__file__,
         "activity": activity.__file__,
+        "artefact_preview": artefact_preview.__file__,
         "scanned": outcome.scanned,
         "listed": listed,
         "planning_finished": _PLANNING_END in sink.boundaries(),

@@ -84,7 +84,7 @@ def _observed(root: Path, state: Path, source: str) -> dict:
     assert seen["interpreter"] == sys.executable, "different child interpreter"
     assert Path(seen["probe"]) == _PROBE.resolve(), "different planning probe"
     package = _PROBE.resolve().parents[1] / "rust_cleanup"
-    for module in ("activity", "sweep"):
+    for module in ("activity", "sweep", "artefact_preview"):
         assert Path(seen[module]).resolve() == package / f"{module}.py", module
     assert seen["planning_finished"], "the probe observed the planning boundary"
     assert seen["scanned"] == 2, "both targets are accepted"
