@@ -79,3 +79,23 @@ blocks. Keep imports local. CodeScene flags mean complexity 4.88 in
 group_attempt (previously 5.33) and 4.14 in group_batch. Preserve the reviewed
 code for this extraction. Consider changes to those branches only as a separate
 refactor with the same fault controls.
+
+## EP-U3. Preserve target stops observed behind profile stops
+
+At e58161ed, the seven gates passed with 3,411 passes, 743 skips and six
+snapshots. Review 8217449926 identified a wider stop that could be lost. A busy
+debug profile can hide a subsequent changed unit mapping for that same profile.
+A later release profile could then run if the mapping returns. The resolver
+already observed the change. Preserve it without another lookup.
+
+- [ ] Reproduce both a moved and an unreadable mapping behind the busy
+  profile. Include an independent target on the same unit that must still
+  complete. Require no subsequent guard for the affected target and no revival
+  after restoration. Retain the busy-only control.
+- [ ] Record the first target failure before applying any profile veto.
+  Preserve earlier target reasons. Document the acquired handle's unit
+  requirement for partial dispatch while retaining release-only compatibility
+  for whole targets. Check missing and wrong handles. Repeat directed tests,
+  generated histories, CodeScene and seven gates before joining PR130. Original
+  source equivalence applies to EP-U1 only. The caller must adopt this repair.
+  No change to global selection or recovery policy follows.
