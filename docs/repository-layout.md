@@ -41,7 +41,9 @@ of an option.
   `path_resolution.py`, and `cargo_locks.py` protect live build output.
   `running_programs.py` says whether a program below a directory is running.
   `group_attempt.py` composes that and the other checks with the removal of one
-  artefact group; no command calls it yet.
+  artefact group; no command calls it yet. `group_batch.py` applies the unit
+  lease and remembers stopped targets and profiles across one fixed sequence of
+  attempts.
 - `sweep.py`, `sweep_registry.py`, `reclaim.py`, `reclamation.py`,
   `deletion_checks.py`, and `filesystem.py` coordinate and revalidate deletion.
   `filesystem.py` also declares the two deletion ports, `DirectoryDeleter` and

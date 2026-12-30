@@ -4,7 +4,7 @@ One attempt ends in one record, ``completed``, ``preserved`` with a reason, or
 ``failed`` with a reason and the members removed, and says what the outcome
 stops: nothing, the profile, or the whole target. It unlinks nothing itself:
 the remover it is given does, from a listing made under the profile guard.
-Design §§11.4 to 11.6 describe the checks. No command calls this yet.
+Design §§11.4 to 11.6 describe the checks. Only the guarded group path may invoke it.
 
 The order is fixed. The target's identity, scope, evidence and mount, and the
 access-time class of the profile's mount, are asked before the guard, so that
@@ -24,6 +24,7 @@ a group with more directories than the process may open does not keep its
 profile from ever being cleaned.
 """
 
+import contextlib
 import dataclasses
 import enum
 import time
@@ -41,7 +42,6 @@ from rust_cleanup.running_programs import runs_within
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    import contextlib
     from pathlib import Path, PurePosixPath
 
     from rust_cleanup.artefact_contracts import ArtefactGroup
@@ -248,7 +248,7 @@ def _attempted(
     reason = _target_reason(group, identity, ports)
     if reason is not None:
         return Attempt(_left(planned, reason, completed), Stops.TARGET)
-    with ports.guard(group.target, group.profile) as outcome:
+    with _guarded(ports.guard(group.target, group.profile)) as outcome:
         if outcome.held is None:
             return Attempt(_left(planned, outcome.reason, completed), Stops.PROFILE)
         checked = _checked(planned, outcome.held, ports)
@@ -264,6 +264,54 @@ def _attempted(
             alone = not isinstance(again, PreservationReason)
     stops = Stops.NOTHING if alone else Stops.PROFILE
     return Attempt(_left(planned, reason, completed), stops)
+
+
+@contextlib.contextmanager
+def preserve_primary(
+    primary: BaseException | None, operation: str
+) -> cabc.Generator[None]:
+    """Keep the initiating exception visible across secondary cleanup.
+
+    For example, a release failure alone propagates. During cancellation
+    only its type and operation are added to the original exception.
+
+    Yields
+    ------
+    None
+        One cleanup or reporting action.
+    """
+    try:
+        yield
+    except BaseException as secondary:
+        if primary is None:
+            raise
+        primary.add_note(f"{operation} also failed ({type(secondary).__name__})")
+
+
+@contextlib.contextmanager
+def _guarded(
+    guard: contextlib.AbstractContextManager[GuardOutcome],
+) -> cabc.Generator[GuardOutcome]:
+    """Preserve a failed operation even when the profile exit also fails.
+
+    For example, a release error after an interrupted unlink must not turn
+    the cancellation into an ordinary removal error.
+
+    Yields
+    ------
+    GuardOutcome
+        The original acquisition result.
+    """
+    with contextlib.ExitStack() as exits:
+        outcome = exits.enter_context(guard)
+        try:
+            yield outcome
+        except BaseException as primary:
+            # Deliver the actual exception to the guard. ExitStack consumes
+            # its callbacks even on failure, so the outer exit cannot retry.
+            with preserve_primary(primary, "Profile guard release"):
+                exits.__exit__(type(primary), primary, primary.__traceback__)
+            raise
 
 
 def attempt_group(
@@ -312,15 +360,16 @@ def attempt_group(
         if isinstance(error, KeyboardInterrupt):
             reason = PreservationReason.CANCELLED
         state = GroupState.FAILED if progress.entered_remover else GroupState.PRESERVED
-        ports.record(
-            contracts.GroupDisposition(
-                planned.group,
-                state,
-                reason,
-                tuple(progress.completed),
-                planned.estimated_bytes,
+        with preserve_primary(error, "Group recording"):
+            ports.record(
+                contracts.GroupDisposition(
+                    planned.group,
+                    state,
+                    reason,
+                    tuple(progress.completed),
+                    planned.estimated_bytes,
+                )
             )
-        )
         raise
     ports.record(attempt.record)
     return attempt

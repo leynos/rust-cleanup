@@ -1404,3 +1404,12 @@ inside the disposable fixture root. Intentional intruders touch listed members
 only; directory-move and mount schedules remain directed tests with A3's stated
 limits. This observation helper is scoped to that property and its positive
 regressions; it is not a new product port or a second remover.
+
+### Fixed unit dispatch
+
+Use `group_batch.run_batch` for a single planned unit. The caller supplies the
+original target identities and group order. It must enforce the global
+selection limit and whole-unit veto before dispatch. Do not refill refused
+slots. The batch owns the outer lease. The attempt owns the profile guard. Use
+`preserve_primary` only for cleanup after explicitly capturing the local
+exception. A caller may already be handling another exception.

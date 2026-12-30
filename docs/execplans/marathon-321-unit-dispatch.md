@@ -48,3 +48,34 @@ This work makes no fairness claim.
 The original plan and implementation remain accessible on PR130. This branch
 starts at its published predecessor. The owner authorized the split within the
 existing roadmap. No safety decision is reopened.
+
+## EP-U1 evidence and review 8216742927
+
+Compared against 64f6a9c6e5a0202a55c3d9e4d0fb05f804faa2dc. The original three
+blobs account for 674 lines. Verify these identities again after the join. Keep
+command tests, refresh and global selection in PR130.
+
+- rust_cleanup/group_attempt.py at bfbd13f8f982d0dd417c4fa73bad0c63d5bd475b.
+- rust_cleanup/group_batch.py at 1cbfefb06ea19831fedc1fa7a9f422c43700e57e.
+- tests/test_group_batch.py at b0106cdb200f661db5f2ad9288fe2656f3b00cdc.
+
+The first 80 focused tests passed. Forgetting the profile stop broke four of
+six cases including generated histories. Restoring it passed all six. Review
+added a direct 513-position call and four release combinations in
+test_batch_boundaries.py. Each subsequent fault ran alone in a private copy
+between runs of fifteen passing controls.
+
+- Forgetting the target stop broke the active interleaving's completed list.
+- Removing primary protection independently at either release replaced the
+  initiating interruption with the release error in its corresponding case. The
+  controls check both release counts, exception identity and exact note.
+- Changing the batch comparison to strict greater-than permitted an extra
+  removal.
+- Omitting the acquired-unit comparison entered a target with either a missing
+  handle or the wrong unit. Both call-sequence comparisons failed.
+
+The duplicated regions in the dispatcher and boundary tests were typing import
+blocks. Keep imports local. CodeScene flags mean complexity 4.88 in
+group_attempt (previously 5.33) and 4.14 in group_batch. Preserve the reviewed
+code for this extraction. Consider changes to those branches only as a separate
+refactor with the same fault controls.

@@ -829,3 +829,11 @@ reason = "Nose reports three unnamed one-line calls to the existing shared stop 
 [[tool.duplication_gate.allow]]
 members = ["tests/bounded_worker.py", "tests/cargo_witness_group_cases.py"]
 reason = "Nose matches one unnamed close() call across unrelated owned objects: a multiprocessing process handle and an IPC connection. No lifecycle logic is duplicated, and a generic close wrapper would obscure their distinct owners. Exact file selectors are required for these unnamed locations; no threshold changes."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/group_batch.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py"]
+reason = "Only typing imports match. A shared runtime import module would couple dispatch to reporting. See docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/group_batch.py", "tests/test_batch_boundaries.py"]
+reason = "Typing imports for the real and scripted guard share no behaviour. See docs/developers-guide.md#import-duplication-follow-up."
