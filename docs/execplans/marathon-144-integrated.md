@@ -115,3 +115,28 @@ quantities. Neither measures reclaimed space.
 
 EP-C3 awaits final review and ancestry checks. This receipt qualifies only the
 named source. Keep subsequent documentation revisions separately identified.
+
+## EP-C4. Carry the independent runtime pin through both callers
+
+Roadmap 3.2.3 and 4.2.1 depend on the installed subject matching the source
+under review. Review 8215931560 and PR134 at 46b13a2e require an explicit
+runtime tree in the wheel verifier. Preserve the earlier receipt above. Join
+through PR135 and PR136 without changing the workflow trigger, Cargo matrix,
+resource ceilings, deletion policy or installed command.
+
+The subject already owns the expected runtime. Both its verifier and every
+child fixture must receive that value. Deriving the pin from the archive under
+test would make the check circular. The environment overlay must leave its
+input unchanged and replace even a well-formed foreign tree. An inconsistent
+source tree must stop the lane before the installed probe or any workload.
+
+- [ ] After joining PR136, exercise the current constructor and inherited
+  environment in tests/test_installed_lane_subject.py. Observe both failures.
+  Reuse Subject.artefact and Subject.environment to pass the existing pin.
+  Check the disconnected, contradictory and valid cases independently.
+- [ ] Run the installed subject, launcher, contract and lane tests, CodeScene
+  against PR136 and the seven gates in the order above. Repeat installed
+  qualification only on an admitted runner. Verify the exact merge inputs, all
+  seventeen cases, seven controls and teardown against the hosted packet.
+  Reject a missing terminal. Retain the previous packet if qualification fails.
+  A failed attempt cannot promote a release or authorize a deployment.
