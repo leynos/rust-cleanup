@@ -362,6 +362,10 @@ def test_state_replacement_after_recovery(
     assert not list(tmp_path.glob(".saved.json.*")), path
     assert history.saved(tmp_path) == (Mode.NORMAL if fails else Mode.PRESSURE), history
     assert history.reads == [(tmp_path, 82), (tmp_path, 74)], history
+    assert [
+        event["outcome"] for event in sink.for_operation("recovery_watermark")
+    ] == ["skipped", "reached"], history
+    assert not history.warnings, history.warnings
     assert history.leased == [first], history
     assert not _output(first, "a").exists(), first
     assert _output(later, "b").exists(), later
