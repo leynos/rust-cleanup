@@ -152,13 +152,13 @@ tests, 743 skips and six snapshots. CodeScene found no issue. Only interruption
 failed without recording protection. Review and downstream adoption remain
 separate from these results.
 
-- [ ] Extend the scripted batch suite by at most 35 lines. If removal returns
+- [x] Extend the scripted batch suite by at most 35 lines. If removal returns
   a failure after one member, propagate the recorder exception. If removal
   itself raises after listing two members, propagate that original exception
   and annotate it. Both records must report failure and only the first member.
   The last listed member is uncertain on an exception. Require one record, one
   attempted removal and one release of each guard. No runtime change.
-- [ ] In a private copy retain the uncertain last member. Require only the
+- [x] In a private copy retain the uncertain last member. Require only the
   raised case to fail between passes. Repeat focused checks, CodeScene, seven
   gates and review. Keep EP-U5 separately reproducible if the fixture cannot
   distinguish these exits.
@@ -171,14 +171,27 @@ For each target the earliest target refusal in a prefix determines all later
 results, independently of profile order. A busy profile cannot hide the first
 changed mapping. Retain EP-U6 and use the same gate run for this milestone.
 
-- [ ] Advance time only inside the resolver. Contrast a lookup just below the
+- [x] Advance time only inside the resolver. Contrast a lookup just below the
   deadline with one exactly at it. At expiry require no profile guard, one
   lookup and both positions preserved after the outer release.
-- [ ] Generate up to 24 positions with interleaved targets and profiles under
+- [x] Generate up to 24 positions with interleaved targets and profiles under
   free, busy-profile or active-target conditions. Vary the mapping per row
   among stable, moved and unreadable. Derive expected outcomes from each
   target's prefix, check exact order and guard counts and update the inventory.
   Use existing World and batch helpers. Bound both additions to 90 test lines.
-- [ ] Omit the second clock check, then overwrite the first target cause, in
+- [x] Omit the second clock check, then overwrite the first target cause, in
   separate copies. Require each control to fail between passes. Repeat gates
   and review. No new runtime policy or measured host timing follows.
+
+### EP-U6 and EP-U7 evidence
+
+At f44fa3e3541939b91da4e620da3ad61c90a6a093 over f446057a the Python diff added
+966 lines and removed 12. All 61 focused checks passed. Each of the three
+omissions above failed between passes. CodeScene found no new issue. The seven
+gates passed with 3,423 passes, 743 skips and six snapshots. Hosted runs
+52746782307 and 52746782484 passed. Run 52746782400 passed version selection
+and all six Cargo witnesses, including 1.99.1 and 1.100.1. Drift was skipped.
+Review 8220408497 identified that the uncovered column described generated
+inputs. Correct it to list the remaining limits. This receipt covers the
+dispatcher before caller integration. Review of the integrated stack remains
+open.
