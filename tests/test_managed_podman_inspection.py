@@ -130,7 +130,7 @@ def test_independent_change(key: str) -> None:
         _response() + b"x" * 1024,
         b'{"exit":1,' + _response()[1:],
     ],
-    ids=["lost", "short", "suffix", "oversize", "duplicate"],
+    ids=["lost", "short", "suffix", "long-suffix", "duplicate"],
 )
 def test_exact_packet(packet: bytes) -> None:
     """Truncation, missing replies and duplicate fields refuse progression."""
