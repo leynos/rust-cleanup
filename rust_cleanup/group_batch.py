@@ -65,12 +65,13 @@ class _Stops:
         """Use the scope of the attempt, never infer one from its reason."""
         target = record.group.target
         key = target, record.group.profile
+        # A fresh mapping failure vetoes sibling profiles even when this
+        # position already had a narrower stop. Retain the first target cause.
+        if isinstance(identity, Reason):
+            _preserve(record, self.targets.setdefault(target, identity), ports)
+            return
         if reason := self.targets.get(target, self.profiles.get(key)):
             _preserve(record, reason, ports)
-            return
-        if isinstance(identity, Reason):
-            self.targets[target] = identity
-            _preserve(record, identity, ports)
             return
         result = attempt_group(record, identity, ports)
         reason = result.record.reason or Reason.REVALIDATION_CHANGED

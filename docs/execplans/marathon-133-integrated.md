@@ -71,3 +71,38 @@ reread does not imply unresolved pressure. In the directed history require the
 actual previous and selected modes, the exit flag, lease order and ordered
 outcomes on both sides of the independent sibling. Include a missing key,
 normal, pressure and critical seeds. No production or symbolic change.
+
+## Forward integration of measured recovery
+
+Join PR132 at dc20d606493b78f44e5e9dfca162f789311cf5d8. The resolved inventory
+contains 98 properties. Retain both sets of import exceptions. All tracked
+source, tests, scripts, documentation and project configuration matched the
+rehearsal apart from the predecessor's subsequent plan receipt. The joined
+mixed cases and inventory passed 96 checks. Sixteen private faults failed
+between green controls. The old normal-loss selector then no longer matched a
+collected test. That lookup failure supplies no evidence. Repeating the final
+omission against the first volume and a critical prior key detected it between
+passes, completing the seventeen controls.
+
+The bounded search confirmed all 33 required conditions. The expected narrow
+counterexample and impossible precondition both triggered. Elapsed time was
+110.98 seconds and peak resident memory was 88,700 KiB. This establishes no
+filesystem exclusion or native contention result. Repeat ordered gates and
+review on the integrated head before promotion.
+
+### EP-H4. Separate mixed-history assertions
+
+The staged merge comparison includes an unchanged PR132 interruption module.
+Against dc20d606 the remaining CodeScene findings concern the original
+mixed-history test. Step.check scores 10, _turn scores nine and the module mean
+is 4.25. Keep the merge separate from the test refactor.
+
+- [ ] After the join, separate the group effect checks from volume commitment
+  and separate the sweep assertions from construction. Retain the same drawn
+  examples, thresholds, failure order, state stamps, reason and count checks.
+  Use only local test functions. Keep changes within 70 Python lines.
+- [ ] Recheck the property and the mixed suite. Omit a committed initial
+  reading and relax the preview boundary separately in private copies. Require
+  the generated history to detect both between passes. Check complexity against
+  the actual PR132 parent, repeat seven gates and request review. Revert the
+  test changes if either control stops detecting the fault. No product change.

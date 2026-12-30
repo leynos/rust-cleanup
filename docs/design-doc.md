@@ -1521,6 +1521,12 @@ fresh measurement after every remover entry, even on refusal. An exception
 before entry preserves the group. Returned refusals keep their ordinary
 semantics.
 
+Offer the stopped prefix to the receipt sink once even during cancellation. If
+recording also raises, preserve the initiating exception and attach the
+secondary exception type as a note. A receipt failure alone propagates. An
+unrelated exception already being handled by the caller does not change this
+rule.
+
 On a real run, `artefact_inventory` brackets the shared planning pass. It
 counts executable groups, eligible positions outside the supported modes,
 planning refusals, unexamined targets and skipped entries. Each reached
