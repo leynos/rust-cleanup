@@ -94,7 +94,7 @@ before closing EP-D3.
 ### EP-D3 receipt and branch coverage
 
 At 1c02f42bcf7c678f3aac61c628fbf985fb37e1e7 all seven gates passed with 2087
-passes, 513 skips and five snapshots. Hosted CI 52719481074 and Act 52719480975
+passes, 513 skips and five snapshots. Hosted CI 52719480975 and Act 52719481074
 passed. CodeScene checked both eligible files against 089e7954 with no
 findings. Review 8216300589 found no confirmed defect within the
 post-initialization scope. The external shell-wrapper limit remains open.
@@ -125,3 +125,9 @@ At f89bf00068b51217ac4c0a6936efb34f1469ee97 all seven local gates passed with
 52727801404 passed. PR114 incorporates this source for its own tests. The
 decision about streams occupied before interpreter initialization remains open.
 These results cannot qualify that wrapper.
+
+Review 8218231805 identified transposed job names in EP-D3. The run records
+confirm CI 52719480975 and Act 52719481074 on 1c02f42b. Both passed. At
+0ab21cf6 CI 52732782070 and Act 52732782100 passed. Issue 152 stays separate
+from the custody change. PR114 now targets this branch and incorporates the
+same executable and test changes. This correction changes no launcher input.
