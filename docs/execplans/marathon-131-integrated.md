@@ -80,10 +80,11 @@ controls may use deterministic dispatch and synthetic records only.
 
 ## EP-R4. Dispatch at the batch limit
 
-Review 8215851068 on the parent and the reporting assessment distinguish a
-single outer refusal from 512 real attempts. A stage pair belongs to the
-filesystem, independent of its count of attempted positions. The current
-outer-refusal control establishes no successful deletion.
+Review 8215851068 on the parent and reporting assessment 8215838975 distinguish
+a single outer refusal from 512 real attempts. Review 8216298287 distinguishes
+one inventory per invocation and one deletion pair per reached filesystem,
+independent of position count. The current outer-refusal control establishes no
+successful deletion.
 
 - [ ] Add one parameterized command test in test_group_events for one and
   512 eligible profiles. Use the existing fresh fixture, real registry, stopped

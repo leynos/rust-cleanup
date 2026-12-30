@@ -1465,3 +1465,10 @@ inside the disposable fixture root. Intentional intruders touch listed members
 only; directory-move and mount schedules remain directed tests with A3's stated
 limits. This observation helper is scoped to that property and its positive
 regressions; it is not a new product port or a second remover.
+
+### Aggregate event tests
+
+In `test_group_events.py`, reuse the local `_dispatch` helper for successful
+normal sweeps that must emit exactly two ordered stage pairs. Keep independent
+count, snapshot and survivor expectations in each test. Failure cases that
+interrupt event delivery must observe the partial sequence directly.

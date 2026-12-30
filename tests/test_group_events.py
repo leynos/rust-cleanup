@@ -17,7 +17,16 @@ if typ.TYPE_CHECKING:
 
     from syrupy.assertion import SnapshotAssertion
 
+    from rust_cleanup import CleanupOutcome
+
 pytestmark = pytest.mark.usefixtures("isolate_xdg")
+
+FULL_DISPATCH_STAGES = (
+    ("artefact_inventory", "start"),
+    ("artefact_inventory", "finish"),
+    ("artefact_deletion", "start"),
+    ("artefact_deletion", "finish"),
+)
 
 
 class BrokenFinish(RecordingSink):
@@ -54,6 +63,35 @@ def stages(sink: RecordingSink) -> list[dict[str, object]]:
     ]
 
 
+def _dispatch(
+    tmp_path: Path, sink: RecordingSink, correlation: str
+) -> tuple[CleanupOutcome, list[dict[str, object]]]:
+    """Check the shared stage contract on a real normal sweep.
+
+    Returns
+    -------
+    tuple
+        Outcome and ordered events for fixture-specific checks.
+    """
+    outcome = _sweep(
+        tmp_path,
+        events=EventEmitter(sink=sink),
+        dry_run=False,
+        prune_groups=True,
+        lease_guard=LeaseRegistry(tmp_path / "leases"),
+        correlation=correlation,
+        monotonic=lambda: 1.0,
+    )
+    events = stages(sink)
+    assert (
+        tuple((r["operation"], r["lifecycle"]) for r in events) == FULL_DISPATCH_STAGES
+    ), events
+    for event in events:
+        assert event["correlation"] == correlation, event
+        assert event["dry_run"] is False, event
+    return outcome, events
+
+
 def test_two_stages_with_disjoint_totals(
     tmp_path: Path, snapshot: SnapshotAssertion
 ) -> None:
@@ -67,24 +105,9 @@ def test_two_stages_with_disjoint_totals(
     _sweep(tmp_path, events=events)
     _sweep(tmp_path, events=events, dry_run=False)
     assert not stages(sink), sink.records
-    outcome = _sweep(
-        tmp_path,
-        events=events,
-        dry_run=False,
-        prune_groups=True,
-        lease_guard=LeaseRegistry(tmp_path / "leases"),
-        correlation="aggregate",
-        monotonic=lambda: 1.0,
-    )
+    outcome, records = _dispatch(tmp_path, sink, "aggregate")
     assert tuple(outcome) == (2, 0), outcome
-    records = stages(sink)
-    opened, inventory, started, deletion = records
-    assert opened["operation"] == inventory["operation"] == "artefact_inventory", (
-        records
-    )
-    assert started["operation"] == deletion["operation"] == "artefact_deletion", records
-    assert opened["lifecycle"] == started["lifecycle"] == "start", records
-    assert inventory["lifecycle"] == deletion["lifecycle"] == "finish", records
+    _, inventory, _, deletion = records
     assert records == snapshot, "bounded journal fields changed"
     assert inventory["groups_preserved"] == inventory["groups_planned"] == 1, inventory
     assert deletion["groups_preserved"] == deletion["groups_failed"] == 0, deletion
@@ -93,8 +116,6 @@ def test_two_stages_with_disjoint_totals(
     )
     assert deletion["completed_member_paths"] == 4, deletion
     for record in records:
-        assert record["correlation"] == "aggregate", record
-        assert record["dry_run"] is False, record
         assert str(tmp_path) not in str(record), record
     for end in inventory, deletion:
         assert end["duration_ms"] == 0, end
@@ -218,3 +239,42 @@ def test_missing_initial_usage_is_incomplete(tmp_path: Path) -> None:
     assert end["targets_unexamined"] == 1, end
     assert end["groups_planned"] == end["groups_preserved"] == 0, end
     assert (retained / f"debug/deps/libp-{unit}.rlib").exists(), retained
+
+
+@pytest.mark.parametrize("positions", [1, 512])
+def test_full_normal_dispatch(tmp_path: Path, positions: int) -> None:
+    """A full batch of successful profiles still has just two stage pairs."""
+    target = _target(tmp_path, "shared")
+    profiles = [f"custom{index:03}" for index in range(positions)]
+    for name in reversed(profiles):
+        make_group(target, profile=name)
+    outcome, events = _dispatch(tmp_path, RecordingSink(), "full")
+    _, inventory, _, deletion = events
+    assert inventory["outcome"] == deletion["outcome"] == "completed", events
+    assert inventory["groups_planned"] == deletion["groups_completed"] == positions, (
+        events
+    )
+    assert deletion["groups_preserved"] == deletion["groups_failed"] == 0, deletion
+    assert deletion["completed_member_paths"] == positions * 4, deletion
+    assert deletion["affected_retained_targets"] == 1, deletion
+    assert len(outcome.group_records) == positions, "incomplete dispatch"
+    unit = "a" * 16
+    for name, record in zip(profiles, outcome.group_records, strict=True):
+        assert (
+            record.group.target,
+            str(record.group.profile),
+            record.group.layout.value,
+            record.group.hash,
+        ) == (
+            target,
+            name,
+            "legacy",
+            unit,
+        ), record
+        assert record.state.value == "completed", record
+        assert len(record.completed_members) == 4, record
+        profile = target / name
+        assert not (profile / "deps" / f"libp-{unit}.rlib").exists(), name
+        assert not (profile / ".fingerprint" / f"p-{unit}").exists(), name
+        for lock in (".cargo-lock", ".cargo-build-lock"):
+            assert (profile / lock).is_file(), name
