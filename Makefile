@@ -189,6 +189,8 @@ atime-witness: build $(VENV_TOOLS) ## Check the access-time record here; install
 baseline: build $(VENV_TOOLS) ## Sweep a generated workload and record it
 	$(UV_ENV) $(UV_GATE) run -- python tests/workload_baseline.py $(if $(BASELINE_LARGE),--large)
 
+include tests/matrix-controls.mk
+
 test: build $(VENV_TOOLS) ## Run tests
 	$(UV_ENV) $(ACT_TEST_ENV) $(UV_GATE) run -- pytest -v -n $(PYTEST_XDIST_WORKERS)
 

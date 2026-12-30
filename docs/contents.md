@@ -5,6 +5,9 @@ engineering references.
 
 ## Project guides
 
+- [Combined policy evidence](design/combined-matrix-2026-12-30.md) records
+  reachable pairs and the limits of the serial qualification.
+
 - [Unreleased changes](release-notes.md) describe the opt-in candidate.
 
 - [Technical design](design-doc.md) explains the implemented architecture,

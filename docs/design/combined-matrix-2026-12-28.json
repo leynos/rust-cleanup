@@ -1,0 +1,64 @@
+{
+  "parent": "5197326880133ca38e6515b4fc345c463a339a95",
+  "tree": "92ad5859df2172cc63c80769c26ffd5a23f2ef6a",
+  "runtime": "b335ba3eb5465cf294fda424025bd3b53df2c7cb",
+  "tests": "820baa4ca86965f240575d8620a842c69d7c8e0d",
+  "receipt_sha256": "ccb9bf47246d3507bcaa5553267a4366df3777fc87fe478622921a8da40184f2",
+  "context": "60320a54a0e9bdbab007affaa40ecded5e488d927672bd8ca6ba739d5e4ddef1",
+  "membership": "1dbeeeab96c8b45db9c81c703e78ee8eb4dcf52c5ec9e54d82559963e5626a49",
+  "phases": {
+    "call": 142,
+    "setup": 142,
+    "teardown": 142
+  },
+  "directed": 53,
+  "rows": 89,
+  "commands": {
+    "make verify-matrix-controls": {
+      "passed": 29,
+      "elapsed": "0:15.48",
+      "rss_kib": 65564
+    },
+    "make verify-matrix": {
+      "passed": 142,
+      "elapsed": "0:12.10",
+      "rss_kib": 74016
+    }
+  },
+  "coverage": {
+    "plan": "e793fd3c2797b4e97b544580228e2dd07da71940c6584ba70f249920717b8b91",
+    "schema": "79cb2f89541be52a012d7c43f62afade2d8233bc28a059fdca466b3c5108348d",
+    "setup": {
+      "axis_pairs": 66,
+      "exclusions": {},
+      "raw": 622,
+      "unique_witnesses": 116,
+      "witness_digest": "5df4c48f5b5c7b56417f678d21f0f8af164c7f946324f6cc7170988a5f2eae77",
+      "witnessed": 622
+    },
+    "trace": {
+      "axis_pairs": 120,
+      "exclusions": {
+        "age precedes protocol and access": 21,
+        "evidence prevents dispatch": 30,
+        "inner refusal": 9,
+        "lease prevents dispatch": 20,
+        "mount veto": 20,
+        "no measured plan": 36,
+        "no reread": 2,
+        "one group after whole": 5,
+        "outer refusal": 14,
+        "owner prevents dispatch": 20,
+        "ownership precedes lease": 6,
+        "partial listing": 2,
+        "protocol precedes access": 8,
+        "protocol prevents dispatch": 20,
+        "run prevents dispatch": 10
+      },
+      "raw": 1214,
+      "unique_witnesses": 299,
+      "witness_digest": "f28bd9d408025bd6ebdd1e3ce265169ab8db5af0cb0d6bd19bed71a2b20f9a51",
+      "witnessed": 991
+    }
+  }
+}

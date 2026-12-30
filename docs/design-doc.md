@@ -1615,6 +1615,10 @@ feature, package dependency, or production configuration change.
 
 ### 11.9. Verification and acceptance gates
 
+The [interaction receipt](design/combined-matrix-2026-12-30.md) separates
+prepared inputs from witnessed execution. Preserve this distinction when adding
+a refusal or a new custody state.
+
 The [installed recovery record](design/installed-cargo-2026-12-28.md) covers
 normal-mode cleanup and ordinary Cargo recovery on one measured mount. It
 distinguishes the 1.99.1 legacy layout from 1.100.1 per-unit output. This
