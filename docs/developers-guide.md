@@ -1413,3 +1413,9 @@ selection limit and whole-unit veto before dispatch. Do not refill refused
 slots. The batch owns the outer lease. The attempt owns the profile guard. Use
 `preserve_primary` only for cleanup after explicitly capturing the local
 exception. A caller may already be handling another exception.
+
+Partial dispatch requires a lease handle whose `unit` is the acquired
+reclaim-unit path. A missing handle or a release-only adapter cannot authorize
+a group. After acquisition, a failed target mapping takes precedence over a
+previous profile refusal. A later successful lookup cannot revive that target.
+A different target on the unit still receives its own checks.

@@ -8,10 +8,12 @@ from unittest import mock
 import pytest
 from attempt_support import stub
 from attempt_world import World
-from test_group_batch import UNIT, A, _batch, _leases, _unit
+from test_group_batch import UNIT, A, B, _batch, _leases, _unit
 
+from rust_cleanup.artefact_vocabulary import GuardResult as Guard
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_batch import run_batch
+from rust_cleanup.lease_identity import LeaseIdentityError
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
@@ -80,3 +82,40 @@ def test_batch_release_errors(*, inner: bool, interrupted: bool) -> None:
         assert stop.__notes__ == [f"{operation} release also failed (RuntimeError)"], (
             "lost secondary"
         )
+
+
+@pytest.mark.parametrize("change", ["stable", "moved", "unknown"])
+def test_mapping_behind_busy_profile(change: str) -> None:
+    """A narrower profile veto cannot hide the target's changed mapping."""
+    world = World(A, guard=(Guard.BUSY, Reason.GUARD_BUSY))
+    batch = _batch([(A, "debug"), (A, "debug"), (A, "release"), (B, "debug")])
+    second = {"stable": UNIT, "moved": B, "unknown": LeaseIdentityError}
+    resolve = mock.Mock(side_effect=[UNIT, second[change], UNIT, UNIT])
+
+    def guard(
+        target: Path, profile: PurePosixPath
+    ) -> contextlib.AbstractContextManager[GuardOutcome]:
+        """Only the first guard is busy.
+
+        Returns
+        -------
+        AbstractContextManager
+            The normal scripted guard after the initial refusal.
+        """
+        if world.records:
+            world.guard = Guard.ACQUIRED, None
+        return world.hold(target, profile)
+
+    run_batch(
+        batch,
+        _leases(world),
+        dataclasses.replace(world.ports(), guard=guard),
+        resolve=resolve,
+    )
+    expected = [Reason.GUARD_BUSY, Reason.GUARD_BUSY, None, None]
+    if change != "stable":
+        expected[1:3] = [Reason.LEASE_UNKNOWN] * 2
+        assert not world.records[2].completed_members, "release profile was reclaimed"
+    assert [result.reason for result in world.records] == expected, change
+    assert world.calls.count("guard") == (3 if change == "stable" else 2), change
+    assert world.records[-1].completed_members == world.removes, "sibling stopped"
