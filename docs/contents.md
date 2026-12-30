@@ -5,6 +5,9 @@ engineering references.
 
 ## Project guides
 
+- [Combined planning observations](design/planning-observer-2026-12-30.md)
+  records the two-layout controls for extra and missing walks.
+
 - [Five roots and pending custody](design/combined-root-matrix-2026-12-30.md)
   records the joined root controls, serial matrix and installed trials.
 

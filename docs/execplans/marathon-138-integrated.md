@@ -19,13 +19,13 @@ to the same target. A constant activity comparator must see no inventory. Treat
 an unattributed listing or missing planning boundary as a failure. Keep
 selection, observation and actual mutation claims separate.
 
-- [ ] EP-O1. Challenge the carry against new custody, roots and normal
+- [x] EP-O1. Challenge the carry against new custody, roots and normal
   observation behaviour. Check both observer blobs against the original
   receipt. Rehearse a frozen counter with the integrated forest. The
   provisional rehearsal passed four cases and failed both layout controls when
   the counter was stuck at one. Four passed after restoration. Repeat after
   integration. Do not attribute this rehearsal to a committed source.
-- [ ] EP-O2. Verify both published heads and the full predecessor receipts.
+- [x] EP-O2. Verify both published heads and the full predecessor receipts.
   Carry PR137 once. Recheck both production import sites and the subprocess
   origin. Run the planning listing tests including the generated selection
   property on the committed candidate, then replay a frozen counter and a
@@ -95,3 +95,12 @@ description. This was the sole conflict. Verify no runtime difference against
 the actual second parent. Keep the two observer modules unchanged from
 `1dbe78d38465a0a882e795f056e625afc0d3c9c1`. Run the full gates before
 publishing the joined source for the independent replay.
+
+## Replay after the predecessor review
+
+The [joined observation record](../design/planning-observer-2026-12-30.md)
+covers the independent replays on 1c64a2c3 after the PR137 review supplement.
+No production files changed. The second join contained only the predecessor's
+plan and busy registry tests. The first spelling run on the earlier join
+rejected a shortened revision. The full inline revision passed. Leave EP-O3
+open for hosted checks and current review.
