@@ -1404,3 +1404,23 @@ inside the disposable fixture root. Intentional intruders touch listed members
 only; directory-move and mount schedules remain directed tests with A3's stated
 limits. This observation helper is scoped to that property and its positive
 regressions; it is not a new product port or a second remover.
+
+### Fixed unit dispatch
+
+Use `group_batch.run_batch` for a single planned unit. The caller supplies the
+original target identities and group order. It must enforce the global
+selection limit and whole-unit veto before dispatch. Do not refill refused
+slots. The batch owns the outer lease. The attempt owns the profile guard. Use
+`preserve_primary` only for cleanup after explicitly capturing the local
+exception. A caller may already be handling another exception.
+
+Partial dispatch requires a lease handle whose `unit` is the acquired
+reclaim-unit path. A missing handle or a release-only adapter cannot authorize
+a group. After acquisition, a failed target mapping takes precedence over a
+previous profile refusal. A later successful lookup cannot revive that target.
+A different target on the unit still receives its own checks.
+
+The private `_project` in `tests/test_batch_boundaries.py` derives one expected
+result from a target's history under a uniform attempt outcome. Use it only for
+that generated test. It deliberately recomputes each prefix independently of
+the dispatcher's stop tables.
