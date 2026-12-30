@@ -318,3 +318,30 @@ local test helpers replace nested logic flagged by CodeScene. The updated code
 count is 1,895 lines. The duplication gate passed. CodeScene retains the sweep
 and interruption module mean complexity warnings. The earlier 97-case receipt
 predates the test refactor.
+
+### EP-N6. Permute the same candidate records
+
+At cbe729a4 the post-refactor focused run passed 97 tests. The seven local
+gates passed with 3,472 tests, 748 skips and six snapshots. Hosted CI
+52736717529 and Cargo witnesses 52736717523 passed their applicable jobs. The
+integrated dispatcher at 2b8d18a1 remains the runtime source. Recheck the later
+PR155 changes once its recording tests settle.
+
+Review 8218861051 distinguishes remapping a fixture to another mount from
+permuting identical offers. Keep the generated sweep, disk and no-refill checks
+unchanged. Use the existing budget property fixture. A unique age fixes each
+winner independently of ordering. With ample bytes the count cap alone
+truncates that order. All permutations must preserve those identities and
+charge each omission to the original target.
+
+- [ ] Feed the same three target inventories in all six permutations for
+  every count cap including zero and an extra slot. Generate distinct ages.
+  Derive winners by numeric age without using the production ordering helper.
+  Check per-target loss counts and retained records. Keep changes within 45
+  test lines plus one inventory row.
+- [ ] Make acceptance depend on the first offer in a private copy. Require
+  the permutation control to fail between passes. Repeat selection, refresh,
+  interruption and inventory checks, CodeScene and seven gates. Keep the
+  existing installed receipt historical. Do not change the lease duration,
+  oldest-first policy, telemetry or synchronous refresh. Revert the control if
+  it cannot distinguish the same records in different orders.
