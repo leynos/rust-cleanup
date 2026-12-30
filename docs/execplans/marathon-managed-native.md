@@ -1616,3 +1616,31 @@ The active repair is #149. Carry this revision into that successor for
 qualification against the exact parent, preserving the interpreter guard, host
 refusal and isolated command execution. Require successful hosted coverage and
 separate installed evidence before crediting either result.
+
+## EP-J4. Requalify the parent with the corrected command fixture
+
+Review request 8218503839 records the dependency problem. The failure at
+abe1a346 belongs to this parent. Requiring the successor to merge first would
+leave this branch unable to pass ordinary policy. PR149 proved the private
+fixture on 7f5f9088. Adopt its existing fixture and semantic tests here. Keep
+its snapshots, extended module documentation and coverage qualification record
+in the successor. Preserve both published histories. No additional
+implementation, adapter, account, manager, service or engine invocation.
+
+- [ ] Join PR144 at a0a26c1537b8e2773f51f790f94a21f56c9c6fe5. Its installed
+  run 52734492791 belongs to that revision only. Compare the four-pin subject
+  with that parent and the runtime with a3208dee. The runtime trees of PR142
+  and PR144 differ because of the other parent, PR137. Verify each separately.
+- [ ] Adopt the private copy and command traps byte for byte. Keep direct
+  diagnostic and refusal assertions, the active-prefix observation and the
+  mismatched-prefix control. Compare bodies with PR149 except for snapshot
+  plumbing. Count these tests against the existing PR149 coverage repair
+  allocation once. Preserve the original deactivation ceiling. Rehearse the
+  four command cases under the project and alternate interpreter. Reject a
+  change to the interpreter guard or absence of a refusal.
+- [ ] Repeat the installed lane tests, CodeScene, seven ordered gates, hosted
+  coverage and independent packet verification. Check the exact workflow,
+  parents, stage, pins, native commands and teardown. Retain both earlier
+  failures and refuse promotion if any check is incomplete. PR149 must
+  subsequently merge this head and recheck coverage and snapshots. Its previous
+  evidence cannot qualify this join.
