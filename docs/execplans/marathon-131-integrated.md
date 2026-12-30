@@ -98,3 +98,20 @@ successful deletion.
   ordered seven gates. Carry the PR130 receipt correction once published and
   check unchanged exceptional accounting. Keep the additional test under 60
   lines. No change to runtime limits or event vocabulary is authorized.
+
+## EP-R5. Check exact terminal members and competing delivery failures
+
+At a31fcad1 the direct 511 cut failed only the 512-profile case between passes.
+Eight event cases and the seven gates passed with 3,482 passes, 748 skips and
+nine snapshots. The direct predecessor is still 34861c37.
+
+Review 8217053372 asks how membership and interruption interact with the
+delivery boundary. Preserve the existing bounded event sequence. Compare each
+completed member path to the fixture's own output, two metadata files and
+fingerprint directory. A record with four copies of one name must fail even if
+all four real entries disappeared. Exercise a deletion finish that raises only
+on the interrupted filesystem. Require the same original exception and the same
+terminal prefix. Make a private fault that lets the finish error escape and
+require those combined cases to fail between passes. Repeat both suites,
+CodeScene and the seven gates after joining the qualified PR130. No new events
+or historical byte-equivalence claim.
