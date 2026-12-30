@@ -1,9 +1,4 @@
-"""Run real Cargo against tiny crates while chosen profile locks are held.
-
-The witness modules use this to show which lock files exclude which commands.
-Nothing here downloads anything: toolchains are installed beforehand, and the
-probe crate has no dependencies.
-"""
+"""Run installed Cargo against dependency-free probes under profile locks."""
 
 import contextlib
 import dataclasses
@@ -13,7 +8,6 @@ import operator
 import os
 import selectors
 import shutil
-import signal
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - runs resolved toolchain binaries without a shell.
 import tempfile
 import time
@@ -21,6 +15,8 @@ import typing as typ
 from pathlib import Path
 
 import pytest
+from cargo_witness_process import prepare, wait_exited
+from cargo_witness_process import stop as _stop
 from cargo_witness_profile import (
     held,
     is_locked,
@@ -223,15 +219,23 @@ class Crate:
     def start(self, arguments: cabc.Sequence[str]) -> subprocess.Popen[bytes]:
         """Start one offline Cargo command with a minimal environment.
 
-        The target and build directories are always given, so that a user's
-        Cargo configuration cannot move them. ``build.target`` cannot be
-        overridden that way; :meth:`finish` detects it. Cargo leads its own
-        session, so that it and its compilers can be stopped together.
+        Returns
+        -------
+        subprocess.Popen[bytes]
+            The session leader with its output streams joined.
+        """
+        prepare()
+        return self._launch([*arguments, "--offline"], self.path)
+
+    def _launch(
+        self, arguments: cabc.Sequence[str], cwd: Path
+    ) -> subprocess.Popen[bytes]:
+        """Fix both build directories. The caller establishes signal policy.
 
         Returns
         -------
         subprocess.Popen[bytes]
-            The process, its two streams joined.
+            The session leader.
         """
         kept = ("PATH", "HOME", "CARGO_HOME", "RUSTUP_HOME", "TMPDIR")
         environment = {key: os.environ[key] for key in kept if key in os.environ}
@@ -243,10 +247,11 @@ class Crate:
             "CARGO_BUILD_BUILD_DIR": str(self.path / self.build_dir),
             "CARGO_BUILD_RUSTC_WRAPPER": "",
             "CARGO_TERM_COLOR": "never",
+            "CARGO_BUILD_JOBS": "1",
         }
         return subprocess.Popen(  # ruff: ignore[subprocess-without-shell-equals-true] - resolved cargo, no shell.
-            [str(self.toolchain.cargo), *arguments, "--offline"],
-            cwd=self.path,
+            [str(self.toolchain.cargo), *arguments],
+            cwd=cwd,
             env=environment,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
@@ -299,14 +304,6 @@ class Crate:
         if status:
             msg = f"cargo {' '.join(arguments)}: {output}"
             raise RuntimeError(msg)
-
-
-def _stop(process: subprocess.Popen[bytes]) -> None:
-    """Kill and reap an unfinished Cargo and the compilers it started."""
-    if process.returncode is None:
-        with contextlib.suppress(ProcessLookupError):
-            os.killpg(process.pid, signal.SIGKILL)
-        process.communicate()
 
 
 @contextlib.contextmanager
@@ -377,7 +374,7 @@ def witness(
         try:
             waited, output = read_until_waiting(process)
             if not waited:
-                process.wait(timeout=DEADLINE_SECONDS)
+                wait_exited(process, DEADLINE_SECONDS)
             during = snapshot(profile)
             others = {
                 name: is_locked(profile / name)

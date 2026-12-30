@@ -21,7 +21,7 @@ isolated primitive.
 
 ## Milestones
 
-- [ ] EP-B1. Review the inherited witnesses, recovery and fault schedules,
+- [x] EP-B1. Review the inherited witnesses, recovery and fault schedules,
   actual matrix and dependency status. Reconcile findings and pin PR127.
 - [ ] EP-B2. Merge once, preserving PR127's separate interrupt and disk
   prefixes when sharing its syscall hook. Prove the iteration domain cannot
@@ -88,3 +88,13 @@ required fixture member outside the matrix's permitted absence patterns. Remove
 a required member as a negative control. Require all 15 recovery cases to pass
 independently of the live-writer cases. Pin the actual qualified PR127 head
 before integration. This response leaves the original ceilings in force.
+
+## Integrated predecessor
+
+PR127 b9862927ca9610b01a46c57e1ff3fd2050d1267a adds two plan corrections to the
+qualified source 63f50e4a202eda5412793c86a941d78d4a925f13. Reviews 8206812905
+and 8206888707 challenged the source. The four hosted runs 52659001901,
+52659001961, 52659116208 and 52659001897 passed. Retain both branches' existing
+duplication entries and reconcile the programme heading. The shared hook keeps
+PR127's separate confirmation and disk expectations. Only the explicit fixed
+invocation fixture is authorized. No production or CLI changes.
