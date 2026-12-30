@@ -13,8 +13,9 @@ and ADR001 as amended and ADR002 govern.
 The frozen selection partitions the original group positions by filesystem and
 reclaim unit. The unit-batched order keeps each unit contiguous. Removing a
 whole candidate from the execution prefix cannot add a position to this
-partition. Its unit remains vetoed even after a failed deletion. Each remaining
-position either records a refusal or reaches one attempt under one exclusive
+partition. Its unit remains vetoed even after a failed deletion. On normal
+return every remaining position records an outcome. On an exception this claim
+covers only the visited prefix. Each attempted removal requires one exclusive
 unit lease and an acquired profile guard. Profile and target stops are keyed
 independently. Every failed attempt may have mutated the filesystem, even if
 its confirmed prefix is empty. Usage refresh must depend on state. Keep the
@@ -103,3 +104,20 @@ find no such case. Under ADR001 and design section 11.6 an observed shortfall
 needs an amendment for a policy change. Recommend a bounded one-invocation
 preservation hint only after ratification. Keep the existing order, one-batch
 limit and roadmap status until then.
+
+## Review 8207252870
+
+During EP-N2 align Figure 2 with section 11.5. Observe the getter itself for
+completed and failed mutations, including an empty confirmed prefix. A refusal
+before entering the remover requires no refresh. Failure to measure stops only
+that filesystem and suppresses its mode write. Verify a visible warning,
+another filesystem's progress and unchanged normal status without inventing
+unresolved pressure. Leave the whole-only path unchanged. Normal mode has no
+recovery watermark.
+
+Exercise primary interruption at remover entry, unlink, directory removal and
+inner release, alongside failing refresh and outer release. Assert identity and
+visible secondary failures where the runtime permits them. The two-sweep slow
+case must preserve both same-profile groups on each invocation. Contrast with a
+fast control. Record this as an outstanding progress decision. No predecessor
+qualification is inferred from the failed 52661840041 run.
