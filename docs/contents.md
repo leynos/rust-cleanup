@@ -61,6 +61,8 @@ engineering references.
 - [Bounded current installed recovery](design/combined-bounded-installed-2026-12-28.md)
   preserves the repaired command/report protocol and exact23-member native
   readback.
+- [Joined installed recovery receipt](design/combined-bounded-installed-2026-12-30.json)
+  records the hosted comparison after custody integration.
 - [Earlier producer installed recovery](design/combined-current-producer-installed-2026-12-28.md)
   binds the repaired hosted candidate, native provenance and downloaded
   evidence.

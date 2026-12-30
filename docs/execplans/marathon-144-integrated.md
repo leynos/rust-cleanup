@@ -21,13 +21,13 @@ locally or change any policy.
 
 ## Milestones
 
-- [ ] EP-C1. Challenge the merge rehearsal. The actual remote PR136 ref is
+- [x] EP-C1. Challenge the merge rehearsal. The actual remote PR136 ref is
   newer than the base recorded on the conflicted pull request. Check both heads
   immediately before joining. Resolve the guide index with both links. Count
   the property rows from the merged inventory and compare with test discovery.
   Preserve the distinct duplication exceptions and require a fresh scan.
   Reconsider any additional conflict. Retain both original histories.
-- [ ] EP-C2. Compare the source paths, lockfile and job against their intended
+- [x] EP-C2. Compare the source paths, lockfile and job against their intended
   parents. Run the installed lane tests including the existing corrupt report,
   changed source, interrupted command and wrong wheel controls. Run make fmt,
   CodeScene against the predecessor, make check-fmt, typecheck, lint, test with
@@ -88,4 +88,30 @@ at their intended diagnostic between passing original and restored runs. The
 controller restored every source byte. These private trials did not invoke
 Cargo. The first full run passed 4306 tests with 815 skips and twelve
 snapshots. Spelling rejected an abbreviated runtime hash. Use both full tree
-identities above and repeat the gates. Hosted readback remains outstanding.
+identities above and repeat the gates. See the readback below.
+
+## Installed recovery on the joined source
+
+Plan review 8212613993 preceded integration. The second run passed formatting
+and all seven checks with 4306 passes, 815 skips and twelve snapshots. CI, Act
+and
+[installed recovery](https://github.com/leynos/rust-cleanup/actions/runs/52700090730)
+passed for source `77d860b8f9886634f545ceefd99af859f4bdfe07` with parents
+`9ec5dae79b810d03f3fb77444f62d3417671b49a` and
+`e27909c4928e54ae612b3de1d373a38081ca1441`. The workflow blob was
+`d505d62dc9ddc13a70a294ed1de413a526e7cd44` and the lockfile blob was
+`f566c225ff53e58a8f275bb3ec0376580cff003e`.
+
+The [bounded receipt](../design/combined-bounded-installed-2026-12-30.json)
+records the independent Git comparison of 744 inputs, hosted merge and job,
+archive digest, original wheel and all seventeen cases. Both layout families
+recovered across five Cargo versions including 1.99.1 and 1.100.1. The run
+executed 160 Cargo commands and 51 installed cleaner invocations. All seven
+semantic controls passed. Wrong source, runtime or wheel stopped before any
+case. Dropping an actual terminal failed verification. All seventeen trees and
+the owned stage were removed. The job took 127 seconds on ext4 with coalesced
+access times. Peak child RSS and sampled allocation describe different
+quantities. Neither measures reclaimed space.
+
+EP-C3 awaits final review and ancestry checks. This receipt qualifies only the
+named source. Keep subsequent documentation revisions separately identified.
