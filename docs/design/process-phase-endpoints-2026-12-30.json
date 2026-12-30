@@ -1,0 +1,240 @@
+{
+  "candidate": "f167c208ef8895c2bc1c5b6f6c6e933e04c57b14",
+  "tree": "226d6669c0f66b9b02a845de0d7d28c241c31ca4",
+  "python": "3.14.10",
+  "sources": {
+    "tests/phase_claims.py": "fb498d659a4d8bfb325f4428148c3e8831d0237cd16c3c4862eff41bda6a10b9",
+    "tests/phase_observer.py": "3055a307154755ec53c68fa9c786016b0295955292bcd11a1d53609225e057da",
+    "tests/phase_probe.py": "91dbe76f418254e53ffa289a69665a9d4f116287b827b41614c1d8f4c39b80f0",
+    "tests/test_phase_claims.py": "451ebe5fead68f454b9a81c05def0b892ce42414ea007e0276f232342a3be352",
+    "tests/test_phase_observer.py": "67f6e791c90fe7ad4bdf878487aed73466e4edd9897264932863e3943dd82c7b"
+  },
+  "rows": [
+    {
+      "filesystem": "xfs",
+      "layout": "legacy",
+      "mode": "observe",
+      "samples": {
+        "first/target": [
+          2113,
+          5438688112
+        ],
+        "last/target": [
+          2113,
+          5438688136
+        ]
+      },
+      "root_counts": {
+        "first/target": 5,
+        "last/target": 5
+      },
+      "total": 60,
+      "stat_fs_type": "xfs",
+      "atime": "relatime"
+    },
+    {
+      "filesystem": "xfs",
+      "layout": "legacy",
+      "mode": "quiet",
+      "samples": {
+        "first/target": [
+          2113,
+          52169431
+        ],
+        "last/target": [
+          2113,
+          52169434
+        ]
+      },
+      "root_counts": {
+        "first/target": 5,
+        "last/target": 5
+      },
+      "total": 60,
+      "stat_fs_type": "xfs",
+      "atime": "relatime"
+    },
+    {
+      "filesystem": "xfs",
+      "layout": "per-unit",
+      "mode": "observe",
+      "samples": {
+        "first/target": [
+          2113,
+          5946209770
+        ],
+        "last/target": [
+          2113,
+          4954098567
+        ]
+      },
+      "root_counts": {
+        "first/target": 5,
+        "last/target": 5
+      },
+      "total": 49,
+      "stat_fs_type": "xfs",
+      "atime": "relatime"
+    },
+    {
+      "filesystem": "xfs",
+      "layout": "per-unit",
+      "mode": "quiet",
+      "samples": {
+        "first/target": [
+          2113,
+          3948456819
+        ],
+        "last/target": [
+          2113,
+          2747960402
+        ]
+      },
+      "root_counts": {
+        "first/target": 5,
+        "last/target": 5
+      },
+      "total": 49,
+      "stat_fs_type": "xfs",
+      "atime": "relatime"
+    },
+    {
+      "filesystem": "ext4",
+      "layout": "legacy",
+      "mode": "observe",
+      "samples": {
+        "first/target": [
+          2096,
+          3819351,
+          2096,
+          3819351,
+          2608516838,
+          1
+        ],
+        "last/target": [
+          2096,
+          3821065,
+          2096,
+          3821065,
+          695926728,
+          1
+        ]
+      },
+      "root_counts": {
+        "first/target": 6,
+        "last/target": 6
+      },
+      "total": 62,
+      "stat_fs_type": "ext2/ext3",
+      "atime": "relatime"
+    },
+    {
+      "filesystem": "ext4",
+      "layout": "legacy",
+      "mode": "quiet",
+      "samples": {
+        "first/target": [
+          2096,
+          3823256,
+          2096,
+          3823256,
+          4231220175,
+          1
+        ],
+        "last/target": [
+          2096,
+          3823346,
+          2096,
+          3823346,
+          486062390,
+          1
+        ]
+      },
+      "root_counts": {
+        "first/target": 6,
+        "last/target": 6
+      },
+      "total": 62,
+      "stat_fs_type": "ext2/ext3",
+      "atime": "relatime"
+    },
+    {
+      "filesystem": "ext4",
+      "layout": "per-unit",
+      "mode": "observe",
+      "samples": {
+        "first/target": [
+          2096,
+          3907692,
+          2096,
+          3907692,
+          3411789819,
+          1
+        ],
+        "last/target": [
+          2096,
+          3907927,
+          2096,
+          3907927,
+          2101029394,
+          1
+        ]
+      },
+      "root_counts": {
+        "first/target": 6,
+        "last/target": 6
+      },
+      "total": 51,
+      "stat_fs_type": "ext2/ext3",
+      "atime": "relatime"
+    },
+    {
+      "filesystem": "ext4",
+      "layout": "per-unit",
+      "mode": "quiet",
+      "samples": {
+        "first/target": [
+          2096,
+          3910515,
+          2096,
+          3910515,
+          2574557290,
+          1
+        ],
+        "last/target": [
+          2096,
+          3911578,
+          2096,
+          3911578,
+          3422979046,
+          1
+        ]
+      },
+      "root_counts": {
+        "first/target": 6,
+        "last/target": 6
+      },
+      "total": 51,
+      "stat_fs_type": "ext2/ext3",
+      "atime": "relatime"
+    }
+  ],
+  "scope": "EP-P5 source probe only",
+  "mount_source": "findmnt -T on each fixture parent",
+  "teardown": "both private trees absent after context exit",
+  "common_walk": {
+    "before_passed": 2,
+    "extra_walk_rejected": 2,
+    "restored_passed": 2,
+    "diagnostic": "root listing count"
+  },
+  "local": {
+    "passed": 4273,
+    "skipped": 786,
+    "snapshots": 11
+  },
+  "hosted": {
+    "ci": 52709193964,
+    "act": 52709194087
+  }
+}
