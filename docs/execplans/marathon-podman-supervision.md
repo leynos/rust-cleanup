@@ -270,7 +270,7 @@ hosted assessment and repeat the inspection series on this predecessor.
 
 ## Review 8212762380
 
-- [ ] EP-S9. Limit the supervised directory descriptor to acquisition.
+- [x] EP-S9. Limit the supervised directory descriptor to acquisition.
   Unlike the events file, it is used only to open the named entry and capture
   the original directory identity. Retain the events file through retirement.
   Preserve the earlier lifetime for the separate capability fixture. Do not
@@ -288,3 +288,10 @@ claim to tolerate concurrent changes inside the opener.
 Allow 340 net code lines for EP-S7 through EP-S9 within the same modules.
 Recheck CodeScene, the worker and handle controls and all seven gates. Reassess
 PR151 against the final worker. Keep actual Podman execution closed.
+
+Both private directory controls failed at the substitute file after stack exit
+with a bad descriptor. In the corrected supervised path the acquisition stack
+closes the directory before returning, including when opening the events file
+fails. Both controls then passed. They exercise the real descriptor operations
+with a fixture-local directory and synthetic population. Native service
+acceptance remains open.

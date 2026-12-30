@@ -6,6 +6,7 @@ command success or absence of a PID name alone never supplies that evidence.
 This is not a general supervisor or a managed-native ownership proof.
 """
 
+import contextlib
 import dataclasses
 import grp
 import os
@@ -32,7 +33,6 @@ PROPERTIES = {"MainPID", "InvocationID", "ControlGroup", "ActiveState"}
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    import contextlib
 
     from managed_capability_commands import Commands
 
@@ -324,15 +324,23 @@ def _scope(
     )
     path = Path("/sys/fs/cgroup") / relative[1:]
     require(path.resolve(strict=True) == path, "redirected fixture cgroup")
-    directory = os.open(
-        path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    # A supervised worker needs only the events handle after acquisition.
+    # The ordinary capability fixture retains its original stack ownership.
+    lifetime = (
+        contextlib.nullcontext(stack) if retain is None else contextlib.ExitStack()
     )
-    stack.callback(os.close, directory)
-    descriptor = os.open(
-        "cgroup.events", os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=directory
-    )
-    _retain(stack, descriptor, retain)
-    info = os.fstat(directory)
+    with lifetime as owner:
+        directory = os.open(
+            path, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+        )
+        owner.callback(os.close, directory)
+        descriptor = os.open(
+            "cgroup.events",
+            os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC,
+            dir_fd=directory,
+        )
+        _retain(stack, descriptor, retain)
+        info = os.fstat(directory)
     observed = {"path": str(path), "device": info.st_dev, "inode": info.st_ino}
     require(
         _population(descriptor, observed) is ScopePopulation.POPULATED,
