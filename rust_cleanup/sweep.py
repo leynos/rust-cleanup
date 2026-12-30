@@ -13,7 +13,7 @@ deletes what is allowed and prints nothing; callers render `CleanupOutcome`.
 import functools
 import typing as typ
 
-from rust_cleanup import discovery, fallback_survey, sweep_discovery
+from rust_cleanup import activity, discovery, fallback_survey, sweep_discovery
 from rust_cleanup.active_build import active_build_factory, inspect_active_builds
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
@@ -191,7 +191,7 @@ class _CleanupSweep:
             config=run.config,
             store=self.store,
             usage_getter=self.usage_getter,
-            activity_getter=self.activity_getter,
+            inventory_getter=activity.inventory_getter(self.activity_getter),
             detector=self.detector,
             lock_probe=self.lock_probe,
             lease_probe=self.lease_guard,
