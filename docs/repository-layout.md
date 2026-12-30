@@ -139,3 +139,9 @@ durable registry interlocks. Kernel operations are provided by
 descriptor-discovery and report operations, while `custody_diagnostics.py`
 records bounded diagnostic categories. `lease_preflight.py` decides whether a
 launch can proceed before refusal markers are written.
+
+`tests/listing_probe.py` is the isolated planning observer used by
+`tests/test_planning_listings.py`. It retains the original audit series and
+attributes inventory calls at both production import sites. Its seeded extra
+walk is confined to one private target; directory events independently expose
+it. This test-only observer is not a cleaner port or a host admission route.

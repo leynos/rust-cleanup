@@ -5,6 +5,9 @@ engineering references.
 
 ## Project guides
 
+- [Combined planning observations](design/planning-observer-2026-12-30.md)
+  records the two-layout controls for extra and missing walks.
+
 - [Five roots and pending custody](design/combined-root-matrix-2026-12-30.md)
   records the joined root controls, serial matrix and installed trials.
 
@@ -68,6 +71,9 @@ engineering references.
 - [Combined producer companion custody](design/combined-current-producer-custody-2026-12-28.md)
 - [Repaired producer companion custody](design/repaired-producer-custody-2026-12-28.md)
   records the repaired runtime, source observations and installed acceptance.
+
+- [Concurrent Cargo qualification programme](design/concurrent-cargo-qualification-programme.md)
+  records the remaining 4.2.2 work and the boundaries of its stack slices.
 
 ## Engineering practice
 

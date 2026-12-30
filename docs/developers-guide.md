@@ -1969,3 +1969,28 @@ RECORD, source and import checks remain required. Tests execute harmless probes
 and separately reject foreign interpreters, added flags, variable expansion and
 trailing shell commands. A generated property checks bounded filename fragments
 against a token oracle.
+
+### Attribute planning inventory calls
+
+The child-only listing probe in tests/listing_probe.py reuses the existing
+production inventory at both import sites, in activity and artefact_preview. It
+reports calls by full target name relative to the private root alongside the
+original directory-event series. Keep the audit hook in the child because
+Python cannot remove it. The constant-reader comparator has no inventory call;
+compare equivalent fresh dry-run shapes before interpreting the difference.
+
+Its extra-walk control repeats one target's actual traversal without feeding
+the collector twice. The acceptance test independently requires one additional
+listing of every directory in that target and none in the other target. Both
+layout fixtures use this same observer. The call counter alone cannot certify
+absence of traversal, and these source measurements do not certify process
+freshness, installed behaviour, native Cargo or host admission. Keep subsequent
+mutation timings and concurrency receipts separate.
+
+The planning probe checks its interpreter, script and imported sweep and
+activity modules against the checkout. Use the absolute listing check only for
+the two marked layout fixtures. Discovery lists the root, project and target.
+Lock probing lists the target and debug profile. The inventory adds one Python
+listing event per admitted directory. A walk common to all modes can cancel in
+a difference. Preserve the absolute baseline and the injected duplicate test
+together. Partial targets have a separate admission budget.
