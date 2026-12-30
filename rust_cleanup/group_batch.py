@@ -1,4 +1,11 @@
-"""Run one fixed, bounded unit in a filesystem plan (design §11.6)."""
+"""Dispatch a fixed, bounded unit under one outer lease (design §11.6).
+
+The caller freezes selection and applies whole-target vetoes. Each position
+consumes a slot even on refusal. The attempt owns its inner profile guard.
+A profile stop preserves later positions for that profile. A target stop also
+preserves sibling profiles and survives a later successful mapping. Other
+targets on the unit remain subject to their own checks and the shared limits.
+"""
 
 import dataclasses
 import typing as typ

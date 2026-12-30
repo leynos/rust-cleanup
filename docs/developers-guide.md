@@ -1458,6 +1458,11 @@ a group. After acquisition, a failed target mapping takes precedence over a
 previous profile refusal. A later successful lookup cannot revive that target.
 A different target on the unit still receives its own checks.
 
+The private `_project` in `tests/test_batch_boundaries.py` derives one expected
+result from a target's history under a uniform attempt outcome. Use it only for
+that generated test. It deliberately recomputes each prefix independently of
+the dispatcher's stop tables.
+
 ### Behavioural tests for the combined command
 
 The dev group supplies `pytest-bdd>=9.0.1`. Run

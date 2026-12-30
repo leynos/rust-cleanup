@@ -345,3 +345,17 @@ charge each omission to the original target.
   existing installed receipt historical. Do not change the lease duration,
   oldest-first policy, telemetry or synchronous refresh. Revert the control if
   it cannot distinguish the same records in different orders.
+
+The six-permutation control passed and failed on first-offer admission.
+Restoration passed. The focused suite passed 75 cases before the forward join
+and 114 with the dispatcher cases at 86f37bcb. Both dispatcher files match that
+predecessor. The integration keeps 95 generated properties. The installed
+witness remains blocked by the host capacity floor.
+
+The earlier join was a rehearsal. Its pending test invocation was stopped
+before execution when the inventory row lacked an explicit coverage limit. Do
+not count that gate. Restore the same permutation test, supply the missing
+limit and integrate PR155 at f44fa3e3. Only the predecessor's test, plan, guide
+and inventory changed relative to the rehearsal. All 127 focused cases passed
+with 96 generated properties. The dispatcher and its two test modules match
+PR155. Repeat the ordered gates on this join.
