@@ -1,4 +1,8 @@
-"""A unit's lease, fixed positions and stops across interleaved group attempts."""
+"""A unit's lease, fixed positions and stops across interleaved group attempts.
+
+Exercise run_batch with scripted attempts and real registry controls. Supply
+the fixed rows and recording lease used in test_batch_boundaries.
+"""
 
 import dataclasses
 import typing as typ
@@ -259,11 +263,11 @@ def test_a_target_must_still_match_its_plan(fault: str) -> None:
         world.ports(),
         resolve=_unit,
     )
+    if fault == "wrong-device":
+        assert world.records[0].reason is Reason.MEMBER_OTHER_DEVICE, fault
     assert world.calls.count("guard") == 2, "checked the wrong target"
-    assert [r.group.target for r in world.records if r.state is State.COMPLETED] == [
-        B,
-        B,
-    ], fault
+    completed = [r.group.target for r in world.records if r.state is State.COMPLETED]
+    assert completed == [B, B], fault
 
 
 @pytest.mark.parametrize("failure", ["moved", "unknown"])

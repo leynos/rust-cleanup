@@ -1,4 +1,9 @@
-"""Challenge the dispatcher independently of selection and command reporting."""
+"""Challenge the dispatcher independently of selection and command reporting.
+
+Reuse the scripted attempt world and unit fixtures from test_group_batch to
+isolate lease admission, mapping, deadline and failure boundaries. The actual
+dispatcher runs throughout. Cargo contention requires separate witnesses.
+"""
 
 import contextlib
 import dataclasses
@@ -27,6 +32,14 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.profile_guard import GuardOutcome
 
     type _Row = tuple[Path, str, Path | type[LeaseIdentityError]]
+
+
+def test_empty_batch_needs_no_lease() -> None:
+    """No position can justify acquisition, release or recording."""
+    world = World(A)
+    run_batch(_batch([]), _leases(world), world.ports(), resolve=_unit)
+    assert not world.calls, world.calls
+    assert not world.records, world.records
 
 
 def test_batch_cap_without_prior_selection() -> None:
@@ -90,12 +103,17 @@ def test_batch_release_errors(*, inner: bool, interrupted: bool) -> None:
         )
 
 
-@pytest.mark.parametrize("change", ["stable", "moved", "unknown"])
+@pytest.mark.parametrize("change", ["stable", "moved", "unknown", "os-error"])
 def test_mapping_behind_busy_profile(change: str) -> None:
     """A narrower profile veto cannot hide the target's changed mapping."""
     world = World(A, guard=(Guard.BUSY, Reason.GUARD_BUSY))
     batch = _batch([(A, "debug"), (A, "debug"), (A, "release"), (B, "debug")])
-    second = {"stable": UNIT, "moved": B, "unknown": LeaseIdentityError}
+    second = {
+        "stable": UNIT,
+        "moved": B,
+        "unknown": LeaseIdentityError,
+        "os-error": OSError,
+    }
     resolve = mock.Mock(side_effect=[UNIT, second[change], UNIT, UNIT])
 
     def guard(
