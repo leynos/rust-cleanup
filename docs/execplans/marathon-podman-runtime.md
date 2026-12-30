@@ -765,3 +765,20 @@ implementation. Charge inherited changes once at their original layer. Retain
 
 These supersede the shared R2 ceiling only for the named successor changes. No
 physical operation is admitted by PR147. Stop at each boundary for review.
+
+### Inspection details from review 8203697682
+
+Create controller.lock exclusively during bootstrap and sync it before its
+parent. Pin that inode and the original anchor through case close. Open only
+existing locks for live cases and recovery. Check descriptor against both the
+original and named inode under exclusion. Inject identical replacement during
+final anchor sync and after close. Inspection waives only the time margin on
+all three leases and the need for free retirement slots. It retains all lease
+structure, marker, inventory, live handles, lock and history checks. Return at
+most 64 tokens. Malformed state raises and grants nothing.
+
+Read the coordinator's current mount namespace again under exclusion. A table
+snapshot cannot reserve that namespace. Reject changed observations. Before any
+later dispatch, require verified namespace isolation and inspect the actual
+worker view. Unknown or changed evidence blocks release and leaves existing
+responsibility pending. No metadata check substitutes for physical confirmation.
