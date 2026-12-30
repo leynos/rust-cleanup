@@ -30,7 +30,11 @@ import json
 import re
 import typing as typ
 
-from rust_cleanup.bounded_reads import child_directories, read_prefix, regular_files
+from rust_cleanup.bounded_reads import (
+    child_directories,
+    read_prefix,
+    regular_files,
+)
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -229,13 +233,15 @@ def has_fingerprint_record(profile: Path, *, notices: ReadNotices) -> bool:
     return any(_holds_fingerprint_record(record, notices) for record in records)
 
 
-def has_rustc_output(profile: Path) -> bool:
+def has_rustc_output(profile: Path, *, notices: ReadNotices) -> bool:
     """Report whether ``profile`` holds output rustc emitted for a crate.
 
     Parameters
     ----------
     profile : pathlib.Path
         Profile directory whose dependency outputs are inspected.
+    notices : ReadNotices
+        As for :func:`has_fingerprint_record`.
 
     Returns
     -------
@@ -250,17 +256,17 @@ def has_rustc_output(profile: Path) -> bool:
     """  # ruff: ignore[extraneous-docstring-exception] - regular_files raises it.
     deps = profile / "deps"
     if any(
-        read_prefix(path, len(RUSTC_METADATA_MAGIC)) == RUSTC_METADATA_MAGIC
+        read_prefix(path, len(RUSTC_METADATA_MAGIC), notices) == RUSTC_METADATA_MAGIC
         for path in regular_files(deps, ".rmeta")
     ):
         return True
     return any(
-        is_dep_info(read_prefix(path, MAX_DEP_INFO_BYTES))
+        is_dep_info(read_prefix(path, MAX_DEP_INFO_BYTES, notices))
         for path in regular_files(deps, ".d")
     )
 
 
-def has_incremental_session(profile: Path) -> bool:
+def has_incremental_session(profile: Path, *, notices: ReadNotices) -> bool:
     """Report whether ``profile`` holds a rustc incremental session.
 
     Cargo nests each session as ``incremental/<crate>-<hash>/s-<stamp>-<hash>/``
@@ -272,6 +278,8 @@ def has_incremental_session(profile: Path) -> bool:
     ----------
     profile : pathlib.Path
         Profile directory whose incremental cache is inspected.
+    notices : ReadNotices
+        As for :func:`has_fingerprint_record`.
 
     Returns
     -------
@@ -285,13 +293,13 @@ def has_incremental_session(profile: Path) -> bool:
     """  # ruff: ignore[extraneous-docstring-exception] - child_directories raises.
     incremental = profile / "incremental"
     return any(
-        _holds_session(session)
+        _holds_session(session, notices)
         for crate in child_directories(incremental)
         for session in child_directories(crate)
     )
 
 
-def _holds_session(session: Path) -> bool:
+def _holds_session(session: Path, notices: ReadNotices) -> bool:
     """Report whether one incremental session holds rustc's cache magic.
 
     Returns
@@ -299,10 +307,30 @@ def _holds_session(session: Path) -> bool:
     bool
         Whether a documented cache file opens with the magic.
     """
+    # Asked before reading, so that no failure of a read is passed over.
     return any(
-        read_prefix(session / name, len(INCREMENTAL_MAGIC)) == INCREMENTAL_MAGIC
+        read_prefix(session / name, len(INCREMENTAL_MAGIC), notices)
+        == INCREMENTAL_MAGIC
         for name in INCREMENTAL_CACHE_FILES
+        if _is_there(session / name)
     )
+
+
+def _is_there(path: Path) -> bool:
+    """Say whether there is a file to read, or whether that cannot be told.
+
+    Returns
+    -------
+    bool
+        ``False`` only where nothing has the name.
+    """
+    try:
+        path.lstat()
+    except FileNotFoundError:
+        return False
+    except OSError:
+        pass  # Cannot tell: the read is tried, and its failure reported.
+    return True
 
 
 def profile_families(profile: Path, *, notices: ReadNotices) -> frozenset[str]:
@@ -338,8 +366,8 @@ def profile_families(profile: Path, *, notices: ReadNotices) -> frozenset[str]:
     found: set[str] = set()
     if has_fingerprint_record(profile, notices=notices):
         found.add(FAMILY_FINGERPRINT)
-    if has_rustc_output(profile):
+    if has_rustc_output(profile, notices=notices):
         found.add(FAMILY_RUSTC_OUTPUT)
-    if has_incremental_session(profile):
+    if has_incremental_session(profile, notices=notices):
         found.add(FAMILY_INCREMENTAL)
     return frozenset(found)

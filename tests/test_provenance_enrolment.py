@@ -38,7 +38,7 @@ if typ.TYPE_CHECKING:
 checker_for = functools.partial(
     fallback_survey.checker_for,
     on_normal_read=lambda _: None,
-    on_unread_record=lambda *_: None,
+    on_unread_file=lambda *_: None,
 )
 survey = functools.partial(fallback_survey.survey, notices=DISCARD)
 

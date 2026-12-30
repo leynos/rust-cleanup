@@ -1335,12 +1335,12 @@ reproduced by the `mount-witness` workflow):
 - A file added to or removed from a unit's own directory, with no fingerprint
   file read or written, moves only that directory's `mtime`. The last-use rule
   counts it and cargo-sweep's rule does not.
-- A dry run leaves the times of a marked target alone. For one admitted through
-  the partial-output fallback, the fingerprint record parser renews none
-  (below), but rustc output, incremental files, and the holding marker are
-  still read plainly, and an output that shares an inode with a fingerprint
-  file renews that file's time. Roadmap 1.2.3 stays open until the real-Cargo
-  witness confirms it.
+- A dry run renews no file's `atime` where the kernel allows that, in a marked
+  target or in one admitted through the partial-output fallback, whose reads
+  ask for it (below). Listing a directory does renew the directory's `atime`,
+  as any `ls` does. No rule reads it: last use is a file's `atime` or `mtime`,
+  or a directory's `mtime`. `tests/test_cargo_witness_atime.py` requires both,
+  on real Cargo output.
 
 A baseline of today's whole-target sweep, on a generated workload, is in
 [cleanup-baseline.json](design/cleanup-baseline.json). Its figures are
@@ -1370,15 +1370,26 @@ preservation, but it would stop partial cleanup from working in exactly those
 targets. That reader therefore opens the file with `O_NOATIME`, which Linux
 allows to the file's owner and to a privileged process. When the kernel refuses
 the flag with `EPERM`, the survey reads normally and notes the target; any
-other error leaves the record unread, so it gives no evidence: the target is
-admitted only on its other evidence, although a plain open might have found
-enough. Before partial cleanup is enabled, the inventory must mark a noted
-target's access-time evidence as `unavailable`, so that its partial candidates
-are preserved and the reason is reported. A filesystem that accepts the flag
-and ignores it is not detected. A read there can set a time to the moment of
-the read: newer than a past time, which keeps the group longer, but older than
-a future one, which the age rule treats as age zero (section 11.3) and so would
-have kept until then.
+other error leaves the record unread, so it gives no evidence, and the target
+is admitted only on its other evidence. open(2) gives `EPERM` as the one error
+the flag adds; a filesystem that answers the flag with another is outside this
+claim. The fallback's other reads, of rustc metadata, dep-info, incremental
+cache files, and the marker of a holding directory left inside the candidate,
+or of the candidate itself where it has such a name, ask the same way and note
+the same refusal. A marker that is not a regular file when looked at marks
+nothing. One that is, is opened without following a link and without waiting,
+then checked again. If something that is not a regular file has replaced it
+between that look and the open, the candidate is declined; another regular file
+is judged by its content, and no file means no holding directory. Before, a
+link swapped in was followed and a FIFO swapped in made the sweep wait. A
+candidate that is itself a holding directory by the time it is surveyed is
+declined too. Before partial cleanup is enabled, the inventory must mark a
+noted target's access-time evidence as `unavailable`, so that its partial
+candidates are preserved and the reason is reported. A filesystem that accepts
+the flag and ignores it is not detected. A read there can set a time to the
+moment of the read: newer than a past time, which keeps the group longer, but
+older than a future one, which the age rule treats as age zero (section 11.3)
+and so would have kept until then.
 
 Some things keep no access time although the mount says it does, and the
 classifier cannot see them. A file or directory marked not to record access
@@ -1466,10 +1477,10 @@ not proof that a filesystem is healthy.
 Three rules keep what could not be seen from looking clean:
 
 - Every sweep, real or dry, warns once on standard error for each target whose
-  fingerprint records could not be opened or read, in deciding admission, with
-  the number of records. Only the refusal of `O_NOATIME` itself, which a normal
-  open answers, is left out; an `EPERM` from that open or a later read counts.
-  No event carries the path.
+  files of Cargo output, read as evidence in deciding admission, could not be
+  opened or read, with the number of files. Only the refusal of `O_NOATIME`
+  itself, which a normal open answers, is left out; an `EPERM` from that open
+  or a later read counts. No event carries the path.
 - A target of unknown activity withholds its reclaim unit, as
   `inventory-unavailable`, the weakest of the unit's states, because nothing
   has asked whether a build is using it.

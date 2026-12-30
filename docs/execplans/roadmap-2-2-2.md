@@ -737,3 +737,10 @@ class ArtefactPreview:
 ```
 
 No new dependency.
+
+## Addendum (2026-12-27, 1.2.3)
+
+From 1.2.3, every evidence file read in a target asks for `O_NOATIME`, and a
+refused read leaves the target unexamined. The constraint above on a dry run
+describes this task as it was built, when only the fingerprint record asked. See
+[roadmap-1-2-3.md](roadmap-1-2-3.md).

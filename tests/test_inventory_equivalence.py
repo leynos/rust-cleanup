@@ -15,6 +15,7 @@ from hypothesis import event, example, given, settings
 from legacy_activity import legacy_inspect_activity
 
 from rust_cleanup.activity import inspect_activity, inventory_target
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
 from rust_cleanup.holding import is_holding
 
@@ -57,7 +58,7 @@ def _expected_entries(target: Path) -> collections.Counter[Path]:
         path
         for path in (target, *target.rglob("*"))
         if path != target / CACHEDIR_TAG
-        and not any(is_holding(part) for part in path.parents)
+        and not any(is_holding(part, unheeded) for part in path.parents)
     )
 
 

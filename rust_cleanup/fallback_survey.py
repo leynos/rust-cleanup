@@ -109,10 +109,9 @@ def _record_names(names: set[str], accumulator: _Survey) -> None:
 def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
     """Add the validated artefact families a profile position supplies.
 
-    A container that exists but cannot be listed means part of the profile was
-    never seen. The candidate is declined as unreadable rather than failing the
-    whole scan, because the fallback is optional evidence: declining one
-    directory must not refuse cleanup everywhere else on the host.
+    A container that cannot be listed leaves part of the profile unseen, so the
+    candidate is declined as unreadable: the fallback is optional evidence, and
+    one directory must not refuse cleanup everywhere else.
     """
     if PROFILE_CONTAINERS.isdisjoint(names):
         return
@@ -210,7 +209,7 @@ def _child_directories(
         if survey.unreadable:
             return None
         try:
-            if entry.is_dir and not is_holding(child):
+            if entry.is_dir and not is_holding(child, survey.notices.renewed):
                 below.append(child)
         except OSError:
             survey.unreadable = True
@@ -221,10 +220,9 @@ def _child_directories(
 def _device_of(path: Path, survey: _Survey) -> int:
     """Return the device the candidate lives on, setting a root veto if needed.
 
-    A candidate that is itself a symbolic link is recorded as the symlink veto
-    rather than walked: discovery refuses link candidates before the fallback
-    runs, but a direct caller of :func:`survey` must get the same refusal, or a
-    record for the link target could admit a directory the base rule refuses.
+    A candidate that is itself a link gets the symlink veto: discovery refuses
+    links before the fallback runs, but a direct caller of :func:`survey` must
+    be refused too, or a record for the link's target could admit it.
 
     Returns
     -------
@@ -246,9 +244,8 @@ def _device_of(path: Path, survey: _Survey) -> int:
 def _record_matched(path: Path, records: ProvenanceStore | None) -> bool:
     """Report whether a stored record still describes ``path``.
 
-    A record supplements live evidence; it never replaces the Git, veto, or
-    minimum-family checks. It is therefore read only after the walk has
-    established that no veto applies.
+    A record supplements live evidence and replaces no other check, so it is
+    read only after the walk has established that no veto applies.
 
     Returns
     -------
@@ -282,8 +279,7 @@ def survey(
         Provenance store consulted for a revalidated record, or ``None`` when
         no record may supplement the live evidence.
     notices : ReadNotices
-        Told of each fingerprint record that needed a plain open, or went
-        unread.
+        Told of each file that needed a plain open, or went unread.
 
     Returns
     -------
@@ -300,6 +296,11 @@ def survey(
     """
     accumulator = _Survey(notices=notices)
     device = _device_of(path, accumulator)
+    try:
+        # The root is asked about as a child is. One that now holds is left alone.
+        accumulator.unreadable |= is_holding(path, notices.renewed)
+    except OSError:
+        accumulator.unreadable = True
     if not accumulator.unreadable:
         _walk(path, device, accumulator)
     matched = not accumulator.vetoed and _record_matched(path, records)
@@ -323,7 +324,7 @@ def checker_for(
     store: ProvenanceStore | None,
     *,
     on_normal_read: cabc.Callable[[Path], object],
-    on_unread_record: cabc.Callable[[Path, Path], object],
+    on_unread_file: cabc.Callable[[Path, Path], object],
 ) -> FallbackChecker:
     """Return a fallback checker that consults ``store`` for a record.
 
@@ -336,12 +337,12 @@ def checker_for(
         Store consulted for a revalidated record, or ``None`` to apply the
         live-evidence rule alone.
     on_normal_read : collections.abc.Callable[[Path], object]
-        Given a candidate when one of its records needed a plain open, which
-        can renew its access time, so that its age evidence can be reported as
-        unavailable.
-    on_unread_record : collections.abc.Callable[[Path, Path], object]
-        Given a candidate and a record of it that could not be read, for a
-        reason other than a refused ``O_NOATIME``.
+        Given a candidate when a file of it, of any of the three families,
+        needed a plain open, which can renew its access time, so that its age
+        evidence can be reported as unavailable.
+    on_unread_file : collections.abc.Callable[[Path, Path], object]
+        Given a candidate and a file of it, of any of the three families, that
+        could not be read, for a reason other than a refused ``O_NOATIME``.
 
     Returns
     -------
@@ -359,7 +360,7 @@ def checker_for(
         """
         notices = ReadNotices(
             renewed=functools.partial(on_normal_read, path),
-            unread=functools.partial(on_unread_record, path),
+            unread=functools.partial(on_unread_file, path),
         )
         return decline(survey(path, records=store, notices=notices))
 
@@ -369,12 +370,10 @@ def checker_for(
 def structural_veto(path: Path) -> str | None:
     """Return the tree-shape veto for ``path``, ignoring the evidence count.
 
-    Reclamation re-applies discovery's rule immediately before deletion. The
-    base classifier checks only the direct children for source markers, so a
-    candidate that gained a cache marker and a *nested* manifest would be
-    accepted by the base rule alone. This walk applies the same recursive vetoes
-    the fallback uses, without the family minimum, so a nested checkout is
-    refused whichever route admitted the candidate.
+    Reclamation re-applies discovery's rule just before deletion. The base
+    classifier checks only direct children for source markers, so this walk
+    applies the fallback's recursive vetoes, without the family minimum, and a
+    nested checkout is refused whichever route admitted the candidate.
 
     Returns
     -------

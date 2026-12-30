@@ -16,7 +16,7 @@ import pytest
 from fault_support import fail_io, open_descriptors
 
 from rust_cleanup.activity import ActivityInspection, inspect_activity
-from rust_cleanup.bounded_reads import read_prefix, scan_entries
+from rust_cleanup.bounded_reads import DISCARD, read_prefix, scan_entries
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.xdg import user_home
@@ -190,7 +190,7 @@ def test_a_file_that_cannot_be_read_supplies_no_evidence(
     with monkeypatch.context() as broken:
         if fault != "directory":
             broken.setattr(os, fault, fail_io)
-        outcome = read_prefix(path, 16)
+        outcome = read_prefix(path, 16, DISCARD)
 
     assert outcome is None, f"{fault} produced evidence"
     assert open_descriptors() == before, "the file was left open"

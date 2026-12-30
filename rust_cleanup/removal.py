@@ -15,6 +15,7 @@ import secrets
 import shutil
 import typing as typ
 
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.cargo_layout import CACHEDIR_TAG, CARGO_INFO, is_profile_tree
 from rust_cleanup.durability import (
     discard,
@@ -195,7 +196,7 @@ def _hold(target: Path) -> Path:
         raise
     for entry in entries:
         # Another removal's holding directory is finished, never moved.
-        if is_holding(entry):
+        if is_holding(entry, unheeded):
             discard(entry)
             continue
         try:

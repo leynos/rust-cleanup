@@ -7,12 +7,14 @@ such a directory is ever deleted for what it is. Everything that reads a target
 as build output skips what is recognized here.
 """
 
+import errno
 import os
 import stat
 import typing as typ
 from pathlib import Path
 
 from rust_cleanup.artefact_vocabulary import HOLDING_PREFIX
+from rust_cleanup.bounded_reads import open_read, unheeded
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -36,30 +38,38 @@ def marker_text(holding: Path) -> bytes:
     return b"rust-cleanup holding directory v1\n" + os.fsencode(holding.name) + b"\n"
 
 
-def is_holding(path: Path) -> bool:
+def is_holding(path: Path, renewed: cabc.Callable[[], object]) -> bool:
     """Return whether ``path`` is one of our holding directories.
 
     Parameters
     ----------
     path : pathlib.Path
         Entry to inspect. Links are never followed.
+    renewed : collections.abc.Callable[[], object]
+        Called if the marker needed a plain open; see :func:`open_read`. Only
+        the fallback survey listens, and others pass :func:`unheeded`: it reads
+        the marker of every directory of a candidate it admits, its own
+        included, so a refusal that another reader of that candidate meets, it
+        meets too. A target the base rule admits is not surveyed, and no such
+        promise is made of it.
 
     Returns
     -------
     bool
         Whether it carries our prefix and a complete marker. An empty or
-        half-marked directory is not ours.
+        half-marked directory is not ours, nor one whose marker is no file.
 
     Raises
     ------
     OSError
-        If an entry with our prefix, or its marker, cannot be read.
+        If an entry with our prefix, or its marker, cannot be read, or the
+        marker stops being a regular file between that check and its open.
 
     Examples
     --------
-    >>> is_holding(Path("debug"))
+    >>> is_holding(Path("debug"), unheeded)
     False
-    """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise it.
+    """
     if not path.name.startswith(HOLDING_PREFIX):
         return False
     expected = marker_text(path)
@@ -69,7 +79,12 @@ def is_holding(path: Path) -> bool:
             return False
         if not stat.S_ISREG(marker.lstat().st_mode):
             return False
-        with marker.open("rb") as stream:
+        descriptor = open_read(marker, renewed)
+        # A link swapped in fails the open; anything else swapped in fails here.
+        if not stat.S_ISREG(os.fstat(descriptor).st_mode):
+            os.close(descriptor)
+            raise OSError(errno.EINVAL, "the marker is no longer a file", str(marker))
+        with os.fdopen(descriptor, "rb") as stream:
             return stream.read(len(expected) + 1) == expected
     except FileNotFoundError, NotADirectoryError:
         return False
@@ -110,7 +125,7 @@ def entered_directories(
     entered: list[str] = []
     for name in names:
         try:
-            held = is_holding(here / name)
+            held = is_holding(here / name, unheeded)
         except OSError as error:
             onerror(error)
             continue

@@ -18,9 +18,11 @@ from removal_support import (
     make_target,
     record_order,
     stop_at,
+    unrecognized_holdings,
 )
 
 from rust_cleanup import CleanupError
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding
 from rust_cleanup.removal import delete_directory
 
@@ -62,13 +64,9 @@ def test_a_removal_killed_at_any_step_leaves_no_partial_entry(
         stop_at(target, monkeypatch, Fault(Killed(), frozenset({step})))
 
         assert_whole_or_absent(target, before)
-        states = [is_holding(holding) for holding in held(target)]
-        for holding in held(target):
-            # A stop while making or removing one leaves no content behind.
-            unmarked = {path.name for path in holding.iterdir()} - {MARKER_NAME}
-            assert is_holding(holding) or not unmarked, (
-                f"step {step}: held content is not recognized"
-            )
+        states = [is_holding(holding, unheeded) for holding in held(target)]
+        lost = unrecognized_holdings(target)
+        assert not lost, f"step {step}: held content is not recognized: {lost}"
         visible = [name for name in TOP_LEVEL if (target / name).exists()]
         identified = [name for name in IDENTITY_FILES if (target / name).exists()]
         if identified and not visible:
@@ -217,7 +215,7 @@ def test_a_users_directory_with_the_reserved_name_is_not_recognized(
     mine.mkdir()
     (mine / "notes").write_text("keep", encoding="utf-8")
 
-    assert not is_holding(mine), (
+    assert not is_holding(mine, unheeded), (
         "The reserved name alone does not mark a directory as ours"
     )
 
@@ -289,6 +287,6 @@ def test_an_entry_with_the_markers_name_does_not_replace_it(
     stop_at(target, monkeypatch, Fault(Killed(), frozenset({3}), steps=("rename",)))
 
     (holding,) = held(target)
-    assert is_holding(holding), "the marker is still ours"
+    assert is_holding(holding, unheeded), "the marker is still ours"
     assert delete_directory(target) is True, "and the target can be removed"
     assert not target.exists(), "nothing is left"

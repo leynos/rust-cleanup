@@ -116,7 +116,12 @@ uses more processor time and memory than a dry run with `--no-artefacts`: on
 300 targets holding 12,000 old groups, 11.2 s of processor time against 6.4 s,
 and 45 MiB of memory against 36 MiB. Memory grows with the number of build
 trees whose targets are named apart from each other on the command line, by at
-most 512 records of about 515 bytes for each.
+most 512 records of about 515 bytes for each. A dry run asks the kernel to
+leave every file's access time alone. The kernel can refuse, as it does to an
+unprivileged process for another user's file. A file of a
+[partially cleaned target](#partially-cleaned-output) is then read normally,
+and the target is reported as not examined. A filesystem that accepts the
+request and ignores it is not detected.
 
 ## Run a cleanup
 
@@ -264,21 +269,17 @@ magic, or a dep-info `.d` file whose target line names a `.rs` source.
 `incremental` is a rustc incremental cache with the `RSIC` magic in
 `dep-graph.bin` or `query-cache.bin`.
 
-Checking a fingerprint record does not make it look recently used: a sweep or a
-dry run opens it so that its access time stays as it was. Where the kernel
-refuses that, because another user owns the file, the record is read normally
-and its access time can change. A filesystem that ignores the request behaves
-the same. Reading the other two families can still change access times. Whole
-targets are not aged by access time, so none of this changes when one is
-removed. A dry run's preview counts a target whose record was read normally as
-not examined.
+A sweep or a dry run that reads these files asks the kernel to leave their
+access times as they were, so that checking them does not make them look
+recently used. Whole targets are not aged by access time, so none of this
+changes when one is removed.
 
-A record that cannot be opened or read for any other reason gives no evidence,
-which can only stop its target being admitted. Each sweep then warns on
-standard error, once for each such target, naming it and counting the records.
-That includes a record that a build running at the same time removed between
-being listed and being opened, so a single such warning beside an active build
-is no sign of a fault.
+A file that cannot be opened or read, other than by a refusal of that request,
+gives no evidence, which can only stop its target being admitted. Each sweep
+then warns on standard error, once for each such target, naming it and counting
+the files. That includes a file that a build running at the same time removed
+between being listed and being opened, so a single such warning beside an
+active build is no sign of a fault.
 
 The warning covers the reads that decide whether a directory is admitted. The
 check for nested source trees that precedes a removal also passes over these
@@ -288,6 +289,21 @@ A revalidated provenance record may replace one missing family, so one live
 family plus a fresh record is enough; see
 [record verified output](#record-verified-output). Every other safeguard still
 runs before deletion, and a declined candidate is left untouched.
+
+The fallback looks for fingerprints in `.fingerprint/` and for compiler output
+in `deps/`. Cargo's per-unit build layout has neither, so a partially cleaned
+target of that layout may not be recognized. It is then kept.
+
+Reading these files does not renew their access times, with two exceptions. The
+kernel can refuse the request, as it does to an unprivileged process for
+another user's file: the file is then read normally, and the
+[artefact preview](#the-artefact-preview) does not examine that target. And a
+filesystem may accept the request and ignore it, which is not detected. Listing
+a directory renews its access time, as `ls` does. The marker of a holding
+directory left inside such a target is read in the same way. A marker that is
+not a regular file, a link or a FIFO among them, marks nothing. But a target is
+left alone if such a marker, or one of its own, is replaced by one of those
+between the check that it is a regular file and its opening.
 
 The fallback is deliberately conservative and makes no promise of zero false
 positives. It declines these partially cleaned Cargo trees, which are remaining

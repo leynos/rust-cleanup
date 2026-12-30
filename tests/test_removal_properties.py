@@ -14,9 +14,11 @@ from removal_support import (
     leftover_request,
     record_order,
     stop_at,
+    unrecognized_holdings,
 )
 from test_freeing import LAYOUTS, NAMES, TRIPLES
 
+from rust_cleanup.bounded_reads import unheeded
 from rust_cleanup.freeing import free_rebuildable_space
 from rust_cleanup.holding import HOLDING_PREFIX, MARKER_NAME, is_holding, marker_text
 from rust_cleanup.leftovers import finish_leftovers
@@ -62,7 +64,7 @@ def test_only_a_complete_marker_under_the_prefix_is_ours(
 
         ours = name.startswith(HOLDING_PREFIX) and content == marker_text(holding)
 
-        assert is_holding(holding) is ours, f"{name!r} with {content!r}"
+        assert is_holding(holding, unheeded) is ours, f"{name!r} with {content!r}"
 
 
 _ENTRIES = st.dictionaries(
@@ -162,9 +164,8 @@ def test_a_removal_stopped_anywhere_can_be_finished(
 
         if target.exists():
             _assert_whole(target, before, layout)
-            for holding in held(target):
-                unmarked = {path.name for path in holding.iterdir()} - {MARKER_NAME}
-                assert is_holding(holding) or not unmarked, "unrecognized content"
+            lost = unrecognized_holdings(target)
+            assert not lost, f"unrecognized content: {lost}"
             delete_directory(target)
         assert not target.exists(), "a later run finishes"
         _assert_synced_before_deleting(target, log)
@@ -233,7 +234,7 @@ def test_the_leftover_sweep_takes_only_what_is_recognized(
         unmarked.mkdir()
         if half is not None:
             (unmarked / MARKER_NAME).write_bytes(half)
-        recognized = [path for path in held(target) if is_holding(path)]
+        recognized = [path for path in held(target) if is_holding(path, unheeded)]
         kept = contents(target)
 
         for holding in held(target):

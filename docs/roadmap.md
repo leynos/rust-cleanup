@@ -105,14 +105,14 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     Answer whether a unit just written can have only old access times, and what
     the access-time rule and the last-use rule of ADR 001 (A2) each decide
     then.
-- [ ] 1.2.3. Confirm that a dry run leaves a fallback-admitted target's access
+- [x] 1.2.3. Confirm that a dry run leaves a fallback-admitted target's access
       times alone.
   - Requires 1.2.2 and 2.1.2, which reads the partial-output fallback's evidence
     with `O_NOATIME`.
   - See
     [design §11.7](design-doc.md#117-access-time-and-resource-limits).
   - Success: the dry-run witness passes on real Cargo output: for a
-    fallback-admitted target every access time stays, or that target's
+    fallback-admitted target every file's access time stays, or that target's
     access-time evidence is reported unavailable.
   - Candidate approach: open the fallback's evidence with `O_NOATIME`, and on
     `EPERM`, which the kernel gives for another user's file, open it without and
@@ -458,5 +458,7 @@ design-doc.md §11.10.
   example outputs, unhashed products, and finer profile ownership separately.
   - Requires phase 5.
   - See [design §11.10](design-doc.md#1110-deferred-scope).
+  - Layout coverage includes the partial-output fallback, which may not
+    recognize a partially cleaned target of Cargo's per-unit layout.
   - Success: additions require new compatibility evidence and an accepted
     confinement/guard decision; critical mode never becomes a protection bypass.

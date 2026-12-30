@@ -18,14 +18,18 @@ import mount_entry
 import pytest
 from cargo_fixture_support import write_incremental_session
 from ext4_support import requires_git
-from fallback_support import partial_target
-from fault_doubles import raises_oserror
+from fallback_support import (
+    OLD_UNIT,
+    old_partial_target,
+    partial_target,
+    previewed_groups,
+)
 from git_repo_support import init_repository
 from hypothesis import example, given
 from hypothesis import strategies as st
 from sweep_support import inert_sweep
 
-from rust_cleanup import bounded_reads, cli, fallback, fallback_survey
+from rust_cleanup import bounded_reads, cli, fallback, fallback_survey, holding
 from rust_cleanup.artefact_vocabulary import PreservationReason
 
 if typ.TYPE_CHECKING:
@@ -130,7 +134,9 @@ def test_a_control_that_shows_nothing_cannot_pass(
         _require_moving_times(tmp_path, lambda _: None)
 
 
-def _open_refusing(code: int, asked: list[Path]) -> cabc.Callable[..., int]:
+def _open_refusing(
+    code: int, asked: list[Path], suffix: str = ""
+) -> cabc.Callable[..., int]:
     """Make an ``os.open`` that fails any request not to renew an access time.
 
     Returns
@@ -153,7 +159,7 @@ def _open_refusing(code: int, asked: list[Path]) -> cabc.Callable[..., int]:
         OSError
             With ``code``, for a request with the flag.
         """
-        if flags & os.O_NOATIME:
+        if flags & os.O_NOATIME and str(path).endswith(suffix):
             asked.append(Path(path))
             raise OSError(code, os.strerror(code), str(path))
         return opened(path, flags, *rest, **named)
@@ -171,7 +177,7 @@ def _checked(candidate: Path) -> tuple[str | None, set[Path]]:
     """
     renewed: set[Path] = set()
     check = fallback_survey.checker_for(
-        None, on_normal_read=renewed.add, on_unread_record=lambda *_: None
+        None, on_normal_read=renewed.add, on_unread_file=lambda *_: None
     )
     return check(candidate), renewed
 
@@ -198,6 +204,61 @@ def test_a_refused_flag_is_read_normally_and_noted(
 
 
 @requires_git
+@pytest.mark.parametrize(
+    ("family", "suffix"),
+    [("metadata", ".rmeta"), ("dep-info", ".d"), ("incremental", ".bin")],
+)
+def test_a_refusal_of_one_read_alone_is_noted(
+    family: str, suffix: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Each kind of read passes the notice on; the record is not refused here."""
+    repository = init_repository(tmp_path / "repo")
+    candidate = old_partial_target(repository, "target", family)
+    asked: list[Path] = []
+    monkeypatch.setattr(os, "open", _open_refusing(errno.EPERM, asked, suffix))
+
+    assert _checked(candidate) == (None, {candidate}), "admitted and noted"
+    assert {path.suffix for path in asked} == {suffix}, asked
+
+
+def test_a_refused_marker_is_still_recognized(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A holding directory another user owns is read normally."""
+    left = tmp_path / f"{holding.HOLDING_PREFIX}left"
+    left.mkdir()
+    (left / holding.MARKER_NAME).write_bytes(holding.marker_text(left))
+    asked: list[Path] = []
+    monkeypatch.setattr(os, "open", _open_refusing(errno.EPERM, asked))
+
+    assert holding.is_holding(left, bounded_reads.unheeded), "not recognized"
+    assert asked, "the marker was not asked for without renewal"
+
+
+@requires_git
+@pytest.mark.parametrize("refused", [False, True], ids=["accepted", "refused"])
+def test_a_refused_marker_inside_a_target_is_noted(
+    refused: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The marker's time can move too, so its target is reported."""
+    _repository, candidate = _admitted(tmp_path)
+    left = candidate / "debug" / f"{holding.HOLDING_PREFIX}left"
+    left.mkdir()
+    (left / holding.MARKER_NAME).write_bytes(holding.marker_text(left))
+    asked: list[Path] = []
+    if refused:
+        refusing = _open_refusing(errno.EPERM, asked, holding.MARKER_NAME)
+        monkeypatch.setattr(os, "open", refusing)
+
+    expected = {candidate} if refused else set()
+
+    assert _checked(candidate) == (None, expected), "the marker was not accounted"
+    assert bool(asked) is refused, asked
+
+
+@requires_git
 def test_another_error_is_not_retried(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -220,7 +281,7 @@ def test_another_error_leaves_the_other_evidence_to_admit(
     _repository, candidate = _admitted(tmp_path)
     write_incremental_session(candidate / "debug")
     asked: list[Path] = []
-    monkeypatch.setattr(os, "open", _open_refusing(errno.EACCES, asked))
+    monkeypatch.setattr(os, "open", _open_refusing(errno.EACCES, asked, ".json"))
 
     assert _checked(candidate) == (None, set()), "not admitted on the rest"
     assert asked, "nothing was refused"
@@ -237,7 +298,8 @@ def test_only_eperm_is_retried_without_the_flag(code: int) -> None:
     """``EPERM`` gives one plain retry and one notice; other errors give neither."""
     asked: list[bool] = []
     notices: list[None] = []
-    failed: int | None = None
+    failed: OSError | None = None
+    error_raised = OSError(code, "refused")
 
     def refusing(_path: Path, flags: int) -> int:
         """Refuse the flag, and otherwise answer with a stand-in descriptor.
@@ -246,15 +308,10 @@ def test_only_eperm_is_retried_without_the_flag(code: int) -> None:
         -------
         int
             The stand-in.
-
-        Raises
-        ------
-        OSError
-            With ``code``, for a request with the flag.
         """
         asked.append(bool(flags & os.O_NOATIME))
         if asked[-1]:
-            raise OSError(code, "refused")
+            raise error_raised
         return 7
 
     with pytest.MonkeyPatch.context() as patched:
@@ -264,16 +321,15 @@ def test_only_eperm_is_retried_without_the_flag(code: int) -> None:
                 Path("record"), os.O_RDONLY, lambda: notices.append(None)
             )
         except OSError as error:
-            failed = error.errno
+            failed = error
 
     if code == errno.EPERM:
         assert (asked, len(notices), failed) == ([True, False], 1, None), (
             "EPERM was not retried once, plainly, with one notice"
         )
     else:
-        assert (asked, notices, failed) == ([True], [], code), (
-            "another error was retried, noted or swallowed"
-        )
+        assert (asked, notices) == ([True], []), "another error was retried or noted"
+        assert failed is error_raised, "another error was not raised unchanged"
 
 
 @requires_git
@@ -315,40 +371,15 @@ def test_a_target_read_normally_supplies_no_group(
 
 
 @requires_git
-@pytest.mark.parametrize(
-    ("code", "warned"),
-    [(errno.EACCES, True), (errno.EIO, True), (errno.EPERM, False)],
-    ids=["EACCES", "EIO", "refused-flag"],
-)
-def test_a_sweep_counts_the_records_it_could_not_read(
-    code: int,
-    warned: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Once for each target, however often it was asked about; never for EPERM."""
-    repository, candidate = _admitted(tmp_path)
-    records = len(_records(candidate))
-    warnings_given: list[str] = []
-    monkeypatch.setattr(os, "open", _open_refusing(code, []))
+def test_a_second_dry_run_plans_the_group_the_first_did(tmp_path: Path) -> None:
+    """Admission renews no time, so an old group stays old."""
+    repository = init_repository(tmp_path / "repo")
+    old_partial_target(repository, "target", "metadata", "incremental")
+    _require_moving_times(tmp_path)
 
-    inert_sweep(repository, tmp_path, dry_run=True, warn=warnings_given.append)
+    first = previewed_groups(repository, tmp_path / "first.json")
+    second = previewed_groups(repository, tmp_path / "second.json")
 
-    found = [text for text in warnings_given if "could not read" in text]
-    said = f"could not read {records} fingerprint record(s)"
-    expected = [f"Warning: {said} under {candidate.resolve()}; they are no evidence"]
-    assert found == (expected if warned else []), warnings_given
-
-
-def test_a_read_that_fails_is_reported_as_unread(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A file that opens and then cannot be read is missing evidence too."""
-    record = tmp_path / "record"
-    record.write_bytes(b"{}")
-    unread: list[Path] = []
-    notices = bounded_reads.ReadNotices(lambda: None, unread.append)
-    monkeypatch.setattr(os, "read", raises_oserror("cannot read"))
-
-    assert bounded_reads.read_prefix(record, 16, notices) is None, "read"
-    assert unread == [record], unread
+    assert (first, second) == ([OLD_UNIT], [OLD_UNIT]), (
+        "the group was not planned twice"
+    )
