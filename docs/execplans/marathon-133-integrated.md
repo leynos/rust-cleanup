@@ -57,3 +57,17 @@ once and allows an independent sibling to proceed. Expect status zero absent
 another failure. Add a pre-entry refusal and keep the guard timing controls in
 PR130. Clarify the unknown-usage paragraph in design section 11.5. Only a
 measured pressure or critical plan can leave recovery unresolved.
+
+## Review 8209445290
+
+At 24a399dc the seven gates passed with 3559 passes, 777 skips and nine
+snapshots. All seventeen private faults failed between green controls. The
+first CrossHair pass left critical entry unconfirmed. The repeat confirmed all
+33 required conditions under the same limits with both expected controls in
+184.05 seconds and 87404 KiB peak resident memory.
+
+Align the failure table in design section 8 with section 11.5. A lost normal
+reread does not imply unresolved pressure. In the directed history require the
+actual previous and selected modes, the exit flag, lease order and ordered
+outcomes on both sides of the independent sibling. Include a missing key,
+normal, pressure and critical seeds. No production or symbolic change.
