@@ -506,9 +506,12 @@ Tests script the ports instead of patching module attributes.
   propagate. Otherwise keep the original exception and attach only the
   operation and secondary exception type. Never put paths or exception text in
   the note.
-- The group callback consumes one observation per remover entry, including
-  a refused first call. Use `refresh_usage(after_group=True)` after profile
-  release, while the outer hold clock still runs. Buffer warnings until both
+- Use `_MeasuredAttempts` only for groups sharing one filesystem plan. Its
+  attempt wraps the ordinary guarded operation. The recorder only appends
+  outcomes. The wrapper samples once per actual remover entry, including a
+  refused first call. Use `refresh_usage(after_group=True)` after profile
+  release, while the outer hold clock still runs. Its availability result
+  controls the next position and the next unit. Buffer warnings until both
   guards have unwound. The normal plan has no recovery watermark. Failure to
   measure stops further mutation on this filesystem and withholds its mode
   write. A pre-entry refusal or a copied reason consumes no observation.

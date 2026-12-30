@@ -22,7 +22,7 @@ if typ.TYPE_CHECKING:
     from pathlib import Path, PurePosixPath
 
     from rust_cleanup.artefact_contracts import GroupDisposition
-    from rust_cleanup.group_attempt import AttemptPorts
+    from rust_cleanup.group_attempt import Attempt, AttemptPorts
     from rust_cleanup.pressure import FilesystemIdentity
     from rust_cleanup.reclaim import (
         FileIdentity,
@@ -30,6 +30,11 @@ if typ.TYPE_CHECKING:
         TargetCandidate,
         TreeLease,
     )
+
+
+type AttemptOperation = cabc.Callable[
+    [GroupDisposition, FileIdentity, AttemptPorts], Attempt
+]
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -47,6 +52,7 @@ class _Options(typ.TypedDict, total=False):
 
     resolve: cabc.Callable[[Path], Path]
     should_stop: cabc.Callable[[], bool]
+    attempt: AttemptOperation
 
 
 def _preserve(record: GroupDisposition, reason: Reason, ports: AttemptPorts) -> None:
@@ -58,6 +64,7 @@ def _preserve(record: GroupDisposition, reason: Reason, ports: AttemptPorts) -> 
 class _Stops:
     """Remember refusals even when another target's groups intervene."""
 
+    attempt: AttemptOperation
     targets: dict[Path, Reason] = dataclasses.field(default_factory=dict)
     profiles: dict[tuple[Path, PurePosixPath], Reason] = dataclasses.field(
         default_factory=dict
@@ -80,7 +87,7 @@ class _Stops:
         if reason := self.targets.get(target, self.profiles.get(key)):
             _preserve(record, reason, ports)
             return
-        result = attempt_group(record, identity, ports)
+        result = self.attempt(record, identity, ports)
         reason = result.record.reason or Reason.REVALIDATION_CHANGED
         if result.stops is Stops.TARGET:
             self.targets[target] = reason
@@ -139,7 +146,7 @@ def _held(
     """
     resolve = options.get("resolve", reclaim_unit)
     should_stop = options.get("should_stop", bool)
-    stopped = _Stops()
+    stopped = _Stops(options.get("attempt", attempt_group))
     for index, record in enumerate(batch.records):
         if index >= BATCH_MAX_GROUPS:
             return index, Reason.BATCH_GROUP_CAP
@@ -200,6 +207,8 @@ def run_batch(
     **options : _Options
         Override ``resolve`` to look up a live unit, or pass ``should_stop``
         to withhold the rest of this unit after losing filesystem usage.
+        The caller can wrap an individual ``attempt`` to measure its effects
+        before the next position and before the outer lease is released.
 
     Examples
     --------

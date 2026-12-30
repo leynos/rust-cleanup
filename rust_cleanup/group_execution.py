@@ -6,9 +6,11 @@ This module owns no traversal, lease protocol or filesystem adapter.
 """
 
 import collections
+import dataclasses
 import itertools
 import typing as typ
 
+from rust_cleanup import group_batch
 from rust_cleanup.group_attempt import AttemptPorts, preserve_primary
 from rust_cleanup.group_batch import UnitBatch, run_batch
 from rust_cleanup.group_removal import remove_group
@@ -22,10 +24,75 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.artefact_contracts import GroupDisposition
     from rust_cleanup.artefact_preview import FixedSelection
     from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
+    from rust_cleanup.filesystem import UsageGetter
+    from rust_cleanup.group_attempt import Attempt
     from rust_cleanup.group_relisting import CheckedGroup
     from rust_cleanup.plans import FilesystemPlan
     from rust_cleanup.pressure import FilesystemIdentity
+    from rust_cleanup.reclaim import FileIdentity
     from rust_cleanup.reclamation import Reclaimer
+
+
+@dataclasses.dataclass(slots=True)
+class _MeasuredAttempts:
+    """Measure actual remover entries before another position can start."""
+
+    plan: FilesystemPlan
+    getter: UsageGetter
+    warn: cabc.Callable[[str], None]
+    available: bool
+
+    def should_stop(self) -> bool:
+        """Withhold further attempts after the first unavailable reading.
+
+        Returns
+        -------
+        bool
+            True for a failed whole or group measurement.
+        """
+        return not self.available
+
+    def attempt(
+        self, record: GroupDisposition, identity: FileIdentity, ports: AttemptPorts
+    ) -> Attempt:
+        """Measure even an interrupted removal, after releasing its profile.
+
+        Returns
+        -------
+        Attempt
+            The original disposition and stop scope.
+        """
+        entered = False
+
+        def remove(
+            checked: CheckedGroup, completed: list[PurePosixPath]
+        ) -> Reason | None:
+            """Distinguish an entered remover from a preflight refusal.
+
+            Returns
+            -------
+            Reason | None
+                The reason returned by the original remover.
+            """
+            nonlocal entered
+            remover = ports.remove
+            entered = True
+            return remover(checked, completed)
+
+        primary = None
+        try:
+            return group_batch.attempt_group(
+                record, identity, dataclasses.replace(ports, remove=remove)
+            )
+        except BaseException as error:
+            primary = error
+            raise
+        finally:
+            if entered:
+                with preserve_primary(primary, "Group recording"):
+                    self.available = refresh_usage(
+                        self.plan, self.getter, warn=self.warn, after_group=True
+                    )
 
 
 class GroupExecution:
@@ -60,38 +127,15 @@ class GroupExecution:
         """Attempt the selected positions, recording each delivered result once."""
         owner = self._reclaimer
 
-        entered = False
         warnings: list[str] = []
-
-        def remove(
-            checked: CheckedGroup, completed: list[PurePosixPath]
-        ) -> Reason | None:
-            """Remember entry even when the first unlink fails.
-
-            Returns
-            -------
-            Reason | None
-                The original remover's stop reason, if any.
-            """
-            nonlocal entered
-            entered = True
-            return remove_group(checked, completed)
-
-        def record(result: GroupDisposition) -> None:
-            """Consume entry once, even if later positions copy this reason."""
-            nonlocal entered
-            self.records.append(result)
-            if entered:
-                entered = False
-                refresh_usage(
-                    plan, owner.usage_getter, warn=warnings.append, after_group=True
-                )
-
+        measured = _MeasuredAttempts(
+            plan, owner.usage_getter, warnings.append, available=not plan.usage_failed
+        )
         ports = AttemptPorts(
             owner.deletion_checks(),
             self._fixed.invocation,
-            record,
-            remove=remove,
+            self.records.append,
+            remove=remove_group,
             clock=owner.monotonic,
         )
         try:
@@ -105,7 +149,8 @@ class GroupExecution:
                     batch,
                     owner.lease_guard,
                     ports,
-                    should_stop=lambda: plan.usage_failed,
+                    attempt=measured.attempt,
+                    should_stop=measured.should_stop,
                 )
         except BaseException as primary:
             with preserve_primary(primary, "Usage warning"):
