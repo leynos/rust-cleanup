@@ -111,8 +111,10 @@ def _run_cleanup(
         )
         return 1
     render.render_outcome(run, outcome, verbose=verbose)
-    if run.prune_groups:
-        render_artefacts.render_groups(outcome.group_records)
+    if run.prune_groups and outcome.artefact_report is not None:
+        render_artefacts.render_groups(
+            outcome.artefact_report, outcome.group_records, verbose=verbose
+        )
     if outcome.artefacts is not None:
         render_artefacts.render_preview(outcome.artefacts, verbose=verbose)
     return UNRESOLVED_PRESSURE_EXIT_STATUS if outcome.unresolved_pressure else 0

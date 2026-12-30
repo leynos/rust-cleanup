@@ -98,6 +98,22 @@ def test_planning_histograms_are_snapshots_even_without_attempts() -> None:
     )
 
 
+def _affected_count(history: list[tuple[str, str, int]]) -> int:
+    """Count touched targets directly from the generated labels.
+
+    Returns
+    -------
+    int
+        A failed removal touches a target only with confirmed progress.
+    """
+    touched = {
+        path
+        for path, label, paths in history
+        if label == "completed" or (label == "failed" and paths)
+    }
+    return len(touched)
+
+
 @given(
     history=st.lists(
         st.tuples(
@@ -130,11 +146,6 @@ def test_projection_counts_only_dispatched_groups(
     labels = [label for _, label, _ in history]
     outside = labels.count("outside")
     tally = project(frozen, records, outside_mode=outside)
-    touched = {
-        path
-        for path, label, paths in history
-        if label == "completed" or (label == "failed" and paths)
-    }
     removed = sum(n for _, label, n in history if label in {"completed", "failed"})
     assert tally.counts == GroupCounts(
         0,
@@ -142,7 +153,7 @@ def test_projection_counts_only_dispatched_groups(
         labels.count("failed"),
         labels.count("preserved"),
         removed,
-        len(touched),
+        _affected_count(history),
     ), "terminal counts differ from generated history"
     assert tally.initially_planned == len(history) - outside, (
         "plan includes inactive modes"

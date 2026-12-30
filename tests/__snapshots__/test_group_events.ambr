@@ -1,0 +1,45 @@
+# serializer version: 1
+# name: test_two_stages_with_disjoint_totals
+  list([
+    dict({
+      'correlation': 'aggregate',
+      'dry_run': False,
+      'lifecycle': 'start',
+      'operation': 'artefact_inventory',
+    }),
+    dict({
+      'correlation': 'aggregate',
+      'dry_run': False,
+      'duration_ms': 0,
+      'entries_skipped': 0,
+      'groups_outside_mode': 0,
+      'groups_planned': 1,
+      'groups_preserved': 1,
+      'lifecycle': 'finish',
+      'operation': 'artefact_inventory',
+      'outcome': 'completed',
+      'targets_unexamined': 0,
+    }),
+    dict({
+      'correlation': 'aggregate',
+      'dry_run': False,
+      'lifecycle': 'start',
+      'mode': 'normal',
+      'operation': 'artefact_deletion',
+    }),
+    dict({
+      'affected_retained_targets': 1,
+      'completed_member_paths': 4,
+      'correlation': 'aggregate',
+      'dry_run': False,
+      'duration_ms': 0,
+      'groups_completed': 1,
+      'groups_failed': 0,
+      'groups_preserved': 0,
+      'lifecycle': 'finish',
+      'mode': 'normal',
+      'operation': 'artefact_deletion',
+      'outcome': 'completed',
+    }),
+  ])
+# ---

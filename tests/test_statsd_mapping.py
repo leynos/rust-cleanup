@@ -10,10 +10,11 @@ exporter configuration parses as YAML.
 import typing as typ
 from pathlib import Path
 
+import pytest
 import yaml
+from telemetry_vocabulary import COUNTER_FIELDS, DELETION_COUNTERS, INVENTORY_COUNTERS
 
-from rust_cleanup.observability import COUNTER_FIELDS
-from rust_cleanup.statsd_lines import METRIC_PREFIX
+from rust_cleanup.statsd_lines import METRIC_PREFIX, render_statsd_lines
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -159,3 +160,55 @@ def test_the_timer_rule_names_the_converted_unit() -> None:
     assert _name(timers[0]).endswith("_seconds"), (
         "the timer series does not name the unit the exporter converts to"
     )
+
+
+def test_artefact_counters_have_one_exact_mapping_each() -> None:
+    """Operation substitution keeps inventory and deletion preservation separate."""
+    fields = INVENTORY_COUNTERS | DELETION_COUNTERS
+    mapped = [
+        (_matched_segment(rule), _name(rule))
+        for rule in _rules()
+        if _matched_segment(rule) in fields
+    ]
+    expected = [(field, f"rust_cleanup_${{1}}_{field}_total") for field in fields]
+
+    assert sorted(mapped) == sorted(expected), (
+        "artefact counter names or multiplicities"
+    )
+
+
+@pytest.mark.parametrize(
+    ("operation", "counters", "mode"),
+    [
+        ("artefact_inventory", INVENTORY_COUNTERS, None),
+        ("artefact_deletion", DELETION_COUNTERS, "normal"),
+    ],
+)
+def test_artefact_counters_keep_their_operation_and_tags(
+    operation: str, counters: frozenset[str], mode: str | None
+) -> None:
+    """Count groups preserved at each stage without exporting correlation."""
+    record: dict[str, object] = {
+        "operation": operation,
+        "lifecycle": "finish",
+        "outcome": "completed",
+        "dry_run": False,
+        "correlation": "run_a11ce0",
+        **dict.fromkeys(sorted(counters), 10**12),
+    }
+    if mode is not None:
+        record["mode"] = mode
+    tags = f"|c|#outcome:completed,mode:{mode or 'unset'},dry_run:false"
+    prefix = f"rust_cleanup.{operation}"
+
+    rendered = render_statsd_lines(record)
+    assert rendered, "finish record was dropped"
+    assert rendered[0] == f"{prefix}.span:1{tags}", "missing span"
+    expected = [f"{prefix}.{field}:1000000000000{tags}" for field in sorted(counters)]
+    assert rendered[1:] == expected, "a counter was lost, mislabelled or leaked a field"
+
+    record["groups_preserved"] = 10**12 + 1
+
+    assert render_statsd_lines(record) == [
+        line for line in rendered if "groups_preserved" not in line
+    ], "only the out-of-range counter should be omitted"
