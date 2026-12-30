@@ -219,6 +219,8 @@ def _check_disk(profile: Path, stage: str, *, earlier: bool) -> None:
 @pytest.mark.parametrize("exception", [KeyboardInterrupt, RuntimeError])
 @given(earlier=st.integers(0, 8), later=st.integers(0, 8))
 @example(earlier=0, later=0)
+@example(earlier=0, later=2)
+@example(earlier=1, later=0)
 @example(earlier=1, later=2)
 @example(earlier=3, later=0)
 @example(earlier=3, later=2)
