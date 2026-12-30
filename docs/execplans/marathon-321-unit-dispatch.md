@@ -195,3 +195,23 @@ Review 8220408497 identified that the uncovered column described generated
 inputs. Correct it to list the remaining limits. This receipt covers the
 dispatcher before caller integration. Review of the integrated stack remains
 open.
+
+### EP-U8. Empty and unreadable batches
+
+The refreshed checks on 3e65eedb in review summary 8217398852 identified two
+untested exits. The seven local gates passed with 3,423 passes, 743 skips and
+six snapshots. Assessment 8221849900 found no dispatcher defect. Keep EP-U2
+open until the current gates and review settle.
+
+- [ ] An empty batch has no positions and must make no calls. Reuse World
+  and the existing recording lease to check both acquisition and release. An OS
+  error resolving a repeated target behind a busy profile must stop that target
+  before another guard, but allow a different target. Extend the existing
+  mapping cases and require exact guard counts. Check the wrong-device reason
+  independently. Expand both module descriptions.
+- [ ] Omit the empty return, OS handling and device refusal independently
+  in private exports. Each must fail the corresponding case between passes.
+  Keep the existing cap and clock controls. Run dispatcher checks, CodeScene,
+  all seven gates and review. Use at most 45 changed Python lines. Discard a
+  case if it merely checks a mock without observing the dispatcher. No
+  production change follows.
