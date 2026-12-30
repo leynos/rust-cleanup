@@ -499,11 +499,12 @@ Tests script the ports instead of patching module attributes.
   operation its exit stack delivers the original exception to the guard once. A
   secondary release error must leave that exception and its reason intact. This
   does not guarantee release through repeated asynchronous interruption.
-- Use `group_attempt.preserve_primary` only for group recording, warning and
+- Use `errors.preserve_primary` only for group recording, warning and
   lease release during unwinding. Without a primary exception the error must
   propagate. Otherwise keep the original exception and attach only the
   operation and secondary exception type. Never put paths or exception text in
-  the note.
+  the note. Keep this dependency in errors.py so reporting does not import the
+  guarded removal path into the lease launcher.
 - The group callback consumes one observation per remover entry, including
   a refused first call. Use `refresh_usage(after_group=True)` after profile
   release, while the outer hold clock still runs. Buffer warnings until both

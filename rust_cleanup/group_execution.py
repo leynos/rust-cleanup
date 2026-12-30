@@ -17,7 +17,8 @@ from rust_cleanup.artefact_reporting import (
     group_stage,
     project,
 )
-from rust_cleanup.group_attempt import AttemptPorts, preserve_primary
+from rust_cleanup.errors import preserve_primary
+from rust_cleanup.group_attempt import AttemptPorts
 from rust_cleanup.group_batch import UnitBatch, run_batch
 from rust_cleanup.group_removal import remove_group
 from rust_cleanup.pressure import Mode

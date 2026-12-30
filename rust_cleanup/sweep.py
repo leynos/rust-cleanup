@@ -23,6 +23,7 @@ from rust_cleanup.diagnostics import (
     CleanupOutcome,
     FilesystemDiagnostics,
 )
+from rust_cleanup.errors import preserve_primary
 from rust_cleanup.evidence import DeclineReasonChecker
 from rust_cleanup.filesystem import (
     DirectoryDeleter,
@@ -30,7 +31,6 @@ from rust_cleanup.filesystem import (
     path_identity,
     usage_percent,
 )
-from rust_cleanup.group_attempt import preserve_primary
 from rust_cleanup.leftovers import sweep_leftovers
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.observability import (

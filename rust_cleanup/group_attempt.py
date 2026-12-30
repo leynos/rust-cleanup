@@ -34,6 +34,7 @@ from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup import atime_mounts
 from rust_cleanup.artefact_vocabulary import GroupState, PreservationReason
 from rust_cleanup.diagnostics import PROTECT_MOUNT_POINT
+from rust_cleanup.errors import preserve_primary
 from rust_cleanup.group_relisting import revalidate
 from rust_cleanup.group_removal import remove_group
 from rust_cleanup.profile_guard import profile_guard
@@ -264,28 +265,6 @@ def _attempted(
             alone = not isinstance(again, PreservationReason)
     stops = Stops.NOTHING if alone else Stops.PROFILE
     return Attempt(_left(planned, reason, completed), stops)
-
-
-@contextlib.contextmanager
-def preserve_primary(
-    primary: BaseException | None, operation: str
-) -> cabc.Generator[None]:
-    """Keep the initiating exception visible across secondary cleanup.
-
-    For example, a release failure alone propagates. During cancellation
-    only its type and operation are added to the original exception.
-
-    Yields
-    ------
-    None
-        One cleanup or reporting action.
-    """
-    try:
-        yield
-    except BaseException as secondary:
-        if primary is None:
-            raise
-        primary.add_note(f"{operation} also failed ({type(secondary).__name__})")
 
 
 @contextlib.contextmanager

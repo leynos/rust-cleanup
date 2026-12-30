@@ -6,7 +6,8 @@ import typing as typ
 from rust_cleanup.artefact_contracts import BATCH_MAX_GROUPS, BATCH_MAX_HOLD_SECONDS
 from rust_cleanup.artefact_vocabulary import GroupState
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
-from rust_cleanup.group_attempt import Stops, attempt_group, preserve_primary
+from rust_cleanup.errors import preserve_primary
+from rust_cleanup.group_attempt import Stops, attempt_group
 from rust_cleanup.lease_identity import LeaseIdentityError, reclaim_unit
 from rust_cleanup.reclaim import LeaseStatus
 
