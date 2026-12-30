@@ -5,6 +5,9 @@ engineering references.
 
 ## Project guides
 
+- [Five roots and pending custody](design/combined-root-matrix-2026-12-30.md)
+  records the joined root controls, serial matrix and installed trials.
+
 - [Pending custody evidence](design/combined-custody-2026-12-30.md) records
   the joined matrix and the new installed recovery trials.
 

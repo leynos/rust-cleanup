@@ -29,7 +29,7 @@ five explicit fallback locations to the home directory.
 - [x] EP-J1. Challenge the merge rehearsal. Adopt PR124 without rewriting the
   earlier property history. Verify the two renderer examples and keep the
   earlier wheel and role receipts distinct from the candidate.
-- [ ] EP-J2. After the PR136 join preserve strict path resolution and the
+- [x] EP-J2. After the PR136 join preserve strict path resolution and the
   common lease reason in leftovers. Keep both the explicit skipped-list
   assertion and the extracted partition and declaration checks. Regenerate the
   count from the inventory rows and check it against discovery. Exercise the
@@ -75,3 +75,17 @@ changing the fifth root failed the selected-path comparison. Omitting only the
 whole or only the partial link lost the corresponding protected directory or
 member. Each fault sat between passing controls. Recheck the published
 candidate separately.
+
+## Joined verification
+
+The [joined record](../design/combined-root-matrix-2026-12-30.md) binds
+b27f4b62 to PR136 e27909c4. The first lint gate found seven returns in the
+combined leftover check. Keeping the existing single decision expression with
+the common refusal reason fixed it. All 103 focused cases passed and the
+offline lockfile check succeeded. Two findings against the old first parent
+were on files unchanged from PR136. The actual PR136 comparison checked 35
+eligible files. It found only a fixed complexity warning.
+
+The local EP-J3 gates, serial controls, root trials and Cargo recovery passed.
+Keep hosted results and final review distinct. Neither serial evidence nor the
+earlier companion trial qualifies the changed managed consumer.
