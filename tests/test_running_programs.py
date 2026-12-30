@@ -11,10 +11,13 @@ import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - test programs.
 import sys
+import tempfile
 import typing as typ
 from pathlib import Path
 
 import pytest
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
 
 from rust_cleanup.proc_reader import KERNEL
 from rust_cleanup.running_programs import runs_within
@@ -339,3 +342,51 @@ def test_a_process_refused_altogether_leaves_the_others_to_decide(
     found = runs_within(table.profile, table.proc, _hidden(table.proc / "1"))
 
     assert found is (where == "debug"), "the refused process decided"
+
+
+@settings(deadline=None, max_examples=50)
+@example(route="debug-old/tool", source="link", separator="/", suffix="")
+@example(route="debug", source="link", separator="/", suffix=" (deleted)")
+@example(route="debug-old/../debug/tool", source="argument", separator="//", suffix="")
+@given(
+    route=st.sampled_from((
+        "debug/tool",
+        "debug-old/tool",
+        "debug",
+        "alias/tool",
+        "other/tool",
+        "debug-old/../debug/tool",
+        "debug/../debug-old/tool",
+        "elsewhere/tool",
+    )),
+    source=st.sampled_from(("link", "argument", "relative")),
+    separator=st.sampled_from(("/", "//")),
+    suffix=st.sampled_from(("", " (deleted)")),
+)
+def test_spelling_preserves_component_boundaries(
+    route: str, source: str, separator: str, suffix: str
+) -> None:
+    """Compare literal components and the known destinations of private aliases."""
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        table = Table(root / "debug", root / "proc")
+        table.proc.mkdir()
+        table.profile.mkdir()
+        (root / "debug-old").mkdir()
+        alias = root / "alias"
+        alias.symlink_to(table.profile)
+        (root / "other").symlink_to(table.profile)
+        spelling = route.replace("/", separator) + suffix
+        absolute = f"{root}{separator}{spelling}"
+        table.process(absolute, spelling if source == "relative" else absolute)
+        found = runs_within(
+            alias, table.proc, KERNEL if source == "link" else _refusing(errno.EACCES)
+        )
+    first = (route + suffix).split("/", 1)[0]
+    # Kernel link text is literal. Only the argument fallback resolves aliases.
+    literal = first == "debug"
+    resolved = first in {"alias", "other"} or route == "debug-old/../debug/tool"
+    expected = (
+        literal if source == "link" else source == "argument" and (literal or resolved)
+    )
+    assert found is expected, (source, spelling)
