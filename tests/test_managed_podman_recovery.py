@@ -255,3 +255,33 @@ def test_missing_confirmed_attempt_refuses_admission(task: Path, intent: dict) -
         (task / TOKEN).rename(task.parent / "moved")
         with pytest.raises(ValueError, match="missing confirmed"):
             owned.begin(_another(intent))
+
+
+@pytest.mark.parametrize("lost", ["record", "attempt", "intact"])
+def test_confirmation_checks_other_attempts(
+    task: Path, intent: dict, lost: str
+) -> None:
+    """Pending siblings may be confirmed in either order, missing ones may not."""
+    with journal.controller(task, _now) as owned:
+        first = owned.begin(intent)
+        owned.created(first, OBJECT)
+        owned.retired(first, OBJECT, absent=True, quiescent=True)
+        second = owned.begin(_another(intent))
+        owned.created(second, OBJECT)
+    with journal.controller(task, _now) as fresh:
+        if lost == "intact":
+            pending = {first, second}
+            assert set(fresh.pending()) == pending, "inherited a confirmation"
+            for token in (second, first):
+                fresh.retired(token, OBJECT, absent=True, quiescent=True)
+                pending.remove(token)
+                assert set(fresh.pending()) == pending, "incorrect pending history"
+            return
+        if lost == "record":
+            (task / first / "retired.json").unlink()
+        else:
+            (task / first).rename(task.parent / "lost")
+        with pytest.raises(ValueError, match="missing"):
+            fresh.retired(second, OBJECT, absent=True, quiescent=True)
+        assert not (task / second / "retired.json").exists(), "wrote a confirmation"
+        assert second not in fresh.confirmed, "accepted incomplete history"

@@ -860,3 +860,18 @@ low-level journal used outside the pilot can check only its own live history.
 Keep cold admission closed and the eight-generation ceiling unchanged. Test
 first, middle and eighth slots in one and multiple controller contexts,
 including a failed synchronization. Missing records block further work.
+
+## Generation receipts and review 8207433885
+
+The six lost-generation controls failed before 2e12ee0f. All seven gates then
+passed with 4481 tests, 810 skips and 16 snapshots. In admit147-nz0ofy2u four
+private mutations removed record retention, binding continuity, missing attempt
+validation and failed writer accounting. Each failed three times between
+passing controls. The net test delta was 1158 lines against b0955d4e.
+
+The same inventory obligation applies to siblings. After opening with two
+attempts, removing the first record or its directory allowed confirmation of
+the second. Both controls failed before repair. Revalidate the complete bounded
+inventory at confirmation, allowing other pending attempts in any order. Check
+both the absent write and the absent confirmation. The intact fixture must
+still confirm both attempts in reverse order. No physical claim follows.

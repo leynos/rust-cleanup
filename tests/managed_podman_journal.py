@@ -238,6 +238,8 @@ class _Journal:
         must freshly establish creator quiescence and original-object absence.
         """
         self.confirmed.discard(attempt)
+        # Validate siblings too. Pending attempts can be confirmed in any order.
+        self.pending()
         _value, digest = self._read_intent(attempt)
         directory = self.root / attempt
         original, _ = _read(directory / "created.json")
