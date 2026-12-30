@@ -522,7 +522,12 @@ supplied; it does not enforce the absolute-path validation used for config and
 state roots. All scheduled and manual invocations must use consistent
 configuration, state, and runtime environments to share a lock. A missing file,
 even one named by `--config`, uses defaults. Unknown TOML keys and invalid
-values fail validation before deletion.[^cli]
+values fail validation before deletion. `config_loading` reads the file and
+decides precedence between sources. `config_values` checks table shape and
+unknown keys. In `artefact_config`, `age_in_days` checks the day syntax and uses
+`config.parse_duration` for the duration bound. The `scan_config` module
+checks scan roots. An integer too long to read is a configuration error, exit
+status 2.[^cli]
 
 ### 7.3 Reporting and telemetry
 
@@ -861,8 +866,9 @@ allowed, but an artefact in daily use can briefly pass one day before its next
 read refreshes it. Partial cleanup therefore does not free artefacts used
 within the limit, even when the disk is nearly full.
 
-The [proposed policy file](design/artefact-policy-proposal.toml) is a contract
-for implementation, not a configuration accepted by the current release:
+The settings are accepted and checked, and have no effect until partial cleanup
+is implemented. The [policy file](design/artefact-policy-proposal.toml) shows
+them:
 
 ```toml
 [cleanup.artefacts]
@@ -871,14 +877,13 @@ enabled = true
 # stale_after = "2d"
 ```
 
-The completed implementation defaults `enabled` to true. `enabled = false` or
-`--no-artefacts` restores whole-target-only selection. `--artefacts` explicitly
-enables it; these CLI switches are mutually exclusive. Optional
-`--artefact-stale-after DURATION` overrides the TOML artefact age limit, which
-overrides the default. An explicit age limit never enables a disabled strategy
-by itself. Partial cleanup applies to every target under the scan roots, as
-whole-target cleanup does; `enabled` is the single global switch, with no
-per-filesystem setting.
+`enabled` defaults to true. `enabled = false` or `--no-artefacts` restores
+whole-target-only selection. `--artefacts` explicitly enables it; these CLI
+switches are mutually exclusive. Optional `--artefact-stale-after DURATION`
+overrides the TOML artefact age limit, which overrides the default. An explicit
+age limit never enables a disabled strategy by itself. Partial cleanup applies
+to every target under the scan roots, as whole-target cleanup does; `enabled`
+is the single global switch, with no per-filesystem setting.
 
 Extend duration parsing additively with `d`, meaning exactly 86,400 seconds.
 Existing `s`, `m`, and `h` inputs retain their meaning. Positive integer
@@ -890,6 +895,13 @@ The settings live in `$XDG_CONFIG_HOME/rust-cleanup/config.toml`, falling back
 to `~/.config`. The Cyclopts grammar described in section 7.1 gains
 `--artefacts`, `--no-artefacts`, and `--artefact-stale-after`; precedence is
 the command line, then the file, then the defaults.
+
+The `[cleanup.artefacts]` table is checked whenever it is in the file, even
+when an option overrides it, and an error names the file, the key, and the fix.
+The age is written only as whole days with `d`: other units and bare numbers
+are refused. The two switches together, or either with an explicit `false`, are
+a usage error. A duration too large to subtract from the clock as a float is a
+configuration error.
 
 For a captured invocation time `now`, a group is eligible when the age of its
 last use is at least its limit. A future timestamp has age zero. This matches
@@ -1590,7 +1602,8 @@ shared/exclusive/release sequences in `tests/test_lease_registry_properties.py`.
 [^state]: [State format and replacement protocol](../rust_cleanup/state.py).
 [^reclamation]: [Ordered reclamation guards](../rust_cleanup/reclamation.py), [activity revalidation](../rust_cleanup/reclaim.py),
                 and [recoverable removal](../rust_cleanup/removal.py).
-[^cli]: [CLI and exit statuses](../rust_cleanup/cli.py), [configuration validation](../rust_cleanup/config_loading.py),
+[^cli]: [CLI and exit statuses](../rust_cleanup/cli.py), [configuration loading](../rust_cleanup/config_loading.py),
+        [configuration validation](../rust_cleanup/config_values.py),
         and [invocation lock](../rust_cleanup/locking.py).
 [^xdg]: [XDG Base Directory Specification](https://specifications.freedesktop.org/basedir/latest/),
         consulted 2026-11-12;
