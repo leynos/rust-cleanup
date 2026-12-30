@@ -490,3 +490,11 @@ No other caller can select an alternate path through run options.
   gates. Check hosted results and request another assessment of the complete
   change. Restore the earlier boundary if direct aliases fail or a redirected
   root receives credit. This change confers no deployment authority.
+
+M3 passed the seven gates at a152e079 with 2,084 tests, 513 skips and six
+snapshots. For M4 the initial focused suite passed 220 cases. The substitution
+suite including the added direct caller passed 12. Re-resolving the selected
+names under the lock failed the CLI redirection test. Passing unresolved
+aliases to the sweep failed the direct test. Dropping the final check or the
+held name check still failed the corresponding generated schedule. Each control
+passed before and after its private change.

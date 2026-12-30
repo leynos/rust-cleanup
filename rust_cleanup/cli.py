@@ -37,7 +37,7 @@ from rust_cleanup.roots import (
     validate_explicit_roots,
 )
 from rust_cleanup.run import CleanupRun
-from rust_cleanup.sweep import cleanup_scan_roots
+from rust_cleanup.sweep import cleanup_selected_roots
 from rust_cleanup.timing import Span
 from rust_cleanup.trust_output import trust_output
 
@@ -100,7 +100,7 @@ def _run_cleanup(
                 print("rust-cleanup: another invocation already holds the lock")
                 return 0
             events.emit("lock", "finish", outcome="acquired", correlation=correlation)
-            outcome = cleanup_scan_roots(roots, run)
+            outcome = cleanup_selected_roots(roots, run)
     except (CleanupError, OSError) as error:
         _report_error(error)
         return 1
@@ -165,7 +165,6 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
         dry_run=args.dry_run,
         events=events,
         correlation=correlation,
-        roots_selected=True,
     )
     return _run_selected(selection, run, events, verbose=args.verbose)
 

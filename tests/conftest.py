@@ -323,7 +323,7 @@ def main_with_outcome(root: Path, outcome: CleanupOutcome, *flags: str) -> int:
             "advisory_lock",
             return_value=contextlib.nullcontext(_UNCONTENDED_LOCK),
         ),
-        mock.patch.object(cli, "cleanup_scan_roots", return_value=outcome),
+        mock.patch.object(cli, "cleanup_selected_roots", return_value=outcome),
     ):
         return cli.main([*flags, str(root)])
 
