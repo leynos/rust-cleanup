@@ -448,3 +448,27 @@ guarded time check follows the live second listing because only then is the
 elapsed time under the lock known. Liveness of the locks and a fresh listing
 after refusal determine whether a sibling may proceed. The attempt-order and
 refusal tests exercise these interactions directly.
+
+## Coordinated A6 adapter for PR123
+
+Review 8218869759 on PR123 identified a dependency of roadmap 3.1.2.
+AttemptPorts.running is a Boolean veto. A truth test on a plain enum would veto
+even a clear observation. Retain the port and every injected caller. Use a
+private default adapter, confined to the attempt module, to consume the new
+result. Only NO_MATCH may continue. MATCH and UNKNOWN both preserve the group
+and stop this target for the existing active-build reason. The profile guard,
+last-use evidence, revalidation and lock order remain mandatory.
+
+- [ ] Join the reviewed result from PR123 once. Preserve this branch's
+  connection to the attempt. Keep the prior pair available until both gates
+  pass. Document the projection in the developers' guide and retain the
+  predecessor's A6 addendum. No second process walk or output change.
+- [ ] Drive each verdict through the default adapter with the existing World
+  and an injected observation. Require both listing and removal only for
+  NO_MATCH. Assert the recorded reason and stop scope. In private copies use
+  enum truthiness and ignore UNKNOWN. Each must fail its own control between
+  passing runs. Limit the adapter and test to 50 changed Python lines.
+- [ ] Repeat the attempt, process, behavioural and inventory controls,
+  CodeScene and seven gates. Review the actual parent and hosted evidence. Keep
+  this draft and its successors unmerged if veto behaviour differs or either
+  inspection or removal can be skipped on the successful control.
