@@ -36,7 +36,7 @@ append/pop and release histories belong to PR126.
   configuration. Limit this repair to 46 net test lines in existing files and
   40 non-plan documentation lines. Keep files below 400 lines. Reconcile the
   original verification inventory with live sources.
-- [ ] EP-F3. Run focused failure, survival, differential and interruption
+- [x] EP-F3. Run focused failure, survival, differential and interruption
   tests. Plant wrong completion, preserved first interrupt, neighbour change,
   lost alias and wrong next-scan controls in private copies. Require three
   failures in three with passing controls and restored hashes. Preserve the
@@ -56,8 +56,8 @@ roadmap open pending the whole programme.
 
 ## Progress
 
-Planning checkpoint only. The original exact-record oracle conflicts with PR126
-after interruption. No integrated test verdict is claimed.
+The original exact-record oracle conflicted with PR126 after interruption. The
+source integration and corrected qualification are recorded below.
 
 ## Reconcile 8203066057
 
@@ -108,3 +108,54 @@ every predecessor fault or prove arbitrary interleavings.
 The seven local gates passed with 3345 tests passing, 757 skips and six
 snapshots. Audit excluded the unpublished project. CodeScene found no new
 staged issues. Hosted runs and source review remain pending at this checkpoint.
+
+## Programme fault map after review 8206812905
+
+The original planning-only statement describes the pre-merge checkpoint. The
+source at 63f50e4a202eda5412793c86a941d78d4a925f13 includes EP-F2. The snapshot
+checks names, kinds, inodes, bytes and link text. It does not compare every
+mode or timestamp. The later inventory never deletes. Interrupt schedules and
+generated alias arrangements are separate domains.
+
+- INV-last and INV-honest. Current faults cover order, overcount, counting
+  a failed name and false completion. In histories127-osepoiey continuing after
+  an error failed all 36 refusal rows three times, each with passing controls
+  before and after.
+- INV-target, INV-shared, INV-locks, INV-unknown, INV-external and INV-others.
+  Current fixture perturbations remove the marker, shared deps directory, lock,
+  unknown member or alias, or change a neighbour. The successful control also
+  compares every remaining entry. These are observable damage controls. The
+  original survival faults were then replayed from the programme in
+  histories127-g8hy0bpz. Empty-container removal, lock removal, prefix
+  matching, marker loss and truncation before unlink each failed the linked
+  fixture three times. Plain path order failed 32 rows each time. Literal
+  recursive, lock-listing and redirected path implementations remain unexecuted
+  here.
+- INV-nowait and INV-unreached. In histories127-ddd31fyn an inert descriptor
+  spy rejected omission of LOCK_NB and the shipped entry-point test rejected a
+  function-local group_attempt import in sweep, each three times. The spy
+  checks flags only. The ordinary suite separately exercises a child holder.
+- INV-closed, INV-atime, INV-running and INV-unlocked inherit the PR126
+  identity, scope, evidence, mount, classifier, detector, running, guard and
+  listing faults and PR123 process controls. This layer did not repeat their
+  mutations. INV-used has real changed-use cases. Digest-only comparison,
+  string-prefix process matching, moving checks before the guard and literal
+  link-following substitutions are not established by these receipts. Leave
+  those controls open for programme reconciliation in EP-M4.
+
+This map does not confer whole-programme clearance.
+
+## EP-F3 hosted receipt
+
+Reviews 8206812905 and 8206888707 confirmed the source scope and identified
+documentation corrections. The fault map above is lead-reported. Corrected the
+PR126 base and Table 6 reference in the programme. CI 52659001901, Act
+52659001961, manually dispatched mount 52659116208 and Cargo 52659001897 passed
+on 63f50e4a. The mount filter excluded the changed paths. The 511372-byte Cargo
+log has SHA256
+27362025e482227ad76f01ff5e51285b370832277d9a2a63a0df2ff2364e575c. The five
+certified versions passed all 35 unlocked and 25 running cases. The first four
+passed 133 each. Version 1.100.1 passed 145 with two skips. The negative
+control passed and stable drift skipped. No EP-M4 rebuild cases were included.
+This final receipt changes only the plans. Formal review and required checks
+remain separate.

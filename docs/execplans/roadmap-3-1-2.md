@@ -10,9 +10,9 @@ corrections, all recorded below). This layer completes `EP-M1` through `EP-M3`.
 PR #129 carries the separate `EP-M4` Cargo recovery work.
 
 Branch: `marathon-3-1-2-failures` (PR #127), based on `marathon-3-1-2-attempt`
-at `49d30b85` (PR #126). The original first two layers were `919339a3` and
-`a8b954cb`, based on `b1ac266`. Their work is carried onto the published guard
-at `001a186e`.
+at `e33dc3b6` (PR #126) following merge `70af48a3`. The earlier base was
+`49d30b85`. The original first two layers were `919339a3` and `a8b954cb`, based
+on `b1ac266`. Their work is carried onto the published guard at `001a186e`.
 
 Roadmap item: `3.1.2` in `docs/roadmap.md`: "group revalidation and confined
 member removal with fingerprint metadata removed last".
@@ -766,7 +766,7 @@ go to `evidence/roadmap-3-1-2` in the scratch directory.
 ## Validation and acceptance
 
 Accepted when each scenario below passes as a test, each planted fault of Table
-5 is caught, and all gates exit 0.
+6 is caught, and all gates exit 0.
 
 - Given a planned group that a build then read, when it is attempted, then it
   is `preserved` as `revalidation-changed` and no file has moved.
