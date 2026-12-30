@@ -64,9 +64,9 @@ contention, or why importing `CompletedProcess` is harmless.
 `tool.skylos.whitelist.documented` records `GroupCounts.from_dispositions` in
 `rust_cleanup.artefact_contracts`, which only its tests call until roadmap
 tasks 2.2.2 and 3.2.2 do. Remove that entry then. It records `revalidate` in
-`rust_cleanup.group_relisting`, which only tests call until the remover of
-roadmap task 3.1.1 and the composition of 3.1.2 do; remove that entry then. It
-also records `_fields_`, which `ctypes` reads from a structure's class body to
+`rust_cleanup.group_relisting` and `remove_group` in
+`rust_cleanup.group_removal`, which only tests call until the composition of
+roadmap task 3.1.2 does; remove those entries then. It also records `_fields_`, which `ctypes` reads from a structure's class body to
 define its layout. `df12-skylos prune` lists entries that no longer hide
 anything, and `df12-skylos prune --write` removes them.
 
@@ -466,6 +466,12 @@ file, so it renews no access time. Which of a group's directories date it is
 said once, by `artefact_manifest.group_shape`, for planning and for this
 listing.
 
+`rust_cleanup.group_removal.remove_group` takes only a `CheckedGroup`, under
+its open guard. It removes what that lists and nothing else: outputs, then the
+fingerprint, then the directories that are left empty, the deepest first. It
+fills the caller's list as it goes, so that an empty list means nothing was
+removed; an interrupt can leave the list one name ahead.
+
 ### Selection and pressure properties
 
 `tests/pressure_strategies.py` draws configurations through `load_config`, and
@@ -490,9 +496,10 @@ reproduce it against a crate with no dependencies. They are skipped unless
 
 `tests/test_cargo_witness_removal.py` deletes each file of each unit kind alone
 and runs the command again; the matrix's `partial_removal` records which kinds
-are eligible. `tests/test_removal_interleavings.py` steps the harness in
-`tests/removal_harness.py` through the schedules of ADR 001 A3, in the default
-suite.
+are eligible. `tests/test_removal_interleavings.py` steps the production guard and remover
+through the schedules of ADR 001 A3, in the default suite;
+`tests/group_removal_support.py` lists a unit by hand for them and for the
+witnesses, whatever planning would select.
 
 `tests/test_cargo_witness_holding.py` witnesses the modes Cargo holds its locks
 in and for how long, what the build detector says while tests, doc tests, and

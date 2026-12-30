@@ -324,7 +324,8 @@ strict = true
 [tool.skylos.whitelist.documented]
 _fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
 from_dispositions = "GroupCounts.from_dispositions in rust_cleanup/artefact_contracts.py is a contract that roadmap tasks 2.2.2 and 3.2.2 will call; no production code does yet. Exercised by tests/test_combined_properties.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
-revalidate = "revalidate in rust_cleanup/group_relisting.py is what the remover of roadmap 3.1.1 EP-M4 and the composition of 3.1.2 call; no production code does yet. Exercised by tests/test_group_relisting.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
+revalidate = "revalidate in rust_cleanup/group_relisting.py is what the composition of roadmap 3.1.2 calls; no production code does yet. Exercised by tests/test_group_relisting.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
+remove_group = "remove_group in rust_cleanup/group_removal.py is what the composition of roadmap 3.1.2 calls; no production code does yet. Exercised by tests/test_group_removal.py. Scope: docs/developers-guide.md#static-analysis-exceptions."
 
 [tool.nose]
 version = "0.20.0"

@@ -5,6 +5,7 @@ missing, the next command restores it or succeeds without it.
 """
 
 import contextlib
+import os
 import re
 import typing as typ
 
@@ -19,6 +20,7 @@ from rust_cleanup import artefact_kinds as kinds
 from rust_cleanup.group_removal import remove_group
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 pytestmark = [pytest.mark.cargo_witness, pytest.mark.timeout(600)]
