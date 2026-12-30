@@ -9,6 +9,7 @@ import typing as typ
 from matrix_contract import require
 
 from rust_cleanup import lease_registry, lease_sidecar
+from rust_cleanup.custody_environment import KERNEL
 from rust_cleanup.custody_fences import _fence, _remove_fences
 from rust_cleanup.lease_identity import reclaim_unit
 from rust_cleanup.reclaim import LeaseStatus
@@ -82,7 +83,7 @@ def _pin(registry: lease_registry.LeaseRegistry, target: Path) -> list[_Pin]:
         for lock, identity in zip(locks, identities, strict=True):
             require(os.path.samestat(lock.lstat(), identity), lock)
             require(identity.st_nlink == 1, identity)
-        markers = _fence(directory, held.descriptors)
+        markers = _fence(directory, held.descriptors, KERNEL, lambda _category: None)
         return list(map(_Pin, markers, locks, identities, strict=True))
 
 
@@ -123,7 +124,7 @@ def fenced(
     finally:
         for pin in pins:
             pin.verify(_PINNED_LINKS)
-        _remove_fences([pin.marker for pin in pins])
+        _remove_fences([pin.marker for pin in pins], KERNEL)
         for pin in pins:
             pin.verify(1)
         _claim(observer, target, LeaseStatus.ACQUIRED)

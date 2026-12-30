@@ -29,7 +29,7 @@ import os
 import stat
 import typing as typ
 
-from rust_cleanup import anchored, atime_mounts, lease_lock, mount_table
+from rust_cleanup import anchored, atime_mounts, lease_lock
 from rust_cleanup.artefact_vocabulary import (
     CERTIFIED_LOCKS,
     GuardResult,
@@ -37,6 +37,8 @@ from rust_cleanup.artefact_vocabulary import (
     lock_file_shortfall,
 )
 from rust_cleanup.cargo_locks import HELD_ERRNOS, UNAVAILABLE_ERRNOS
+from rust_cleanup.profile_guard_mounts import ACCEPTED_TYPES as ACCEPTED_TYPES
+from rust_cleanup.profile_guard_mounts import filesystem_reason
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -46,20 +48,6 @@ if typ.TYPE_CHECKING:
 # once these are held, so that no admitted writer can create it unseen.
 _REQUIRED_IN_ORDER: typ.Final = (".cargo-build-lock", ".cargo-lock")
 _CONDITIONAL: typ.Final = ".cargo-artifact-lock"
-# File systems on which a lock excludes the writers this host can see. Cargo
-# takes none on NFS, and no list of what does not exclude would be complete.
-ACCEPTED_TYPES: typ.Final = frozenset({
-    b"bcachefs",
-    b"btrfs",
-    b"ext2",
-    b"ext3",
-    b"ext4",
-    b"f2fs",
-    b"overlay",
-    b"tmpfs",
-    b"xfs",
-    b"zfs",
-})
 # For writing, as Cargo opens them, so that on overlay both reach one inode.
 _LOCK_FLAGS = os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
 _UNKNOWN: typ.Final = (GuardResult.UNKNOWN, PreservationReason.GUARD_UNKNOWN)
@@ -114,10 +102,9 @@ class HeldProfile:
         if self.closed:
             return False
         try:
-            reached = _still_reached(self)
+            return _still_reached(self) and _still_leads(self.directory, self.locks)
         except FileNotFoundError, NotADirectoryError:
             return False
-        return reached and _still_leads(self.directory, self.locks)
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -148,7 +135,9 @@ class _RefusedError(Exception):
         self.outcome = GuardOutcome(result, reason, None)
 
 
-def _filesystem_reason(directory: int) -> PreservationReason | None:
+def _filesystem_reason(
+    directory: int, mount_source: cabc.Callable[[], bytes]
+) -> PreservationReason | None:
     """Say why the profile's file system rules it out.
 
     Returns
@@ -159,16 +148,10 @@ def _filesystem_reason(directory: int) -> PreservationReason | None:
     """
     try:
         wanted = atime_mounts.mount_id(directory)
-        table = atime_mounts.MOUNTINFO.read_bytes()
+        table = mount_source()
     except OSError, ValueError, IndexError:
         return PreservationReason.GUARD_UNKNOWN
-    entries = mount_table.parse_mount_entries(table) or ()
-    types = {entry.filesystem_type for entry in entries if entry.mount_id == wanted}
-    if not types:
-        return PreservationReason.GUARD_UNKNOWN
-    if types <= ACCEPTED_TYPES:
-        return None
-    return PreservationReason.GUARD_FILESYSTEM_UNSUPPORTED
+    return filesystem_reason(table, wanted)
 
 
 def _lock_names(directory: int) -> frozenset[str]:
@@ -251,7 +234,7 @@ def _lock(directory: int, name: str, opened: list[int]) -> int | None:
     return descriptor
 
 
-def _require_supported(directory: int) -> None:
+def _require_supported(directory: int, mount_source: cabc.Callable[[], bytes]) -> None:
     """Refuse a profile whose file system or lock names rule it out.
 
     Raises
@@ -259,7 +242,7 @@ def _require_supported(directory: int) -> None:
     _RefusedError
         ``unsupported``, or ``unknown`` when the mount cannot be read.
     """
-    reason = _filesystem_reason(directory)
+    reason = _filesystem_reason(directory, mount_source)
     if reason is PreservationReason.GUARD_UNKNOWN:
         raise _RefusedError(*_UNKNOWN)
     reason = reason or lock_file_shortfall(_lock_names(directory), CERTIFIED_LOCKS)
@@ -334,7 +317,12 @@ def _still_reached(held: HeldProfile) -> bool:
         lease_lock.close_all(opened)
 
 
-def _acquire(target: Path, profile: PurePosixPath, opened: list[int]) -> GuardOutcome:
+def _acquire(
+    target: Path,
+    profile: PurePosixPath,
+    opened: list[int],
+    mount_source: cabc.Callable[[], bytes],
+) -> GuardOutcome:
     """Open the profile and take its locks.
 
     Returns
@@ -345,7 +333,7 @@ def _acquire(target: Path, profile: PurePosixPath, opened: list[int]) -> GuardOu
     try:
         root = anchored.open_directory(target, opened)
         directory = anchored.open_below(root, profile, opened)
-        _require_supported(directory)
+        _require_supported(directory, mount_source)
         locks = _take(directory, opened)
     except _RefusedError as refused:
         return refused.outcome
@@ -356,7 +344,12 @@ def _acquire(target: Path, profile: PurePosixPath, opened: list[int]) -> GuardOu
 
 
 @contextlib.contextmanager
-def profile_guard(target: Path, profile: PurePosixPath) -> cabc.Generator[GuardOutcome]:
+def profile_guard(
+    target: Path,
+    profile: PurePosixPath,
+    *,
+    mount_source: cabc.Callable[[], bytes] | None = None,
+) -> cabc.Generator[GuardOutcome]:
     """Hold every lock of one profile for the length of a ``with`` block.
 
     Nothing is waited for. An outcome other than ``acquired`` holds nothing by
@@ -372,6 +365,10 @@ def profile_guard(target: Path, profile: PurePosixPath) -> cabc.Generator[GuardO
         The target directory, itself not a link.
     profile : pathlib.PurePosixPath
         The profile below it, such as ``debug`` or ``<triple>/release``.
+    mount_source : collections.abc.Callable[[], bytes] | None
+        Fresh mountinfo bytes for each acquisition; defaults to the live kernel
+        table. OSError, ValueError or IndexError preserves as unknown. This
+        adapter test seam is not a CLI option or the higher AttemptPorts port.
 
     Yields
     ------
@@ -386,7 +383,10 @@ def profile_guard(target: Path, profile: PurePosixPath) -> cabc.Generator[GuardO
     opened: list[int] = []
     outcome = None
     try:
-        outcome = _acquire(target, profile, opened)
+        source = (
+            atime_mounts.MOUNTINFO.read_bytes if mount_source is None else mount_source
+        )
+        outcome = _acquire(target, profile, opened, source)
         if outcome.held is None:
             lease_lock.close_all(opened)
         yield outcome

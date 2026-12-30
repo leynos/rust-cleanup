@@ -16,6 +16,7 @@ from rust_cleanup.cargo_command import _global_words
 from rust_cleanup.cargo_dirs import build_lease_units
 from rust_cleanup.cargo_wrapper import parse_invocation
 from rust_cleanup.lease_identity import LeaseIdentityError
+from rust_cleanup.lease_launch_dependencies import LaunchDependencies
 from rust_cleanup.lease_launcher import main
 
 if typ.TYPE_CHECKING:
@@ -87,11 +88,10 @@ def test_an_alias_behind_an_attached_directory_is_refused(
     for name, value in environment.items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-    monkeypatch.setattr(
-        "rust_cleanup.lease_launcher.start_workload",
-        lambda *call: started.append(call) or 0,
-    )
-    assert (main(["--", *words]), started) == (2, []), "the alias was started"
+    dependencies = LaunchDependencies(workload=lambda *call: started.append(call) or 0)
+    status = main(["--", *words], dependencies=dependencies)
+    assert status == 2, "the launcher must refuse the alias"
+    assert not started, "the alias was started"
 
 
 def _reference(words: list[str]) -> tuple[int, list[str]] | None:

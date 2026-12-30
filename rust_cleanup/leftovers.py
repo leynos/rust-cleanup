@@ -15,9 +15,6 @@ from rust_cleanup.diagnostics import (
     DECISION_LEFTOVER_DELETED,
     DECISION_LEFTOVER_FAILED,
     DECISION_LEFTOVER_WOULD_DELETE,
-    PROTECT_LEASE_CUSTODY_PENDING,
-    PROTECT_LEASE_HELD,
-    PROTECT_LEASE_UNKNOWN,
     PROTECT_PATH_REPLACED,
     DeletionFailure,
     LeftoverReport,
@@ -25,7 +22,7 @@ from rust_cleanup.diagnostics import (
 from rust_cleanup.errors import CleanupError
 from rust_cleanup.holding import is_holding
 from rust_cleanup.provenance import resolve_strict
-from rust_cleanup.reclaim import LeaseStatus
+from rust_cleanup.reclaim import LeaseStatus, lease_protection_reason
 from rust_cleanup.sweep_discovery import within_roots
 
 if typ.TYPE_CHECKING:
@@ -222,13 +219,13 @@ def _finish_one(holding: Path, request: LeftoverRequest) -> tuple[str, bool]:
         decision = (
             DECISION_LEFTOVER_WOULD_DELETE
             if status is LeaseStatus.ACQUIRED
-            else _lease_reason(status)
+            else lease_protection_reason(status)
         )
         return decision, False
     identity = request.path_identity(holding)
     status, lease = request.lease_guard.try_exclusive(target)
     if status is not LeaseStatus.ACQUIRED or lease is None:
-        return _lease_reason(status), False
+        return lease_protection_reason(status), False
     try:
         if not _unchanged(holding, identity, request):
             return PROTECT_PATH_REPLACED, False
@@ -240,18 +237,3 @@ def _finish_one(holding: Path, request: LeftoverRequest) -> tuple[str, bool]:
         return DECISION_LEFTOVER_DELETED, removed
     finally:
         lease.release()
-
-
-def _lease_reason(status: LeaseStatus) -> str:
-    """Name why a lease that was not clear keeps a holding directory.
-
-    Returns
-    -------
-    str
-        The receipt decision.
-    """
-    if status is LeaseStatus.BUSY:
-        return PROTECT_LEASE_HELD
-    if status is LeaseStatus.FENCED:
-        return PROTECT_LEASE_CUSTODY_PENDING
-    return PROTECT_LEASE_UNKNOWN

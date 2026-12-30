@@ -471,3 +471,240 @@ join. Keep its original scope-inode witness. M4 remains open until that
 separate installed boundary and its negative controls complete. Retain the
 historical consumer pin and keep newer #114 source changes outside this
 receipt's claims.
+
+## Revision 2: carry the repaired current producer
+
+The original producer has advanced through separate #140 and #125 without
+rewriting its history. The candidate #125 head is `39fce73d`, runtime
+`e81018ff`, with a new repaired source/wheel companion receipt. The core
+combined branch remains at `cb70631c`, runtime `3a581210`. Do not transfer the
+producer-only acceptance to this combined binary. Its latest exact-candidate
+assessments and the present plan challenge must clear before integration.
+
+- [x] M2r. Forward-merge the frozen #125 candidate, preserving both histories.
+- [x] M3r. Reconcile every generated property row and repeat the combined
+  matrix, sole-veto controls, bounded contracts and ordered local gates.
+- [ ] M4r. Qualify this exact combined checkout and installed wheel against the
+  matched private consumer, with source/runtime/wheel refusal controls and
+  independently verified retirement. Repeat applicable installed compatibility
+  and Cargo rebuild boundaries; leave unavailable native lanes blocked.
+
+Use the existing arm receiver, diagnostic boundary, close-failure properties
+and receipt from #125 rather than reimplementing them. Retain this branch's
+stronger `lease_inspection.exclusive_status` call after actual flock
+acquisition. It requires the held descriptor and live registry name to identify
+the same owned regular inode with positive links before fence classification. A
+busy holder, missing/replaced name, symlink, unavailable metadata or pending
+fence must still preserve the unit. Do not replace that call with the
+producer-only hard-link count check. The existing moved-name, metadata,
+same-inode-link and independent reacquisition regressions must remain red
+against the prior defective code.
+
+Resolve conflicts by responsibility: keep combined group/pressure paths and
+stronger guard logic; adopt producer-owned custody/diagnostic/receiver changes,
+original witness and their focused controls. Retain both developer-guide
+additions and exact historical receipts. New producer property rows must enter
+the central verification inventory, including their bounded synthetic histories
+and distinct real-descriptor witnesses. No new port or abstraction is expected.
+If one becomes necessary, sweep existing helpers and record its scope first.
+
+Before mutation save the clean head, frozen incoming head and source identities
+in leased evidence. Perform a no-commit merge, inspect every conflict and
+production delta, then run focused custody/guard and property/inventory suites.
+Repeat all eight ordered gates, bounded predicate searches and the actual
+matrix commands from the existing receipts. Negative controls must prove the
+stronger guard survives; a successful producer-only run cannot substitute.
+Commit and push only validated milestones. Do not repeatedly move descendants
+while this layer is under repair; restack bottom-up after a stable
+qualification.
+
+M4r uses disposable owned trees and the established private Python-writer
+consumer harness. Keep the original scope descriptor, identity, writer and
+cold-control assertions. Label preflight acquisition separately from the
+sweep's own held guard. No native host-pool grant, detached writer or scheduled
+service claim follows. The global native retirement contract remains blocked as
+documented in #142; it is not authorization to attach the private supervisor to
+the host compiler pool. Native gates need actual admission and resource floors.
+Do not publish, repin, install globally or deploy this candidate.
+
+## Revision 3: incorporate the integration design challenge
+
+Response `8157068139` requires four clarifications before execution. The
+exclusive-status check follows the actual attempt, including BUSY. A valid busy
+inode with an extra link yields FENCED; invalid held/live identity or
+unavailable metadata yields UNKNOWN. Either refusal returns no lease. Preserve
+independent reacquisition, moved-name and same-inode symlink controls.
+
+### Reproducible companion replay
+
+Complete retained historical sources are published with per-file SHA256 and
+byte counts in the
+[helper artefact](https://github.com/leynos/rust-cleanup/pull/136#issuecomment-8157121569)
+and
+[controller artefact](https://github.com/leynos/rust-cleanup/pull/136#issuecomment-8157122443).
+These are the actual earlier qualification helpers, not a new harness inferred
+from receipt summaries. Extract only into this task's leased evidence, verify
+every file digest, and retain the original copies. The repaired producer
+receipt also records their original and adapted hashes. Do not execute
+historical host paths without rebinding them to newly owned fixtures.
+
+Permitted adaptations are explicit candidate/evidence/worktree paths, frozen
+source/runtime/wheel expectations, combined CLI availability and additional
+pre-worker runtime-pin validation. Preserve original scope/writer/control
+assertions, private-pool and wire conventions. Record each old/new helper hash
+and reason in an adaptation manifest; inspect every semantic diff. Any
+necessary lifecycle change requires a revised plan and qualification, not a
+hidden patch.
+
+Use candidate-managed Python 3.14 for all controllers, including collection;
+the existing matched consumer `41cce933` uses its own Python 3.15 environment.
+Retain reference framework `240f46dc` only for metadata validation, never as
+the subject. The build stage and archived exact wheel remain inside the
+candidate's own qualification worktree. Run the adapted owned controllers in
+this order:
+
+```sh
+"$candidate_python" -I "$task_evidence/prepare.py"
+"$candidate_python" -I "$task_evidence/run_controls.py"
+"$candidate_python" -I "$task_evidence/run_pair.py"
+"$candidate_python" -I "$task_evidence/collect.py"
+```
+
+The controller must reject wrong source, runtime and wheel pins before any
+worker or case starts. Require their distinct failure messages and zero worker
+observations; do not count an unrelated import failure. Keep original failure
+logs, unit names and exact source/runtime/installed import pins. The collector
+uses the matched consumer's manager environment and an independent
+`systemctl --user list-units --no-legend --plain --all` query over every exact
+owned unit name. Require no returned units, absent case/external runtime trees,
+no pending links and stage identity match before retiring only that stage.
+Archive and rehash the exact wheel first. Retain any undrained owned fixture.
+
+This companion witness qualifies whole-target protection, cold-control deletion
+and later recovery. It substitutes active-build and Cargo-lock probes. It is
+not live combined-group mutation evidence. Group custody remains covered here
+by the combined matrix and directed source controls; later concurrency
+qualification must supply a separately named live group witness. Preflight
+lease observations remain distinct from the sweep's acquired guard.
+
+### Failure and recovery obligations
+
+| Boundary                                     | Could a writer have started?               | Retained evidence                                                            | Recovery prerequisite and blocked claim                                                                                        |
+| -------------------------------------------- | ------------------------------------------ | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| Preparation fails before arm                 | This offer has not authorized one          | Any owned links whose cleanup fails, open owned rights and primary error     | Verify no accepted writer, owned identity and actual cleanup; failed attempts establish no release                             |
+| Arm acknowledgement uncertain                | Conservatively yes                         | Original scope handle, pending links and controller failure                  | Verify the original scope and writers empty before identity-checked recovery; no successful handoff claim                      |
+| Scope unreadable or unknown                  | Yes                                        | All pending links and original scope descriptor                              | Preserve until original scope emptiness is established; never substitute a new path or heartbeat                               |
+| Fence removal fails after verified emptiness | Writer lifetime has ended for that scope   | Failed owned links and first removal error                                   | Reverify scope and link identities before targeted retry; no retirement claim while a link remains                             |
+| Received-right close fails                   | Rejected arm has not authorized this offer | Unclosed owned right and original validation error with bounded cleanup note | Verify actual descriptor state and close only owned rights; attempted close is not confirmed closure                           |
+| Flag restoration fails before exec           | Workload is refused                        | Owned descriptor identities and attempted rollback                           | Verify flags or retire owned descriptors before reuse; no restored-state claim from a refused setter                           |
+| Both owners die after arm                    | Yes, a contained writer can survive        | Durable fence, original scope and writer-exit evidence                       | Upgraded cleaner preserves until verified original writer exit and scoped manual recovery; kernel lock survival is not claimed |
+
+Concurrent cleanup or diagnostic failure must not replace the original
+validation or fence exception. Cleanup-only errors propagate. Retain strict
+mode refusal for unsupported detached/shared-cache configurations and drain all
+pending custody before rolling back to an older cleaner. Native host-pool
+retirement remains blocked as stated above. These clarifications implement the
+reviewed safety boundary; they do not ratify new scope or deletion authority.
+
+The current-producer merge resolves four conflicts by responsibility. Keep
+combined telemetry counters, symbolic/installed guide sections and the stronger
+marker-before-diagnostic release test. Exercise its new actual socketpair
+failure through the producer process port, retaining both marker and diagnostic
+reacquisition assertions. Keep producer child reaping and exact fenced refusal.
+Both original group-attempt and held-removal source files remain
+byte-identical; registry/inspection changes are documentation only and the
+strong acquired/busy status adapter remains in place. The first focused
+custody, descriptor and registry selection passes 71 tests.
+
+The central inventory initially rejects three incoming rows, as intended. Add
+the two bounded close histories and the original-scope observation history,
+with their distinct synthetic and real boundaries. Source-level group custody
+remains matrix evidence; the incoming whole-target companion receipt does not
+qualify this new runtime. Repeat focused strong guards and inventory, then all
+ordered gates before committing M2r. M3r and M4r remain open.
+
+M2r passes all eight ordered local gates with 3,845 tests, 810 explicit
+optional or native skips and ten snapshots. CodeScene is clear. The 71-case
+initial selection and 22-case strong-guard/inventory selection both pass.
+Restoring only the prior descriptor-only fence classification makes the
+existing live-name substitution regressions fail; exact current bytes were
+restored. This confirms that the incoming simpler guard did not replace the
+combined safety boundary. Only this progress documentation changes after the
+complete source run. Verify source identity and repeat documentation gates
+before publishing the merge. M3r still requires the actual clean-head matrix
+and bounded searches; M4r still requires new combined source/wheel receipts.
+Earlier receipts remain historical and neither live group nor native admission
+is qualified here.
+
+M3r passes at clean source `e119e851`: 158 actual matrix cases, 29 publication
+controls and 33 required bounded confirmations. The
+[current-producer matrix receipt](../design/combined-current-producer-matrix-2026-12-28.md)
+binds source/runtime/tests, exact published payload, log digests and owned
+temporary-root retirement. The checkout remained clean. Only durable receipt
+and progress documentation change afterwards. Repeat documentation gates before
+publishing this milestone. M4r and all native/live-group/service boundaries
+remain open; source fixture evidence does not transfer across them.
+
+Hosted M3 CI `52342808612` rejects the generated matrix case identifier
+`68afe55c9420` as spelling. The prior local spelling run preceded staging the
+new JSON, so it did not inspect that payload. Add one exact identifier pattern
+to `typos.local.toml`, regenerate the committed configuration and stage new
+documents before the repeated gate. Preserve the published matrix bytes. The
+hosted mount witness and all six pinned Cargo lanes pass at `43cadc74`,
+including 1.99.1 and 1.100.1; those are source witnesses, not installed or
+concurrent-admission acceptance. Source/runtime/tests remain unchanged for this
+spelling-only repair. Repeat applicable formatting and documentation gates
+before the repair push; retain the failed CI evidence.
+
+### M4r source-wrapper preflight repair
+
+The first combined companion attempt stops before any worker or case starts.
+The built wheel and source/runtime/wheel refusal controls pass. The editable
+source launcher uses UV's quoted shell trampoline because its private
+interpreter path is long; the older companion helper only accepts a direct
+header. This is a qualification-helper restriction, not a failed custody case.
+Retain the failed lane log and incomplete marker, verify no worker receipts or
+case trees and independently claim the controller lock before retiring only
+that marker into the excluded-attempt evidence.
+
+Reuse the already qualified `installed_wheel._uses_interpreter` predicate from
+reference `240f46dc` for the helper's header. Keep exact byte comparison of the
+entire remaining launcher body. This accepts only the existing certified direct
+and bare/quoted trampoline grammars, never arbitrary shell content. Add owned
+text-only controls for all supported headers and foreign interpreter, extra
+flags, environment expansion, trailing command and body substitution. Execute
+none of those synthetic scripts. Record old/new helper digests and this limited
+adaptation; the original witness, consumer and lifecycle helpers stay
+unchanged. Repeat the three pre-worker pin refusals, then use fresh private
+case roots for the checkout/wheel scenarios at frozen source `b5f3283e`. The
+stage contains only the previously verified private environment and wheel, so
+keep that archive pin and verify stage identity rather than rebuilding to hide
+the first failure. Retain all excluded logs and independent final retirement
+evidence. No native Cargo, actual host-pool or live-group claim follows from
+this repair.
+
+The repaired preflight passed all eight text-only header controls and repeated
+all three wrong-pin refusals before any worker. The current combined checkout
+and wheel then passed both normal completion and owner-loss cases. The isolated
+producer Python 3.14 collector verified all twelve owned transient unit names
+absent, external runtimes and case trees removed, exact wheel archived and
+owned stage removed after identity checks. Fourteen checkout observations are
+validated independently; removing scope observations from a copy fails that
+validator. Retain the excluded first preflight and its physical-lock recovery.
+The
+[current combined custody receipt](../design/combined-current-producer-custody-2026-12-28.md)
+binds source `b5f3283e`, runtime `c46dbe31`, consumer `41cce933` and the
+wheel. M4r remains open for installed compatibility and actual Cargo rebuild
+acceptance. These four Python-writer whole-target cases do not satisfy native
+or live-group concurrency qualification. Only documentation and receipts change
+here.
+
+A separate fresh installed wheel at the same source/runtime passes the eleven
+legacy/negotiation cases: eight actual removals, four held-lease protections
+and seven explicit refusals, preceded by all three pin controls. Wheel
+verification repeats after the lane; exact archive, case and stage retirement
+are recorded in the compatibility receipt linked from the current combined
+custody guide. No compiler or transient supervisor was started by this lane.
+M4r's installed compatibility repeat is satisfied; its installed real-Cargo
+acceptance remains open. This receipt-only checkpoint preserves both wheel
+digests separately.

@@ -1,4 +1,8 @@
-"""Unknown scope readings keep the real custody fence in place."""
+"""Unknown scope readings keep the real custody fence in place.
+
+Control readings from the original scope handle to distinguish temporary
+loss of evidence from proof that cleanup may proceed.
+"""
 
 import contextlib
 import dataclasses as dc
@@ -70,6 +74,7 @@ class _ScopeReadScenario:
         self.reports: list[str] = []
         self.sleep_count = 0
         self.event_identity = os.fstat(state.events)
+        self.lock_identity = os.fstat(state.lease.descriptor)
 
     def _read_events(self, descriptor: int) -> bytes:
         """Return the next observation, propagating scripted read failures.
@@ -107,12 +112,12 @@ class _ScopeReadScenario:
         assert tuple(self.state.registry.directory.glob("*.pending")), (
             "unknown population retains its persistent fence"
         )
-        assert os.fstat(self.state.lease.descriptor), (
-            "the registry lock right remains live"
-        )
-        assert os.fstat(self.received_events[0]), (
-            "the original events right remains live"
-        )
+        assert os.path.samestat(
+            os.fstat(self.state.lease.descriptor), self.lock_identity
+        ), "the registry lock right remains live"
+        assert os.path.samestat(
+            os.fstat(self.received_events[0]), self.event_identity
+        ), "the original events right remains live"
         assert self.state.registry.inspect(self.state.unit) is LeaseStatus.FENCED, (
             "the cleaner still sees custody"
         )
@@ -143,7 +148,6 @@ class _ScopeReadScenario:
             readlink=self._readlink,
             flags=lambda descriptor: fcntl.fcntl(descriptor, fcntl.F_GETFL),
             sleep=self._check_fence,
-            report=self._report,
         )
 
     def watch(self) -> None:
