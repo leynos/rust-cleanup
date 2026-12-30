@@ -12,6 +12,7 @@ from rust_cleanup import cargo_artefacts
 from rust_cleanup.artefact_contracts import ArtefactPolicy, TargetInventory
 from rust_cleanup.artefact_vocabulary import AtimeClass, MountClass
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
+from rust_cleanup.bounded_reads import DISCARD
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -63,7 +64,7 @@ def test_a_fingerprint_file_with_another_name_keeps_its_group(
     fingerprint = _written(target)
     (tmp_path / other).hardlink_to(fingerprint)
     # As admission does: the outputs are read with plain opens.
-    cargo_artefacts.profile_families(target / "debug", on_atime_renewed=lambda: None)
+    cargo_artefacts.profile_families(target / "debug", notices=DISCARD)
 
     found = trees.ten_days_on(target)
 

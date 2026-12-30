@@ -8,6 +8,7 @@ import contextlib
 import fcntl
 import json
 import os
+import re
 import stat
 import tempfile
 import typing as typ
@@ -23,6 +24,8 @@ GIT = Program("git")
 CATALOGUE = ProgramCatalogue(
     projects=[ProjectSettings("baseline-record", (GIT,), (), ())]
 )
+# A figure's smallest, median, and largest, as ``json.dumps`` spreads them.
+_TRIPLE = re.compile(r"\[\s+([\d.]+),\s+([\d.]+),\s+([\d.]+)\s+\]")
 
 
 def read(path: Path) -> dict[str, typ.Any]:
@@ -71,8 +74,10 @@ def _replace(path: Path, text: str) -> None:
         sibling.unlink(missing_ok=True)
 
 
-def append(path: Path, entry: dict[str, typ.Any]) -> None:
-    """Add ``entry`` to the record at ``path``, as the record now stands.
+def append(path: Path, entry: dict[str, typ.Any], key: str = "records") -> None:
+    """Add ``entry`` to the list ``key`` of the record, as the record now stands.
+
+    Each smallest, median, and largest is kept on one line.
 
     Examples
     --------
@@ -80,8 +85,9 @@ def append(path: Path, entry: dict[str, typ.Any]) -> None:
     """
     with _locked(path.parent):
         record = read(path)
-        record["records"].append(entry)
-        _replace(path, json.dumps(record, indent=2) + "\n")
+        record.setdefault(key, []).append(entry)
+        text = _TRIPLE.sub(r"[\1, \2, \3]", json.dumps(record, indent=2))
+        _replace(path, text + "\n")
 
 
 def measured_revision(root: Path) -> str:
@@ -123,9 +129,14 @@ def measured_revision(root: Path) -> str:
 
 
 def record_measurement(
-    path: Path, root: Path, measure: cabc.Callable[[], dict[str, typ.Any]]
+    path: Path,
+    root: Path,
+    measure: cabc.Callable[[], dict[str, typ.Any]],
+    key: str = "records",
 ) -> dict[str, typ.Any]:
     """Run ``measure`` on the code in ``root``, and add its result to ``path``.
+
+    The result joins the record's list ``key``.
 
     The measurement runs outside the lock, which only the write needs. What
     ``measure`` or git raises, such as ``RuntimeError``, passes through, and
@@ -154,5 +165,5 @@ def record_measurement(
     if (now := measured_revision(root)) != revision:
         msg = f"not recorded: HEAD moved while measuring, from {revision} to {now}"
         raise ValueError(msg)
-    append(path, entry)
+    append(path, entry, key)
     return entry

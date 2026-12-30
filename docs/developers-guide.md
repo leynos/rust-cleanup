@@ -473,14 +473,15 @@ Tests script the ports instead of patching module attributes.
   is inside a holding directory. Neither a cache marker nor a holding directory
   counts as activity. A call with `None` for the status means that something
   could not be read and the entries are not the complete set. The collector's
-  errors propagate. A collector costs one extra `lstat` per file; the command
-  supplies none yet. `tests/legacy_activity.py` is a frozen copy of the earlier
-  walk, kept until roadmap 2.1.2 is merged. It shares `entered_directories` and
-  the marker name with production. `tests/activity_trees.py` draws the trees on
-  which the two walks are compared, and `tests/listing_probe.py` counts, in a
-  child process, the directories one planning sweep lists. The probe uses one
-  synthetic filesystem and stops at the first `filesystem_decision` start
-  event. A missing event fails the measurement.
+  errors propagate. A collector costs one extra `lstat` per file; in the
+  command, only a dry run's preview supplies one. `tests/legacy_activity.py` is
+  a frozen copy of the earlier walk, kept until roadmap 2.1.2 is merged. It
+  shares `entered_directories` and the marker name with production.
+  `tests/activity_trees.py` draws the trees on which the two walks are
+  compared, and `tests/listing_probe.py` counts, in a child process, the
+  directories one planning sweep lists. The probe uses one synthetic filesystem
+  and stops at the first `filesystem_decision` start event. A missing event
+  fails the measurement.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
@@ -588,10 +589,9 @@ Tests script the ports instead of patching module attributes.
   survey-and-decide callable. `fallback_survey.py` performs the single bounded
   walk (`MAX_ENTRIES`), asks Git through `fallback_git.git_view`, finds
   profiles by shape (a directory holding `.fingerprint`, `deps`, or
-  `incremental`), and returns the observation.
-  `checker_for(store, on_normal_read=callback)` pairs that survey with a
-  provenance store. The required callback receives the target path when a read
-  needs a plain open. Discovery applies the fallback only to the base tokens in
+  `incremental`), and returns the observation. `checker_for` combines the store
+  with the required `on_normal_read` and `on_unread_record` callbacks.
+  Discovery applies the fallback only to the base tokens in
   `cargo_layout.RECONSIDERABLE`, and never surveys a target the base rule
   accepts.
 - `cargo_artefacts.py` validates the three artefact families by content, using
@@ -649,42 +649,41 @@ Tests script the ports instead of patching module attributes.
 bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
 tokens, the lock-set rule, the layout's names, and `preserves`. `order_key`
 (`artefact_contracts`) is the one planning order: `GroupBudget` and whatever
-plans must both use it, so add no other. The command uses only
-`TargetInventory`, for a target's activity, and no group contract yet.
-`activity.partial_inventory` translates a whole-target inspection into an
-inventory without groups, so the contracts do not depend on the adapter.
-`tests/test_combined_contracts.py` fails when the contract cases disagree with
-the code, and `tests/test_combined_design.py` when the proposed policy file or
-design §11 does, so change them together. `tests/test_combined_properties.py`
-holds the rules over generated inputs.
+plans must both use it, so add no other. A dry run uses them for its preview;
+nothing removes a group. `activity.partial_inventory` translates a whole-target
+inspection into an inventory without groups, so the contracts do not depend on
+the adapter. `tests/test_combined_contracts.py` fails when the contract cases
+disagree with the code, and `tests/test_combined_design.py` when the proposed
+policy file or design §11 does, so change them together.
+`tests/test_combined_properties.py` holds the rules over generated inputs.
 
-Grouping is in six modules, which nothing in the command calls yet.
-`ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
-keeps what a group could hold; its `device` and `partial` say what the walk saw.
-`find_groups` (`artefact_layout`) arranges those records by design §11.2. It
-requires the device, the records, and the keyword `partial`, and raises
-`ValueError` for a partial walk or one without a device. `manifest_of`
-(`artefact_manifest`) reduces one `Listing` to a digest and returns its last
-use with it, so compare both. `artefact_members` has `member_reason`, which
-takes the device, a group's roots, and all its members and says why they keep
-it whole, `marks_a_target`, the rule it applies to each, and `name_of`;
-anything that lists a group again must apply `member_reason`. `assemble`
-(`artefact_inventory`) takes a target's inventory, its walk result, and an
-`Invocation` of the time, the policy, and the mount lookup; with the policy
-disabled it supplies no candidate. It marks what is kept (`artefact_kinds`
-holds the rules on a unit's own files) and records only candidates, and
-`GroupBudget` bounds them over a run. A budget serves one run, and its byte
-count is an estimate measured on CPython. `assemble` asks its mount lookup and
-walk result through the `MountLookup` and `WalkResult` protocols. Use
-`MountClass.preservation_reason` for both planning and revalidation. An
-explicit reason always vetoes removal. A disabled or unavailable mount without
-a reason supplies `atime-disabled` or `atime-unreadable` respectively.
-`unit_reason` judges `Member.nlink`, so any new listing must fill it. Pass
-`renewed` to `assemble` to say whether the fallback survey had to read a record
-of the target normally. A new unit kind becomes eligible only with a real-Cargo
-witness, in `docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together.
-A `TargetInventory` says what was kept in four fields. `preserved` lists some
-of the entries that yield no group, each with its reason. `preserved_entries`
+Grouping is in six modules, which the dry-run preview calls. `ArtefactCollector`
+(`artefact_collect`) is given to `inventory_target` and keeps what a group
+could hold; its `device` and `partial` say what the walk saw. `find_groups`
+(`artefact_layout`) arranges those records by design §11.2. It requires the
+device, the records, and the keyword `partial`, and raises `ValueError` for a
+partial walk or one without a device. `manifest_of` (`artefact_manifest`)
+reduces one `Listing` to a digest and returns its last use with it, so compare
+both. `artefact_members` has `member_reason`, which takes the device, a group's
+roots, and all its members and says why they keep it whole, `marks_a_target`,
+the rule it applies to each, and `name_of`; anything that lists a group again
+must apply `member_reason`. `assemble` (`artefact_inventory`) takes a target's
+inventory, its walk result, and an `Invocation` of the time, the policy, and
+the mount lookup; with the policy disabled it supplies no candidate. It marks
+what is kept (`artefact_kinds` holds the rules on a unit's own files) and
+records only candidates, and `GroupBudget` bounds them over a run. A budget
+serves one run, and its byte count is an estimate measured on CPython.
+`assemble` asks its mount lookup and walk result through the `MountLookup` and
+`WalkResult` protocols. Planning and revalidation both use
+`MountClass.preservation_reason`. An explicit reason always vetoes removal. A
+disabled or unavailable mount without one supplies `atime-disabled` or
+`atime-unreadable` respectively. `unit_reason` judges `Member.nlink`, so
+whoever lists a group again must fill it. Its keyword `renewed`, which has no
+default, says whether the fallback survey had to read a record of the target
+normally. A new unit kind becomes eligible only with a real-Cargo witness, in
+`docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together. A
+`TargetInventory` says what was kept in four fields. `preserved` lists some of
+the entries that yield no group, each with its reason. `preserved_entries`
 counts all of those by reason. `preserved_groups` counts by reason the groups
 that age selects and a mark keeps, and those over the run's budget.
 `unusable_mounts` names each mount whose access times kept a group, for a
@@ -694,6 +693,16 @@ person to act on. `tests/artefact_trees.py` builds records with known groups.
 `HASHED`, `SKIPPED` and `PROFILE_DEPTHS`), `CACHEDIR_TAG` and `HOLDING_PREFIX`;
 `holding` and `cargo_layout` take theirs from there. So the grouping modules do
 not import `artefact_collect`, or any module that walks a target.
+
+In a dry run with the strategy enabled the sweep plans through
+`artefact_preview.PreviewPlanner`, which plans whole targets as `Planner` does
+and collects groups on the same walk; it judges candidates with
+`Planner.open_plan`, `Planner.judge`, and `planning.record_verdicts`.
+`artefact_selection` settles a reclaim unit's state, keeps each unit's groups
+together (`unit_batched`), and records what the run's budget keeps (`planned`).
+`render_artefacts.render_preview` prints the result, and requires the keyword
+`verbose`. A new `PreservationReason` needs a phrase there, or
+`tests/test_artefact_preview_output.py` fails.
 
 ### Selection and pressure properties
 
@@ -809,16 +818,19 @@ cmd-mox; the witnesses run the real tools.
   tables.
 - The fallback survey reads fingerprint records with `O_NOATIME`, through
   `bounded_reads.open_without_renewal`. Only on `EPERM` does it call
-  `on_atime_renewed` and then retry without the flag, so the notice says that a
-  plain open was needed, not that the read succeeded. Giving
-  `bounded_reads.read_prefix` that callback selects this open; without one it
-  opens plainly. `cargo_artefacts.has_fingerprint_record`,
-  `cargo_artefacts.profile_families` and `fallback_survey.survey` require it,
-  so every caller says what it does with the notice.
-  `fallback_survey.checker_for` passes the same notice on as `on_normal_read`,
-  with the target's path; the sweep discards it until roadmap task 2.2.2. Any
-  other open error leaves the record unread, so the target needs its other
-  evidence. `tests/test_fallback_noatime.py` covers it, and fails rather than
+  `on_atime_renewed` and then retry without the flag, so that notice says that
+  a plain open was needed, not that the read succeeded. A record that cannot be
+  opened or read for any other reason, an `EPERM` from that plain open or a
+  later read among them, is passed to `ReadNotices.unread`, and the target then
+  needs its other evidence. Giving `bounded_reads.read_prefix` a `ReadNotices`
+  selects this open; without one it opens plainly and reports nothing.
+  `cargo_artefacts.has_fingerprint_record`, `cargo_artefacts.profile_families`
+  and `fallback_survey.survey` require it, and a caller with nothing to report
+  passes `bounded_reads.DISCARD`. `fallback_survey.checker_for` requires
+  `on_normal_read`, given the target's path, and `on_unread_record`, given the
+  target and the record. The sweep collects the first for the preview and gives
+  the second to `UnreadEvidence`, which warns once for each target when the
+  sweep ends. `tests/test_fallback_noatime.py` covers it, and fails rather than
   skips on a GitHub runner where access times do not move.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
@@ -837,6 +849,15 @@ cmd-mox; the witnesses run the real tools.
   `tests/baseline_share.py`; the record and its commit are handled in
   `tests/baseline_record.py`, and the child's refusals in
   `tests/baseline_admission.py`.
+- `uv run --group dev python tests/preview_baseline.py` measures a dry run with
+  the artefact preview and appends to the record's `previews`; it is not part of
+  `make baseline`, and, like it, refuses to run while `rust_cleanup/` or
+  `tests/` differ from `HEAD`, or to record if they or `HEAD` changed while it
+  ran. Its `vetoed` cases drop the records of every build tree at the tree's
+  last target, so that the interleaved order holds them all first. Times
+  include the harness's audit hook, which sees more events with the preview on,
+  since the preview reads every kept target's entries. Each figure is recorded
+  as smallest, median, and largest of three runs.
 
 ## Metrics export
 
@@ -1077,6 +1098,15 @@ The `CS_ACCESS_TOKEN` secret must be configured when CodeScene coverage upload
 is required. The main coverage publisher checks for it in a `codescene-token`
 step and skips the upload when it is absent; the uploader pins its own CLI, so
 no digest variable or refresh workflow is needed.
+
+## Preview sweep boundaries
+
+Keep injected deletion and leftover handling together in the sweep's
+`_adopt_removal` method. Replacing the directory deleter must never silently
+enable another deletion path. Use `_process_targets` for the single snapshot
+and deterministic filesystem order. After closing receipts, call
+`SweepTrace.finish` for a completed sweep. Incomplete discovery still takes the
+separate abandonment path.
 
 ## Freezing group listings
 

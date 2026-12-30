@@ -1,0 +1,219 @@
+"""Print what a dry run found of old artefact groups; a line may name a path.
+
+This module renders the artefact part of a dry run's report, after the lines of
+:mod:`rust_cleanup.render`. :func:`render_preview` writes to standard output
+the summary of an :class:`~rust_cleanup.artefact_preview.ArtefactPreview`: how
+many old groups a later release could remove, their size, and what would be
+kept or was not examined. With ``verbose`` it first names each target with
+planned groups, and each group. :data:`PHRASES` holds the text for every reason
+a group or target is kept.
+
+:mod:`rust_cleanup.cli` calls it on a dry run that previewed. Every line passes
+through :func:`rust_cleanup.render.shown`.
+"""
+
+import sys
+import typing as typ
+
+from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
+from rust_cleanup.render import shown
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    import pathlib
+
+    from rust_cleanup import artefact_contracts as contracts
+    from rust_cleanup.artefact_preview import ArtefactPreview
+
+_DAY: typ.Final = 86400
+
+PHRASES: typ.Final[dict[Reason, str]] = {
+    Reason.ACTIVE_BUILD: "a build may be using this build tree",
+    Reason.LEASE_HELD: "another process holds this build tree's lease",
+    Reason.LEASE_UNKNOWN: "this build tree's lease could not be checked",
+    Reason.WHOLE_TARGET_IN_UNIT: "a whole target in this build tree is to be removed",
+    Reason.BATCH_GROUP_CAP: "over the limit of one run for one build tree",
+    Reason.BATCH_HOLD_TIME: "the time limit for one build tree ran out",
+    Reason.CANCELLED: "the run was cancelled",
+    Reason.GUARD_BUSY: "a build lock is held",
+    Reason.GUARD_LOCK_MISSING: "a build lock file is missing",
+    Reason.GUARD_LOCK_UNLISTED: "there is a build lock that is not recognized",
+    Reason.GUARD_UNKNOWN: "the build locks could not be checked",
+    Reason.ATIME_DISABLED: "access times are not recorded",
+    Reason.ATIME_OVERLAY: "it is on an overlay file system",
+    Reason.ATIME_MOUNT_UNMATCHED: "the file system's mount could not be found",
+    Reason.ATIME_SOURCES_DISAGREE: "it is unclear whether access times are recorded",
+    Reason.ATIME_UNREADABLE: "the mount settings could not be read",
+    Reason.ATIME_EVIDENCE_READ_REFUSED: (
+        "its access times could not be read without changing them"
+    ),
+    Reason.FINGERPRINT_UNKNOWN: "its fingerprint is not recognized",
+    Reason.REVALIDATION_CHANGED: "it changed during the run",
+    Reason.INVENTORY_UNAVAILABLE: (
+        "part of this build tree, or its disk usage, could not be read"
+    ),
+    Reason.ORPHAN_ENTRY: "no fingerprint accounts for it",
+    Reason.UNRECOGNIZED_NAME: "its name is not recognized",
+    Reason.AMBIGUOUS_BUILD_ENTRY: "a build directory entry could mean two things",
+    Reason.UNRECOGNIZED_UNIT_ENTRY: "a unit directory holds something unexpected",
+    Reason.UNSUPPORTED_LAYOUT: "the directory layout is not supported",
+    Reason.NESTED_TARGET_ROOT: "it holds another build tree",
+    Reason.MEMBER_LINK: "one of its files is a link",
+    Reason.MEMBER_OTHER_DEVICE: "one of its files is on another file system",
+    Reason.UNWITNESSED_KIND: "a build might not restore this kind of file",
+    Reason.NO_OUTPUT: "it has no output to remove",
+    Reason.SHARED_FINGERPRINT: "another item shares its fingerprint",
+    Reason.RUN_GROUP_CAP: "over the limit of one run",
+}
+
+
+# The step from one binary unit to the next.
+_STEP: typ.Final = 1024
+
+
+def _size(total: int) -> str:
+    """Say a number of bytes to one decimal place in a binary unit.
+
+    Returns
+    -------
+    str
+        Such as ``16 B`` or ``3.2 GiB``.
+
+    Examples
+    --------
+    >>> _size(1023), _size(1024), _size(3 * 1024**3 + 200 * 1024**2)
+    ('1023 B', '1.0 KiB', '3.2 GiB')
+    """
+    if total < _STEP:
+        return f"{total} B"
+    value, units = total / _STEP, ["KiB", "MiB", "GiB", "TiB"]
+    while round(value, 1) >= _STEP and len(units) > 1:
+        value /= _STEP
+        del units[0]
+    return f"{value:.1f} {units[0]}"
+
+
+def _ranked(counts: cabc.Mapping[Reason, int]) -> list[tuple[str, int]]:
+    """Put each reason's phrase with its count, the largest count first.
+
+    Returns
+    -------
+    list[tuple[str, int]]
+        Equal counts in the order of their phrases.
+    """
+    pairs = ((PHRASES[reason], count) for reason, count in counts.items())
+    return sorted(pairs, key=lambda pair: (-pair[1], pair[0]))
+
+
+def _group_path(group: contracts.ArtefactGroup) -> pathlib.Path:
+    """Name a group by its fingerprint directory, or per-unit by its unit.
+
+    Returns
+    -------
+    pathlib.Path
+        A per-unit group is one directory, its only top-level member.
+    """
+    named = (root for root in group.roots if "/.fingerprint/" in f"/{root}")
+    return group.target / next(named, group.roots[0])
+
+
+def _group_lines(
+    planned: cabc.Sequence[contracts.GroupDisposition], now: float
+) -> cabc.Iterator[str]:
+    """Name each target with planned groups, then its groups in their order.
+
+    Yields
+    ------
+    str
+        One line.
+    """
+    targets: dict[pathlib.Path, list[contracts.GroupDisposition]] = {}
+    for record in planned:
+        targets.setdefault(record.group.target, []).append(record)
+    for target, records in targets.items():
+        size = _size(sum(record.estimated_bytes for record in records))
+        yield f"  Target {target}: {len(records)} old group(s), about {size}"
+        for record in records:
+            days = int((now - record.group.last_used) // _DAY)
+            path = _group_path(record.group)
+            unit = "day" if days == 1 else "days"
+            yield f"  Planned group, not removed: {path} (not used for {days} {unit})"
+
+
+def _kept_lines(preview: ArtefactPreview) -> cabc.Iterator[str]:
+    """Say how many old groups would be kept, by reason, naming mounts.
+
+    Yields
+    ------
+    str
+        One line.
+    """
+    mounts: dict[str, list[str]] = {}
+    for point, reason in preview.disabled_mounts:
+        mounts.setdefault(PHRASES[reason], []).append(str(point))
+    yield f"  Old groups it would keep, by reason: {sum(preview.preserved.values())}"
+    for phrase, count in _ranked(preview.preserved):
+        where = f" (on {', '.join(mounts[phrase])})" if phrase in mounts else ""
+        yield f"    {count}: {phrase}{where}"
+
+
+def _unexamined_line(unexamined: cabc.Mapping[Reason, int]) -> str:
+    """Say how many targets the figures leave out, and why.
+
+    Returns
+    -------
+    str
+        The line; one reason needs no count of its own.
+    """
+    ranked = _ranked(unexamined)
+    why = (
+        ranked[0][0]
+        if len(ranked) == 1
+        else "; ".join(f"{count}: {phrase}" for phrase, count in ranked)
+    )
+    total = sum(unexamined.values())
+    return (
+        f"  Targets not examined: {total} ({why}); their groups are not counted above"
+    )
+
+
+def _lines(preview: ArtefactPreview, *, verbose: bool) -> cabc.Iterator[str]:
+    """Give the preview's lines in their order.
+
+    Yields
+    ------
+    str
+        One line, with the names in it as they are.
+    """
+    yield (
+        "Artefact preview: this release removes none of these. "
+        "It removes only whole targets."
+    )
+    if verbose:
+        yield from _group_lines(preview.planned, preview.judged_at)
+    planned = len(preview.planned)
+    targets = len({record.group.target for record in preview.planned})
+    size = _size(preview.estimated_bytes)
+    yield (
+        f"  Old groups a later release could remove: {planned}, "
+        f"in {targets} kept target(s)"
+    )
+    yield f"  Estimated size of those files: {size} (not a measure of space freed)"
+    yield from _kept_lines(preview)
+    if preview.unexamined:
+        yield _unexamined_line(preview.unexamined)
+    yield f"  Entries not recognized as groups, and kept: {preview.skipped_entries}"
+
+
+def render_preview(preview: ArtefactPreview, *, verbose: bool) -> None:
+    """Print the preview on standard output.
+
+    Parameters
+    ----------
+    preview : ArtefactPreview
+        What the dry run found.
+    verbose : bool
+        Whether to name each target with planned groups, and each group.
+    """
+    for line in _lines(preview, verbose=verbose):
+        print(shown(line, sys.stdout))

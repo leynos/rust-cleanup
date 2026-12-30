@@ -6,7 +6,7 @@ that memory grows with candidates and not with the files of every target. A run
 holds the candidates of all its targets at once, so :class:`GroupBudget` bounds
 them across the run, keeping the oldest.
 
-Nothing here removes anything, and the command does not call it yet.
+Nothing here removes anything; in the command, only a dry run's preview calls it.
 """
 
 import collections

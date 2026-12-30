@@ -15,6 +15,8 @@ import typing as typ
 
 from rust_cleanup import activity, discovery, fallback_survey, sweep_discovery
 from rust_cleanup.active_build import active_build_factory, inspect_active_builds
+from rust_cleanup.artefact_preview import PreviewPlanner
+from rust_cleanup.bounded_reads import UnreadEvidence
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
@@ -28,7 +30,6 @@ from rust_cleanup.diagnostics import (
 from rust_cleanup.evidence import DeclineReasonChecker
 from rust_cleanup.filesystem import (
     DirectoryDeleter,
-    ResolvedTarget,
     filesystem_identity,
     path_identity,
     usage_percent,
@@ -74,6 +75,7 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.discovery import FallbackChecker
+    from rust_cleanup.filesystem import ResolvedTarget
     from rust_cleanup.observability import EventPort
     from rust_cleanup.pressure import FilesystemIdentity
     from rust_cleanup.reclaim import ActivityGetter, TargetCandidate
@@ -103,17 +105,24 @@ def cleanup_scan_roots(
         Aggregate counts, mode decisions, per-target records, and
         unresolved-pressure status.
     """
-    sweep = _CleanupSweep(roots, run or CleanupRun())
-    return sweep.execute()
+    unread = UnreadEvidence()
+    sweep = _CleanupSweep(roots, run or CleanupRun(), unread)
+    try:
+        return sweep.execute()
+    finally:
+        unread.warn_of_unread(sweep.warn)
 
 
 class _CleanupSweep:
     """Orchestrate one discovery, decision, and reclamation pass."""
 
-    def __init__(self, roots: cabc.Sequence[Path], run: CleanupRun) -> None:
+    def __init__(
+        self, roots: cabc.Sequence[Path], run: CleanupRun, unread: UnreadEvidence
+    ) -> None:
         """Bind the effective roots and adopt the ports of one sweep."""
         self.roots = tuple(roots)
         self.run = run
+        self.unread = unread
         self._adopt_adapters(run)
         self._adopt_run_ports(run)
         self.trace = SweepTrace(
@@ -127,6 +136,10 @@ class _CleanupSweep:
         self.activity_getter: ActivityGetter = (
             run.activity_getter or discovery.newest_mtime
         )
+        self._adopt_removal(run)
+
+    def _adopt_removal(self, run: CleanupRun) -> None:
+        """Keep injected deletion limits together with their fallback policy."""
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory
             if run.delete_directory is not None
@@ -137,7 +150,6 @@ class _CleanupSweep:
         unset = delete_leftover if run.delete_directory is None else None
         given = run.delete_leftover
         self.delete_leftover = unset if given is None else given
-        # The default checker reads the provenance store, which is known later.
         self.fallback_checker: FallbackChecker | None = run.fallback
         self.mount_check = run.mount_check or mount_reason
 
@@ -157,13 +169,16 @@ class _CleanupSweep:
         The provenance store and receipt sink follow an injected state store.
         """
         state_directory = self.store.path.parent
+        # Targets whose fingerprint records the fallback read normally.
+        self.normal_reads: list[Path] = []
         self.provenance = run.provenance or ProvenanceStore(
             state_directory / PROVENANCE_DIR_NAME
         )
         if self.fallback_checker is None:
-            # The renewal notice is discarded here; 2.2.2 is to record it.
             self.fallback_checker = fallback_survey.checker_for(
-                self.provenance, on_normal_read=lambda _: None
+                self.provenance,
+                on_normal_read=self.normal_reads.append,
+                on_unread_record=self.unread,
             )
         self.enrolment = Enrolment(
             provenance=self.provenance,
@@ -198,6 +213,9 @@ class _CleanupSweep:
             now=self.now,
             warn=self.warn,
         )
+        # Only a dry run previews: a real one collects nothing.
+        self.previewing = run.dry_run and run.config.artefacts.enabled
+        self.preview = PreviewPlanner(self.planner, run, self.normal_reads)
         self.reclaimer = Reclaimer(
             dry_run=run.dry_run,
             store=self.store,
@@ -257,10 +275,12 @@ class _CleanupSweep:
             return abandon_sweep(self.roots, scan, self.trace, span)
         exempt = sweep_discovery.veto_exempt_targets(scan)
         self._build_ports(self.run, exempt)
-        targets, unresolved, escaped = self._resolve_targets(scan.targets)
-        # Record each verified target before planning. This writes provenance
-        # records, so it is an explicit step in the command sequence rather than
-        # a side effect hidden inside resolution.
+        targets, unresolved, escaped = sweep_discovery.identify_targets(
+            scan.targets, self.roots, self.identity_getter
+        )
+        if unresolved:
+            self.warn("Warning: preserving a target; cannot identify its filesystem")
+        # Publish provenance explicitly before planning verified targets.
         self.enrolment.enrol_targets(targets, exempt)
         unidentified = len(unresolved)
         try:
@@ -271,11 +291,7 @@ class _CleanupSweep:
             record_unresolved_receipts(
                 self.receipts, unresolved, sweep_id=self.correlation
             )
-            grouped = self.planner.snapshot(targets).grouped
-            diagnostics = [
-                self._process_filesystem(identity, grouped[identity])
-                for identity in sorted(grouped, key=filesystem_sort_key)
-            ]
+            diagnostics = self._process_targets(targets)
             if not self.run.dry_run:
                 save_state(self.store, self.trace)
             outcome = CleanupOutcome(
@@ -286,53 +302,32 @@ class _CleanupSweep:
                 roots=self.roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
+                artefacts=self.preview.result(unresolved) if self.previewing else None,
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
-        self.events.emit(
-            "sweep",
-            "finish",
-            outcome="unresolved" if outcome.unresolved_pressure else "completed",
-            dry_run=self.run.dry_run,
-            duration_ms=span.close(),
-            scanned=outcome.scanned,
-            deleted=outcome.deleted,
-            filesystems=len(diagnostics),
-            unidentified=unidentified,
-            omitted=outcome.omitted,
-            roots=len(self.roots),
-            correlation=self.correlation,
-        )
+        self.trace.finish(outcome, span, unidentified)
         return outcome
 
-    def _resolve_targets(
-        self, targets: cabc.Iterable[Path]
-    ) -> tuple[
-        list[ResolvedTarget],
-        list[sweep_discovery.UnresolvedTarget],
-        list[discovery.Omission],
-    ]:
-        """Identify each in-root target, preserving the ones that fail.
-
-        This step reads and writes nothing: the enrolment that records verified
-        output runs in :meth:`execute` after resolution. A target that resolves
-        outside every effective root is returned as an
-        omission instead of an error: the roots, not the walk, define what may
-        be deleted, and an operator needs to see that something was excluded.
+    def _process_targets(
+        self, targets: list[ResolvedTarget]
+    ) -> list[FilesystemDiagnostics]:
+        """Use one snapshot and process backing filesystems in stable order.
 
         Returns
         -------
-        tuple[list[ResolvedTarget], list[UnresolvedTarget], list[Omission]]
-            The identified targets, the preserved targets with their reasons,
-            and any target that escaped the effective roots.
+        list[FilesystemDiagnostics]
+            One result per identified filesystem.
         """
-        kept, escaped = sweep_discovery.confine_targets(targets, self.roots)
-        resolved, unresolved = sweep_discovery.resolve_targets(
-            kept, self.identity_getter
-        )
-        if unresolved:
-            self.warn("Warning: preserving a target; cannot identify its filesystem")
-        return resolved, list(unresolved), escaped
+        grouped = (
+            self.preview.snapshot(targets)
+            if self.previewing
+            else self.planner.snapshot(targets)
+        ).grouped
+        return [
+            self._process_filesystem(identity, grouped[identity])
+            for identity in sorted(grouped, key=filesystem_sort_key)
+        ]
 
     def _process_filesystem(
         self, identity: FilesystemIdentity, candidates: list[TargetCandidate]
@@ -345,7 +340,11 @@ class _CleanupSweep:
             The completed per-filesystem sweep diagnostics.
         """
         span = Span(self.monotonic)
-        plan = self.planner.plan(identity, candidates)
+        plan = (
+            self.preview.plan(identity, candidates)
+            if self.previewing
+            else self.planner.plan(identity, candidates)
+        )
         mode = plan.diagnostics.selected_mode.value
         self.events.emit(
             "filesystem_decision",

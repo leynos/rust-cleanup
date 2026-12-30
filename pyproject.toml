@@ -389,6 +389,9 @@ package = true
 
 
 [[tool.duplication_gate.allow]]
+members = ["tests/test_baseline_record.py", "tests/test_preview_baseline.py"]
+reason = "An import block matches by shape alone: both test a measurement's record with cmd-mox; their cases share no arrangement beyond it."
+[[tool.duplication_gate.allow]]
 members = ["tests/baseline_record.py", "tests/mount_images.py"]
 reason = "An import block matches by shape alone: both run programs through cuprum and name them in a catalogue of their own."
 [[tool.duplication_gate.allow]]

@@ -22,12 +22,15 @@ of an option.
   record is used.
 - `pressure.py`, `planning.py`, `plans.py`, and `state.py` select and persist
   filesystem pressure policy.
-- `atime_mounts.py` determines whether the mount holding a directory
-  records access times, for the unimplemented combined cleanup.
+- `atime_mounts.py` determines whether the mount holding a directory records
+  access times, for the combined cleanup, of which only the preview exists.
 - `artefact_collect.py`, `artefact_layout.py`, `artefact_members.py`, and
   `artefact_manifest.py` find a target's fingerprint groups and date them;
-  `artefact_kinds.py` and `artefact_inventory.py` say which may be removed. The
-  command does not call them yet.
+  `artefact_kinds.py` and `artefact_inventory.py` say which may be removed. In
+  a dry run, `artefact_preview.py` runs them on the walk that plans whole
+  targets, `artefact_selection.py` settles each reclaim unit and orders what
+  the run's budget keeps, and `render_artefacts.py` prints the preview. Nothing
+  removes a group.
 - `active_build.py`, `proc_inspection.py`, `proc_exit.py`,
   `proc_reader.py`, `exec_or_exit.py`, `exit_retry.py`, `path_containment.py`,
   `path_resolution.py`, and `cargo_locks.py` protect live build output.
@@ -55,9 +58,10 @@ of an option.
   and `lease_journal.py` naming the trees, holding their locks and recording
   the run.
 - `artefact_contracts.py` and `artefact_vocabulary.py` define the records and
-  fixed tokens of the unimplemented combined cleanup. The command uses only
-  `TargetInventory`, for a target's activity, with the reason why it lists no
-  groups. The group records are not used yet.
+  fixed tokens of the combined cleanup, of which only the preview exists. A
+  real run uses only `TargetInventory`, for a target's activity, with the
+  reason why it lists no groups; a dry run's preview also uses the group
+  records.
 - `receipts.py` writes bounded local decision receipts, `render.py` owns human
   rendering, and `trust_output.py` implements `--trust-output`.
 - `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
@@ -78,7 +82,11 @@ runner only. The workload baseline is `tests/workload_baseline.py`, with
 `tests/baseline_record.py` (the record and the commit it names), and
 `tests/baseline_share.py` (the run-unit share of a target);
 `tests/test_baseline_record.py` and `tests/test_atime_observe.py` check the
-record's writes and the access-time observation.
+record's writes and the access-time observation. `tests/preview_baseline.py`
+measures a dry run with the artefact preview, and
+`tests/test_preview_baseline.py` checks its workload, child, and record.
+`tests/test_artefact_preview_units.py` holds the preview's settling of reclaim
+units over generated targets in any order.
 `tests/fixtures/rust-cleanup.timer.j2` is a copy of the upstream Ansible timer
 template for opt-in host acceptance tests. `examples/systemd/` contains
 copyable user service and timer units based on the dev-env-rocky deployment;

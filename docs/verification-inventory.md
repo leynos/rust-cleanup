@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 81 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 84 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -87,17 +87,20 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `sweep_interruptions`: `each_sweep_satisfies_both_judges`                                             | Removals are allowed at their instant; the outcome matches the design; each target ends in exactly one account | Changes between two checks of one target; real races, locks, leases and mounts    |
 | `inventory_equivalence`: `the_walk_agrees_with_the_frozen_walk`                                       | Activity, unknown included, equals the frozen walk's; a complete set holds each entry once                     | Over six entries; deeper trees; concurrent change; superuser refusals             |
 | `planning_decisions`: `a_dry_run_decides_as_the_frozen_walk_would`                                    | Dry-run decisions equal the frozen walk's and follow the drawn ages                                            | Real runs; over four targets or two filesystems; locks, leases, builds            |
+| `planning_listings`: `the_preview_pass_plans_the_same_whole_targets`                                  | With and without artefacts the outcome and the warnings are equal                                              | Real runs; real locks and leases; more targets than drawn                         |
 | `atime_mount_properties`: `no_mount_path_changes_the_class`                                           | Escaped paths, odd bytes and all, leave the class                                                              | Two entries; other fields fixed                                                   |
 | `atime_mount_properties`: `arbitrary_tables_never_raise`                                              | Nothing raises; named lines reach each class                                                                   | Over 200 bytes; one changed field                                                 |
 | `atime_mount_properties`: `the_class_is_the_one_the_table_of_cases_gives`                             | Both sources give one row's class, or none                                                                     | `strictatime` with `ro`; unbindable                                               |
 | `atime_mount_properties`: `a_mount_id_has_at_most_twenty_digits`                                      | Up to 20 digits parse; 21 and more do not                                                                      | Over 60 digits; parent ID                                                         |
 | `atime_mount_properties`: `a_nul_anywhere_makes_a_table_unusable`                                     | A NUL at any offset gives `unavailable`                                                                        | One entry; one NUL                                                                |
+| `artefact_selection_properties`: `a_unit_keeps_its_oldest_groups_and_counts_the_rest`                 | The oldest four by the planning order, whatever the order of targets; each group planned or counted once       | Other limits; the run's budget; the sweep that settles units                      |
+| `artefact_preview_units`: `a_unit_is_settled_on_the_state_of_all_its_targets`                         | A unit with any state but free plans nothing, under the strongest; a free one its oldest groups; in any order  | The real walk and grouping; lock probe; run budget                                |
 | `artefact_properties`: `the_groups_are_those_built`                                                   | Groups hold exactly the members they were built from, under ruined units and barred containers                 | Over six units; three profiles; two ways at once on one container                 |
 | `artefact_properties`: `one_recent_time_keeps_a_group`                                                | Each source of last use, made recent alone, keeps its group                                                    | One group; ages under two days; several recent sources                            |
+| `artefact_manifest`: `every_stat_value_has_a_digest_of_its_own`                                       | Any device, inode, size, and time a `stat` can hold gives a digest, and a nanosecond changes it                | Values a file system could not report; listings of several members                |
 | `artefact_properties`: `a_walked_group_lists_every_member`                                            | A walked group lists every written member and all below its roots                                              | Over three units; two profiles; links and other devices                           |
 | `artefact_budget_properties`: `the_budget_keeps_the_oldest_that_fit`                                  | After each offer the oldest run that fits both limits is kept, and losses counted                              | Four targets of four; equal last use ties by hash only                            |
 | `artefact_budget_properties`: `a_budget_short_of_what_is_retained_drops_something`                    | A byte budget one below the traced retention of an offer drops a candidate                                     | Over four profiles and 40 link groups apart from two examples; other interpreters |
-| `artefact_manifest`: `every_stat_value_has_a_digest_of_its_own`                                       | Any device, inode, size, and time a `stat` can hold gives a digest, and a nanosecond changes it                | Values a file system could not report; listings of several members                |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a

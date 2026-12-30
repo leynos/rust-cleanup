@@ -739,8 +739,8 @@ it does not replace current whole-target safety checks with a new model.
 
 ## 11. Proposed combined target and artefact cleanup
 
-This section is accepted design that is not yet implemented; it does not
-describe functionality available in the current command.
+This section is accepted design. Only its dry-run preview is implemented: the
+current command removes no artefact.
 [ADR 001](adr-001-combined-target-and-artefact-cleanup.md) records the accepted
 architectural choice. The [implementation roadmap](roadmap.md) orders its
 delivery and compatibility gates.
@@ -882,9 +882,10 @@ allowed, but an artefact in daily use can briefly pass one day before its next
 read refreshes it. Partial cleanup therefore does not free artefacts used
 within the limit, even when the disk is nearly full.
 
-The settings are accepted and checked, and have no effect until partial cleanup
-is implemented. The [policy file](design/artefact-policy-proposal.toml) shows
-them:
+The settings are accepted and checked. A dry run previews what they select; no
+artefact is removed until partial cleanup is implemented, and a real run given
+`--artefacts` or `--artefact-stale-after` says so on standard error. The
+[policy file](design/artefact-policy-proposal.toml) shows them:
 
 ```toml
 [cleanup.artefacts]
@@ -940,12 +941,13 @@ without silently changing whole-target activity semantics.
 
 As of roadmap 2.1.1, planning takes each accepted target's activity from such
 an inventory, which lists every directory once and can hand each entry to a
-collector. No collector is supplied yet, so no profiles, groups, or member
-records are collected. A collector is offered everything below the target
-except the target's own cache marker and what is inside a holding directory: a
-cache marker further down, and a holding directory itself, without giving
-activity. It costs one extra `lstat` per file. It is told when something could
-not be read, so that a partial set of entries is never taken for a complete one.
+collector. A dry run's preview supplies one; a real run supplies none, so it
+collects no profiles, groups, or member records. A collector is offered
+everything below the target except the target's own cache marker and what is
+inside a holding directory: a cache marker further down, and a holding
+directory itself, without giving activity. It costs one extra `lstat` per file.
+It is told when something could not be read, so that a partial set of entries
+is never taken for a complete one.
 
 "One ordinary planning traversal" per target does not cover admission. A target
 admitted through the partial-output fallback is also surveyed, and listed
@@ -985,7 +987,8 @@ exceed the estimate even on CPython.
 
 [`artefact_contracts`](../rust_cleanup/artefact_contracts.py) is the one
 representation of these records, their fixed vocabularies, defaults, and
-bounds; the command uses only `TargetInventory` so far.
+bounds; in the command, a real run uses only `TargetInventory`, and a dry run's
+preview uses the group records too.
 [`artefact_vocabulary`](../rust_cleanup/artefact_vocabulary.py) holds the names
 of Cargo's layout with the other fixed tokens, so that grouping, which works on
 collected records, imports no module that walks a target.
@@ -1323,7 +1326,7 @@ reproduced by the `mount-witness` workflow):
   can then see a group that is only read, so the `disabled` class is what
   protects it: that class must not be removed or relaxed. The classifier is
   `rust_cleanup/atime_mounts.py`, which the tests of this wording and the mount
-  witnesses run; nothing in the command calls it yet.
+  witnesses run; in the command, only a dry run's preview calls it.
 - A file Cargo creates anew, such as dep-info after an edit, has a fresh `atime`
   on a `noatime` mount too, being a new file.
 - A file rewritten without being read keeps its old `atime`; cargo-sweep's
@@ -1439,12 +1442,40 @@ lock files of its profile; `shared-fingerprint`; `unwitnessed-kind`;
 `no-output`; then the access-time class of its mount. A group that age leaves
 is not counted.
 
+The preview that precedes removal holds a record for each planned group only,
+and counts the groups it would keep by reason. It walks each target once,
+judges targets in the order whole-target planning does, and settles a reclaim
+unit's state from its targets on one filesystem, so a unit that spans two can
+show groups beside a target removed whole on the other; removal checks again
+under its guards. It adds no structured event.
+
+The preview holds at most 512 records for each open reclaim unit, a unit being
+open from its first target's walk to its last. Nothing caps the number of open
+units. Where the targets of a unit are walked together, one unit is open at a
+time; where the scan roots interleave them, all can be. A record cost about 515
+bytes where this was measured, so 25 open units hold at most 25 × 512 × 515
+bytes, about 6.6 MB, and each further open unit adds up to 264 kB.
+
 Retain the current exit-status meanings and precedence: fatal invocation errors
 return 1, invalid configuration returns 2, unresolved measured recovery returns
 3, otherwise 0. Per-operation failures remain visible in failure counts and
 warnings, including when the overall status is 0. Do not mask status 3 in the
 systemd service. Unknown age or unsupported profiles are preservation outcomes,
 not proof that a filesystem is healthy.
+
+Three rules keep what could not be seen from looking clean:
+
+- Every sweep, real or dry, warns once on standard error for each target whose
+  fingerprint records could not be opened or read, in deciding admission, with
+  the number of records. Only the refusal of `O_NOATIME` itself, which a normal
+  open answers, is left out; an `EPERM` from that open or a later read counts.
+  No event carries the path.
+- A target of unknown activity withholds its reclaim unit, as
+  `inventory-unavailable`, the weakest of the unit's states, because nothing
+  has asked whether a build is using it.
+- A target whose filesystem cannot be identified is counted as not examined, as
+  `inventory-unavailable`. It does not withhold its unit, since a unit is
+  settled from the targets on one filesystem.
 
 The completed feature is enabled in the ordinary command and existing timer.
 The rollout task must document that behaviour change before release and verify

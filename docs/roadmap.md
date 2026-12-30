@@ -254,7 +254,7 @@ implementation gate explicit. See design-doc.md §§11.3, 11.5, 11.8.
     customized or CLI-changed mode TTLs; explicit `7d` means 604,800 seconds.
     A sub-day unit and invalid input fail before mutation, and rollback
     switches have deterministic precedence.
-- [ ] 2.2.2. Deliver a combined CLI dry run with disjoint whole-target and group
+- [x] 2.2.2. Deliver a combined CLI dry run with disjoint whole-target and group
   plans and separately labelled planned counts.
   - Requires 2.1.2 and 2.2.1.
   - See
