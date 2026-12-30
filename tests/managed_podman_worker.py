@@ -9,6 +9,7 @@ import contextlib
 import dataclasses
 import json
 import os
+import select
 import signal
 import socket
 import struct
@@ -175,21 +176,79 @@ class Worker:
         companions: tuple[str, ...] = (),
     ) -> None:
         """Bind the already started worker without inferring engine authority."""
+        self._poller = stack.enter_context(select.epoll())
+        self._lost = False
+        self._handles: list[int] = []
+
+        def retain(descriptor: int) -> None:
+            """Register before observing a new handle or delegating cleanup."""
+            try:
+                self._poller.register(descriptor, select.EPOLLIN)
+            except BaseException:
+                self._lost = True
+                os.close(descriptor)
+                raise
+            stack.callback(self._close, descriptor)
+            self._handles.append(descriptor)
+
         self.cancelled = False
         self.snapshot = snapshot
         self.spent = False
         values = fixture.properties(snapshot())
-        self.pidfd, self.process = fixture._process(stack, values, os.geteuid())
-        events, original = fixture._scope(stack, values["ControlGroup"])
+        self.pidfd, self.process = fixture._process(
+            stack, values, os.geteuid(), retain=retain
+        )
+        events, original = fixture._scope(stack, values["ControlGroup"], retain=retain)
         self.boundaries: tuple[tuple[int, dict], ...] = (
             (events, original),
-            *(fixture._scope(stack, name) for name in companions),
+            *(fixture._scope(stack, name, retain=retain) for name in companions),
         )
         self._original = self.boundaries
         self.applied = limits.effective(Path(original["path"]))
 
+    def _matches(self, descriptor: int) -> bool:
+        """Check a registration without adopting any replacement.
+
+        Returns
+        -------
+        bool
+            Whether this slot still denotes its original open description.
+        """
+        try:
+            self._poller.modify(descriptor, select.EPOLLIN)
+        except OSError, ValueError:
+            self._lost = True
+            return False
+        return True
+
+    def _close(self, descriptor: int) -> None:
+        """Leave an uncertain slot untouched, even during error unwinding."""
+        if self._matches(descriptor):
+            os.close(descriptor)
+
+    def _check_handles(self) -> None:
+        """Latch any observed loss, including reordered or omitted slots."""
+        current = [self.pidfd, *(fd for fd, _ in self.boundaries)]
+        if current != self._handles or self.boundaries is not self._original:
+            self._lost = True
+        require(
+            not self._lost and all(map(self._matches, current)), "lost pilot handle"
+        )
+
+    def _exited(self) -> bool:
+        """Poll only the retained process after confirming all registrations.
+
+        Returns
+        -------
+        bool
+            Whether the original process has exited.
+        """
+        self._check_handles()
+        return fixture._poll(self.pidfd)
+
     def verify(self) -> None:
         """Check current unit, live process and actual controls against originals."""
+        require(not self._exited(), "pilot worker already exited")
         values = fixture.properties(self.snapshot())
         require(values == self.process["unit"], "different pilot invocation")
         with contextlib.ExitStack() as temporary:
@@ -211,7 +270,7 @@ class Worker:
                 limits.effective(Path(scope["path"])) == self.applied,
                 "changed worker limits",
             )
-        require(not fixture._poll(self.pidfd), "pilot worker already exited")
+        require(not self._exited(), "pilot worker already exited")
         require(not self.cancelled, "cancelled pilot worker")
 
     def release(self, channel: socket.socket, operation: Admission) -> None:
@@ -235,6 +294,7 @@ class Worker:
             _expect(channel, ticket.message("ready", pid))
             operation.verify()
             self.verify()
+            self._check_handles()
             _send(channel, ticket.message("release", pid))
             _expect(channel, ticket.message("observed", pid))
             operation.observed = self
@@ -242,13 +302,15 @@ class Worker:
     def cancel(self) -> None:
         """Request cancellation only through this worker's retained pidfd."""
         self.cancelled = True
-        if not fixture._poll(self.pidfd):
+        if not self._exited():
+            self._check_handles()
             signal.pidfd_send_signal(self.pidfd, signal.SIGTERM)
 
     def retired(self) -> None:
         """Require positive exit and every original boundary empty, even on error."""
         require(
-            self.boundaries is self._original and fixture._poll(self.pidfd),
+            self._exited(),
             "worker retirement unknown",
         )
         fixture._empty(list(self.boundaries))
+        self._check_handles()

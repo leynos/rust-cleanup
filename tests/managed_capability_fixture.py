@@ -31,6 +31,7 @@ START_TIME_INDEX = 19
 PROPERTIES = {"MainPID", "InvocationID", "ControlGroup", "ActiveState"}
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     import contextlib
 
     from managed_capability_commands import Commands
@@ -187,7 +188,25 @@ def _poll(pidfd: int, milliseconds: int = 0, *, evidence: dict | None = None) ->
     return any(flags & select.POLLIN for _, flags in observed)
 
 
-def _process(stack: contextlib.ExitStack, values: dict, uid: int) -> tuple[int, dict]:
+def _retain(
+    stack: contextlib.ExitStack,
+    descriptor: int,
+    retain: cabc.Callable[[int], None] | None,
+) -> None:
+    """Transfer ownership once before any observation can fail."""
+    if retain is None:
+        stack.callback(os.close, descriptor)
+    else:
+        retain(descriptor)
+
+
+def _process(
+    stack: contextlib.ExitStack,
+    values: dict,
+    uid: int,
+    *,
+    retain: cabc.Callable[[int], None] | None = None,
+) -> tuple[int, dict]:
     """Hold a live original task and inspect its actual UID and start identity.
 
     Returns
@@ -207,7 +226,7 @@ def _process(stack: contextlib.ExitStack, values: dict, uid: int) -> tuple[int, 
         "fixture was not live",
     )
     descriptor = os.pidfd_open(pid, 0)
-    stack.callback(os.close, descriptor)
+    _retain(stack, descriptor, retain)
     proc = Path(f"/proc/{pid}")
     status = small(proc / "status", 65536).decode("ascii")
     ids = [line.split()[1:] for line in status.splitlines() if line.startswith("Uid:")]
@@ -285,7 +304,12 @@ def _population(descriptor: int, observed: dict) -> ScopePopulation:
         observed.setdefault("checks", []).append(check)
 
 
-def _scope(stack: contextlib.ExitStack, relative: str) -> tuple[int, dict]:
+def _scope(
+    stack: contextlib.ExitStack,
+    relative: str,
+    *,
+    retain: cabc.Callable[[int], None] | None = None,
+) -> tuple[int, dict]:
     """Hold the original populated cgroup without accepting a redirected path.
 
     Returns
@@ -307,7 +331,7 @@ def _scope(stack: contextlib.ExitStack, relative: str) -> tuple[int, dict]:
     descriptor = os.open(
         "cgroup.events", os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC, dir_fd=directory
     )
-    stack.callback(os.close, descriptor)
+    _retain(stack, descriptor, retain)
     info = os.fstat(directory)
     observed = {"path": str(path), "device": info.st_dev, "inode": info.st_ino}
     require(

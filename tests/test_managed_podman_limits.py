@@ -1,6 +1,7 @@
 """Discriminate controller headroom from a worker's effective resource caps."""
 
 import functools
+import os
 import shutil
 import typing as typ
 from unittest import mock
@@ -12,6 +13,7 @@ from managed_capability_budget import GIB
 from test_managed_capability_budget import hierarchy as hierarchy
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     import socket
     from pathlib import Path
 
@@ -159,3 +161,31 @@ def release_limits(
     if condition == "ancestor":
         monkeypatch.setattr(worker, "_expect", tighten)
     return condition, root / "parent/child"
+
+
+def _pollable(facts: dict) -> cabc.Callable[..., tuple[int, dict]]:
+    """Return a fresh pollable handle for a synthetic process or scope.
+
+    Returns
+    -------
+    Callable
+        Acquisition double that delegates ownership to the real worker.
+    """
+
+    def acquire(
+        *_args: object, retain: cabc.Callable[[int], None] | None = None
+    ) -> tuple[int, dict]:
+        """Supply a live event descriptor only for retained observations.
+
+        Returns
+        -------
+        tuple
+            A fresh binding for every original boundary.
+        """
+        if retain is None:
+            return -1, facts
+        descriptor = os.eventfd(0)
+        retain(descriptor)
+        return descriptor, facts.copy()
+
+    return acquire
