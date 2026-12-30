@@ -1,11 +1,12 @@
 # Qualify conservative group-attempt interruption records
 
-Status: planning checkpoint for roadmap 3.1.2, PR126. This delivery plan covers
-its existing attempt primitive and one bounded accounting repair. The parent
-programme remains [roadmap-3-1-2.md](roadmap-3-1-2.md); its full
-failure-history, real-Cargo rebuild and command-integration obligations are not
-completed here. The standing owner authorization permits reviewed execution
-without another approval question.
+EP-A5 is complete at 07cf6fef for roadmap 3.1.2 in PR126. EP-A3 remains open
+for review and qualification. This delivery plan covers its existing attempt
+primitive and one bounded accounting repair. The parent programme remains
+[roadmap-3-1-2.md](roadmap-3-1-2.md); its full failure-history, real-Cargo
+rebuild and command-integration obligations are not completed here. The
+standing owner authorization permits reviewed execution without another
+approval question.
 
 ## Purpose and observable result
 
@@ -135,6 +136,8 @@ host account/service fixtures.
 - [x] EP-A1: reconcile source/plan challenge and qualified prerequisite.
 - [x] EP-A2: integrate and implement the conservative repair.
 - [ ] EP-A3: qualify all own deliverables, publish and reconcile review.
+- [x] EP-A4. Generate earlier and remaining files and pin both extremes.
+- [x] EP-A5. Interrupt lookup between setting the entry flag and the call.
 
 The initial planning checkpoint has been superseded by the receipts below.
 
@@ -423,3 +426,25 @@ free locks. Keep the existing entry cases. In a private copy move the lookup
 before the flag. The four new cases must fail while the four entry cases still
 pass. Restore, run the interruption suite and repeat the seven gates. No
 runtime hook or deletion change.
+
+### EP-A5 receipt
+
+At 07cf6feff569f7f1376deb1a237a6b01ec6e3d2d over 6b03f6f0 all eight lookup and
+entry cases passed. Moving the lookup before the flag failed the four lookup
+cases and left the four entry controls passing. Restoration passed all eight.
+Formatting, type checking, lint, tests, audit, Markdown including spelling and
+Nixie passed. The suite reported 3,267 passes, 728 skips and six snapshots.
+Hosted CI, Act, mount and Cargo jobs passed. The drift job skipped. Review
+8217374077 found no remaining source-test gap. Keep EP-A3 open pending the
+separate architecture checks.
+
+### Architecture clarification
+
+The application operation consumes the shared target checks and the
+attempt-specific adapters described in the developers' guide. A group cannot
+rely on either the whole-target lock probe or its activity getter. Neither
+supplies the acquired guard or A2 evidence. Keep the reuse decision above. The
+guarded time check follows the live second listing because only then is the
+elapsed time under the lock known. Liveness of the locks and a fresh listing
+after refusal determine whether a sibling may proceed. The attempt-order and
+refusal tests exercise these interactions directly.
