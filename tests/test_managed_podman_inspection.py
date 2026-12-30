@@ -298,3 +298,35 @@ def test_inspection_requires_current_release() -> None:
         pytest.raises(ValueError, match="wrong pilot packet"),
     ):
         _EXPECTED.compare(channel, os.getpid(), b"x" * 16)
+
+
+@pytest.mark.parametrize("changed", ["valid", "previous", "release", *range(7)])
+def test_independent_creation_binding(changed: str | int) -> None:
+    """A shared serializer error must not make a foreign creation acceptable."""
+    pid = os.getpid()
+    binding: list[object] = [
+        "facts",
+        pid,
+        "a" * 40,
+        "b" * 32,
+        "c" * 64,
+        "created",
+        "d" * 32,
+    ]
+    if isinstance(changed, int):
+        original = binding[changed]
+        binding[changed] = pid + 1 if changed == 1 else "9" * len(str(original))
+    previous = ("f" if changed == "previous" else "e") * 64
+    data = json.dumps(
+        [binding, previous, _REPORTS["created"]], sort_keys=True, separators=(",", ":")
+    ).encode()
+    ticket = dataclasses.replace(_TICKET, phase="created")
+    check = inspection.Phase(ticket, "e" * 64)
+    facts = _INPUTS.facts("created", _TICKET.attempt, _OUTPUTS)
+    turn = b"x" * 16 if changed == "release" else _TURN
+    with _delivered(data) as channel:
+        if changed == "valid":
+            check.compare(channel, pid, facts, turn)
+        else:
+            with pytest.raises(ValueError, match="wrong pilot packet"):
+                check.compare(channel, pid, facts, turn)

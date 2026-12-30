@@ -398,3 +398,13 @@ preserves the live release and interruption controls within budget.
 - [ ] Repeat the ordered gates and omission checks on the joined candidate,
   assess the final base and inspect hosted results before closing EP-I4. No
   engine or service operation follows from a packet test.
+
+### EP-I9 integration
+
+PR156 at ede09cd7466696f68c4ae7624cc94bf8ee5529fc adds 553 Python lines to
+PR150. The remaining inspection change adds 1,147 and removes 23 against PR156,
+a net 1,124. Keep the predecessor's packet tests, both fixture import
+exceptions from this branch and the corrected count of 129 generated tests. The
+standalone live control passed for both genuine and altered replies. In a
+private copy removing only the admission equality caused the altered reply to
+be accepted. Restoring equality restored the refusal. Repeat on the join.

@@ -407,8 +407,8 @@ saved architecture gate remains separate.
   observation and require detection between passing controls. Keep the test
   local to the existing inventory fixture.
 - [x] Repeat ordered gates and request renewed assessment with the exact
-  source revision. Keep EP-S3 open pending the results. No native authority or
-  shared store access is required.
+  source revision. See the EP-S3 handover below for results. No native
+  authority or shared store access is required.
 
 ### EP-S13 observations
 

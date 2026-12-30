@@ -18,7 +18,7 @@ from matrix_contract import digest
 from test_managed_podman import intent as intent
 from test_managed_podman import task as task
 from test_managed_podman_channel import connect_probe
-from test_managed_podman_exchange import Sender
+from test_managed_podman_exchange import Sender, refuse_substitution
 from test_managed_podman_inspection import _INPUTS, _OUTPUTS, _REPORTS
 from test_managed_podman_inventory import roster as roster
 from test_managed_podman_limits import admitted as admitted
@@ -384,3 +384,13 @@ def _failed_publication(crew: Crew, phase: str, *, before_receipt: bool) -> None
         assert not (chain.root / "created.json").exists(), "unexpected receipt"
     else:
         assert (chain.root / f"{phase}.json").is_file(), "missing receipt"
+
+
+@pytest.mark.parametrize("condition", ["bound"])
+def test_substituted_creation_stays_pending(running: tuple[str, Crew]) -> None:
+    """An altered exchange result cannot publish, retry or dispatch lifecycle."""
+    _, crew = running
+    for name in ("inputs", "base", "derived"):
+        crew.trial.advance(name, crew.start)
+    refuse_substitution(crew.trial, crew.start)
+    assert crew.started == ["inputs", "base", "derived", "created"], crew.started

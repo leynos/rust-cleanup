@@ -27,9 +27,11 @@ from test_managed_podman_worker import _attempt, _bind, _ticket
 from rust_cleanup.custody_policy import ScopePopulation
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
     from managed_podman_phases import Chain
+    from managed_podman_series import Series
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -248,3 +250,40 @@ def _arrange(stack: contextlib.ExitStack, pilot: worker.Worker, condition: str) 
         _lose_registration(stack, pilot)
     if condition == "held":
         stack.enter_context(mock.patch.object(worker, "_TIMEOUT", 0.5))
+
+
+def refuse_substitution(
+    trial: Series, start: cabc.Callable[[str], tuple[worker.Worker, socket.socket]]
+) -> None:
+    """Substitute the result only after the original peer has completed."""
+    receive = exchange.receive
+
+    def altered(
+        *args: *tuple[worker.Worker, socket.socket, worker.Admission, dict],
+    ) -> str:
+        """Change one digit without changing the admitted result.
+
+        Returns
+        -------
+        str
+            A different, well-formed creation report.
+        """
+        report = receive(*args)
+        return ("1" if report[0] == "0" else "0") + report[1:]
+
+    chain = trial.chain
+    with (
+        mock.patch.object(exchange, "receive", altered),
+        pytest.raises(ValueError, match="wrong creation report"),
+    ):
+        trial.advance("created", start)
+    assert chain.spent, "restored the phase chain"
+    assert trial.spent, "restored the series"
+    assert chain.held.pending() == (chain.attempt,), "lost pending intent"
+    assert chain.object_id is None, "accepted the object"
+    assert "created" not in chain.history, "accepted the phase"
+    for directory in (chain.root, chain.held.root / chain.attempt):
+        assert not os.path.lexists(directory / "created.json"), directory
+    for phase in ("created", "lifecycle"):
+        with pytest.raises(ValueError, match="spent pilot series"):
+            trial.advance(phase, start)

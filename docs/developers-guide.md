@@ -2117,12 +2117,13 @@ prevent inheritance across a fork. Loss of the controller after delivery may
 prevent the reply even though the probe observed the release.
 
 The companion `managed_podman_phases` module consumes each in-memory step
-before the operation. It binds the resulting observation digest or full ID to
-the previous receipt and journal intent. A failed step remains spent.
-Rechecking a complete prefix cannot prove engine absence or retire a worker.
-Only the eventual fixed pilot composition may supply those observations. These
-helpers are for disposable fixture qualification only. The current CLI still
-refuses to dispatch an engine.
+before the operation. Supervised creation binds both the full container ID and
+the compared packet digest to the current worker admission. Other steps bind
+their result to the chain. Each receipt includes the previous digest and
+journal intent. A failed step remains spent. Rechecking a complete prefix
+cannot prove engine absence or retire a worker. Only the eventual fixed pilot
+composition may supply those observations. These helpers are for disposable
+fixture qualification only. The current CLI still refuses to dispatch an engine.
 
 The pilot metadata tests keep the bootstrap anchor and preallocated controller
 lock pinned through the live case. Only the bootstrap creates that lock for a
@@ -2158,6 +2159,8 @@ This requires exclusive ownership throughout each check and use. It cannot
 detect a substitution restored between checks. An unsupported poll operation
 blocks the trial. Synthetic event descriptors do not qualify native service
 boundaries.
+
+### Bounded inspection packets
 
 The pilot inspection test compares a bounded packet with the exact bytes
 derived from independent inputs. The synthetic 5.8.9 phase reports and absence
