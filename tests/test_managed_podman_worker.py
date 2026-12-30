@@ -33,6 +33,9 @@ if typ.TYPE_CHECKING:
 
     from managed_podman_session import _Case
 
+_PROCESS_FIELDS = ("pid", "uid", "start_ticks", "cgroup")
+_UNIT_FIELDS = ("InvocationID", "MainPID", "directory", "effective", "exit", "empty")
+_CHANGES = [*_PROCESS_FIELDS, *_UNIT_FIELDS, "lost", "cancelled"]
 _INVOCATION = "d" * 32
 _SNAPSHOT = (
     f"MainPID=123\nInvocationID={_INVOCATION}"
@@ -73,8 +76,41 @@ def _reap(child: BaseProcess) -> None:
     child.close()
 
 
+def _exchange(connection: socket.socket, pid: int, change: str) -> None:
+    """Send a single correct or deliberately mismatched probe frame."""
+    worker._peer(connection, pid)
+    if change != "peer":
+        worker._expect(connection, _TICKET.message("ready", pid))
+        payload = _TICKET.message("release", pid)
+        match change:
+            case "closed":
+                connection.shutdown(socket.SHUT_WR)
+            case "truncated":
+                connection.sendall(payload[:-1])
+            case "extra":
+                connection.sendall(payload + b"x" * 1024)
+            case "replay":
+                connection.sendall(_TICKET.message("ready", pid))
+            case "intent":
+                connection.sendall(payload.replace(b"c" * 64, b"e" * 64))
+            case _:
+                worker._send(connection, payload)
+                worker._expect(connection, _TICKET.message("observed", pid))
+    assert not connection.recv(1), "unexpected response"
+
+
+def _depart(address: bytes, pid: int) -> None:
+    """Exit the controller process with a ready peer but no release packet."""
+    with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as channel:
+        channel.connect(address)
+        worker._peer(channel, pid)
+        worker._expect(channel, _TICKET.message("ready", pid))
+        os._exit(11)
+
+
 @pytest.mark.parametrize(
-    "change", ["none", "peer", "closed", "truncated", "extra", "replay", "wrong-intent"]
+    "change",
+    ["none", "peer", "closed", "truncated", "extra", "replay", "intent", "death"],
 )
 def test_channel(change: str) -> None:
     """A fresh connection identifies the actual child, unlike a pre-fork pair."""
@@ -85,7 +121,7 @@ def test_channel(change: str) -> None:
         server.settimeout(15)
         controller = os.getpid() if change != "peer" else 1
         child = multiprocessing.get_context("spawn").Process(
-            target=_client, args=(address, controller)
+            target=_depart if change == "death" else _client, args=(address, controller)
         )
         child.start()
         try:
@@ -93,25 +129,11 @@ def test_channel(change: str) -> None:
             with connection:
                 pid = child.pid
                 assert pid is not None, "no worker"
-                worker._peer(connection, pid)
-                if change != "peer":
-                    worker._expect(connection, _TICKET.message("ready", pid))
-                    payload = _TICKET.message("release", pid)
-                    match change:
-                        case "closed":
-                            connection.shutdown(socket.SHUT_WR)
-                        case "truncated":
-                            connection.sendall(payload[:-1])
-                        case "extra":
-                            connection.sendall(payload + b"x" * 1024)
-                        case "replay":
-                            connection.sendall(_TICKET.message("ready", pid))
-                        case "wrong-intent":
-                            connection.sendall(payload.replace(b"c" * 64, b"e" * 64))
-                        case _:
-                            worker._send(connection, payload)
-                            worker._expect(connection, _TICKET.message("observed", pid))
-                assert not connection.recv(1), "unexpected response"
+                if change == "death":
+                    with pytest.raises(ValueError, match="wrong pilot packet"):
+                        worker.probe(connection, pid, _TICKET)
+                else:
+                    _exchange(connection, pid, change)
             child.join(10)
             expected = 0 if change == "none" else 11
             assert child.exitcode == expected, "wrong worker outcome"
@@ -179,21 +201,7 @@ def test_admission_spent(
         assert chain.held.pending() == (chain.attempt,), "lost uncertain creation"
 
 
-@pytest.mark.parametrize(
-    "change",
-    [
-        "pid",
-        "uid",
-        "start_ticks",
-        "cgroup",
-        "InvocationID",
-        "MainPID",
-        "directory",
-        "effective",
-        "exit",
-        "empty",
-    ],
-)
+@pytest.mark.parametrize("change", _CHANGES)
 def test_recheck(tmp_path: Path, change: str) -> None:
     """Every fresh observation must still agree with the original binding."""
     values = fixture.properties(_SNAPSHOT)
@@ -204,11 +212,8 @@ def test_recheck(tmp_path: Path, change: str) -> None:
         "cgroup": "/fixture",
         "unit": values,
     }
-    scope = {
-        "path": str(tmp_path),
-        "device": tmp_path.stat().st_dev,
-        "inode": tmp_path.stat().st_ino,
-    }
+    info = tmp_path.stat()
+    scope = {"path": str(tmp_path), "device": info.st_dev, "inode": info.st_ino}
     with (
         contextlib.ExitStack() as stack,
         mock.patch.object(fixture, "_process", return_value=(12, process)) as inspect,
@@ -233,6 +238,10 @@ def test_recheck(tmp_path: Path, change: str) -> None:
                 applied.return_value = {"pids.max": "300"}
             case "exit":
                 poll.return_value = True
+            case "lost":
+                original.boundaries = ()
+            case "cancelled":
+                original.cancelled = True
             case "empty":
                 population.return_value = ScopePopulation.EMPTY
             case _:
@@ -256,11 +265,8 @@ def _bind(
     snapshot = _SNAPSHOT.replace("/fixture", membership).replace(
         "MainPID=123", f"MainPID={pid}"
     )
-    scope = {
-        "path": str(root),
-        "device": root.stat().st_dev,
-        "inode": root.stat().st_ino,
-    }
+    info = root.stat()
+    scope = {"path": str(root), "device": info.st_dev, "inode": info.st_ino}
     stack.enter_context(mock.patch.object(fixture, "_scope", return_value=(17, scope)))
     population = stack.enter_context(
         mock.patch.object(

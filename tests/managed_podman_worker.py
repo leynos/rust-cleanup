@@ -188,6 +188,7 @@ class Worker:
             _, live = fixture._process(temporary, values, os.geteuid())
             for key in ("pid", "start_ticks", "uid", "cgroup"):
                 require(live[key] == self.process[key], "different pilot worker")
+        require(self.boundaries, "missing pilot boundary")
         for events, scope in self.boundaries:
             fixture._same_scope(scope)
             require(
@@ -199,6 +200,7 @@ class Worker:
                 "changed worker limits",
             )
         require(not fixture._poll(self.pidfd), "pilot worker already exited")
+        require(not self.cancelled, "cancelled pilot worker")
 
     def release(self, channel: socket.socket, operation: Admission) -> None:
         """Consume this attempt even if observation is lost after packet delivery."""

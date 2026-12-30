@@ -38,7 +38,7 @@ provenance or observation as pending.
   substituted same-content files, altered defaults, stale leases, malformed
   input and a refused second session. Confirm refusal leaves initial authority
   unspent before admission. Commit this checkpoint before wiring the worker.
-- [ ] EP-S2. Reconcile the prior command, capacity, scope and lifetime helpers.
+- [x] EP-S2. Reconcile the prior command, capacity, scope and lifetime helpers.
   Bind the supervised release protocol, cancellation and original handles.
   Require a fixed harmless worker for process tests. Exercise controller death
   before release, cancellation after release, wrong intent, absent or changed
@@ -93,3 +93,25 @@ passed because the final check still blocked publication. The regression now
 requires the child to refuse before acknowledging release and independently
 rejects a successful release with stale evidence. A cancelled child may exit
 and leave empty boundaries, but still cannot publish a successful observation.
+
+## Worker evidence
+
+At `c32f12ec` all seven local gates passed with 4552 tests, 810 skips, 16
+snapshots and 241 warnings. Seven private changes failed between passing
+controls. The tests detected an omitted live check, ignored source, wrong peer,
+unobserved creation, accepted cancellation, lost boundary and an unchecked
+second boundary. The follow-up also exercises controller death. A real child
+receives the exact ready packet, exits with its descriptor open and sends no
+release. The probe must reject the resulting end of stream.
+
+The process and peer checks use Linux children and actual process handles. Unit
+and population observations remain synthetic. No worker can dispatch a command.
+Native Podman transport, independent inspection of the engine and installed
+service acceptance remain separate work. Preserve the closed CLI.
+
+Two additional controls failed on the earlier final recheck. A missing boundary
+made the population loop empty. A cancellation observed during the handshake
+was checked only at entry. Require a nonempty boundary set before inspection
+and check cancellation again after the final live poll. Only the controller may
+release the worker. This test does not close races with an external change
+after the last observation.
