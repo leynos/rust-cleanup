@@ -77,3 +77,23 @@ disk results. Interrupt the next call after the first returned for a one-member
 prefix. These three composed controls, the actual guards, usage loss and
 membership receipts await the integrated predecessor. Independent source
 controls may use deterministic dispatch and synthetic records only.
+
+## EP-R4. Dispatch at the batch limit
+
+Review 8215851068 on the parent and the reporting assessment distinguish a
+single outer refusal from 512 real attempts. A stage pair belongs to the
+filesystem, independent of its count of attempted positions. The current
+outer-refusal control establishes no successful deletion.
+
+- [ ] Add one parameterized command test in test_group_events for one and
+  512 eligible profiles. Use the existing fresh fixture, real registry, stopped
+  clock, recording sink and normal sweep. Require one inventory and one
+  deletion pair, exactly the independently expected completed identities,
+  aggregate member totals and actual absence of every output and fingerprint.
+  Keep existing detector events out of the pair count. No slow-path timing
+  claim follows from the stopped clock.
+- [ ] Require a private premature batch cut to fail only the large case.
+  Keep before and restored runs. Repeat focused event tests, CodeScene and the
+  ordered seven gates. Carry the PR130 receipt correction once published and
+  check unchanged exceptional accounting. Keep the additional test under 60
+  lines. No change to runtime limits or event vocabulary is authorized.
