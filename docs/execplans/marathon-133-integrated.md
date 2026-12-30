@@ -44,3 +44,16 @@ per module. Review any expansion.
   limits. Record bounded results, hosted checks and review against the exact
   candidate. Test the installed matrix separately in PR134. Keep the slow group
   decision and managed writer acceptance open.
+
+## Review 8208408226
+
+Retain all original age, consent, state, preview and isolation fault families
+as well as the four directed review repairs. Whole cutoffs are strict. Group
+age includes the exact day boundary. Derive entry and commit eligibility from
+the independent turn inputs. Check actual getters, leases and outcomes against
+them. A normal group ending in an unreadable measurement leaves its previous
+key alone, including when absent, prevents a later eligible operation, warns
+once and allows an independent sibling to proceed. Expect status zero absent
+another failure. Add a pre-entry refusal and keep the guard timing controls in
+PR130. Clarify the unknown-usage paragraph in design section 11.5. Only a
+measured pressure or critical plan can leave recovery unresolved.
