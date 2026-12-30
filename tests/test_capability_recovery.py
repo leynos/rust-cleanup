@@ -1,4 +1,12 @@
-"""Challenge failed-start recovery without invoking any host commands."""
+"""Challenge failed-start recovery without invoking any host commands.
+
+The copied CLI fixture uses the active interpreter and traps external
+operations. test_actual_capability_cli_keeps_refusals_public checks the
+diagnostic and retired entry points under both project and coverage Python.
+test_copied_cli_rejects_a_mismatched_interpreter checks that the real
+installed command still enforces its interpreter guard. Neither test grants
+permission to start a service.
+"""
 
 import asyncio
 import json
