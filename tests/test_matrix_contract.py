@@ -33,7 +33,7 @@ def test_small_model_has_no_uncertified_exclusions() -> None:
         if projected:
             actual.update(pairs(projected))
     expected = {p for p, reason in universe(spec, execution=True).items() if not reason}
-    assert len(expected) == 329, "unexpected number of boundary cases"
+    assert len(expected) == 330, "unexpected number of boundary cases"
     assert actual == expected, (expected - actual, actual - expected)
 
 
@@ -45,8 +45,8 @@ def test_matrix_covers_the_reviewed_contract() -> None:
     assert (len(ROWS), setup["raw"], setup["witnessed"]) == (101, 656, 656), setup
     assert (trace["raw"], trace["witnessed"], trace["unique_witnesses"]) == (
         1311,
-        1053,
-        325,
+        1054,
+        324,
     ), trace
     assert trace["exclusions"]["one group after whole"] == 6, trace["exclusions"]
 

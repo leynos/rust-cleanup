@@ -71,11 +71,7 @@ def test_failed_record_sync_never_returns_admission_authority(
                 else [path]
             )
             opened = os.fstat(descriptor)
-            if any(
-                (opened.st_dev, opened.st_ino)
-                == (item.stat().st_dev, item.stat().st_ino)
-                for item in selected
-            ):
+            if any(os.path.samestat(opened, item.stat()) for item in selected):
                 message = "injected record sync failure"
                 raise OSError(message)
             actual(descriptor)

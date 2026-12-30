@@ -875,3 +875,13 @@ the second. Both controls failed before repair. Revalidate the complete bounded
 inventory at confirmation, allowing other pending attempts in any order. Check
 both the absent write and the absent confirmation. The intact fixture must
 still confirm both attempts in reverse order. No physical claim follows.
+
+### Journal integration after EP-J3
+
+Join PR148 at 8a996ab94302eff656a886aace2e75795193f94f after its three hosted
+passes. Combine the exact-prefix property and the incoming normal selection
+property. Count the 127 actual entries independently of either old heading and
+run the inventory equality test. The recovery assertion uses the predecessor's
+single stat comparison. Repeat the private journal and phase tests, CodeScene
+against PR148 and all seven gates. No engine, account or service is involved.
+Keep physical acceptance in EP-R3.

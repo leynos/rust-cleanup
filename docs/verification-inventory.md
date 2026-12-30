@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 125 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 127 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -144,6 +144,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `group_recovery`: `sizes_cannot_change_the_measured_prefix`                                           | Ordered attempts and stop reasons follow the same readings under two output sizes                                   | One filesystem, at most one whole target and eight groups, scripted failures                                           |
 | `group_batch`: `busy_profiles_are_tried_only_once`                                                    | Each busy target and profile pair reaches its guard once, with all dispositions in plan order                       | More than 24 positions, actual lock contention                                                                         |
 | `group_survival_properties`: `only_the_units_own_names_ever_go`                                       | With two outputs optionally linked and an optional external alias, only a quiet unit loses its own names            | Changes during removal; over three neighbours; three profiles; other devices; kinds Cargo writes                       |
+| `normal_selection_history`: `whole_invalidation_never_admits_a_descendant_or_sibling`                 | The frozen whole-unit veto survives late activity and the independent group is removed                              | More than four shared units, real writer timing                                                                        |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a

@@ -196,6 +196,20 @@ def test_capability_workflow_routes_away_from_native_steps() -> None:
     path = Path(__file__).parents[1] / identity.WORKFLOW
     data = yaml.safe_load(path.read_text(encoding="utf-8"))
     job = data["jobs"]["installed-recovery"]
+    triggers = data[True]  # PyYAML parses the unquoted workflow key "on" as true.
+    assert "labeled" in triggers["pull_request"]["types"], "label trigger lost"
+    mode = triggers["workflow_dispatch"]["inputs"]["mode"]
+    assert mode["default"] == "unmanaged", mode
+    assert mode["options"] == ["unmanaged", "capability"], mode
+    assert job["if"] == (
+        "github.event.action != 'labeled' || "
+        "github.event.label.name == 'qualification:capability-only'"
+    ), "unexpected label gate"
+    assert job["env"]["QUALIFICATION_MODE"] == (
+        "${{ (contains(github.event.pull_request.labels.*.name, "
+        "'qualification:capability-only') "
+        "|| inputs.mode == 'capability') && 'capability' || 'unmanaged' }}"
+    ), "manual and label routes must select the same refusal"
     steps = {step["name"]: step for step in job["steps"] if "name" in step}
     assert job["runs-on"] == "ubuntu-24.04", "capability needs the declared fresh VM"
     for name in ("Provision exact toolchains", "Qualify installed candidate serially"):

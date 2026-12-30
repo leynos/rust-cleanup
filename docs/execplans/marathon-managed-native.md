@@ -2,27 +2,26 @@
 
 ## Purpose and bounded scope
 
-This PR delivers the compiler-free hosted capability slice needed before the
-managed installed-Cargo boundary for roadmap 3.2.3 and 4.2.2. An explicitly
-selected ordinary hosted VM must create a fresh private account, observe a
-harmless private user service, and prove original process and held-scope
-retirement. Independent downloaded packet verification is mandatory. The
-product runtime and every unmanaged installed-Cargo assertion stay unchanged.
+The source foundation for roadmap 3.2.3 and 4.2.2 keeps direct host execution
+and publication disabled. Physical account and service acceptance requires an
+independently verified private Podman container and retirement of the original
+process and scope. That successor work remains open.
 
-The immediate predecessor is #144 at
-`ab4b1c6a390bf8a90544476252335eb63cc439a5`; #137 at
-`9104affb76cd22fb404829be2597377175b285da` is an additional prerequisite. Both
-histories were joined without rewriting them. Joined product runtime is
-`05b0a4ef6abff49b833728ff6b93402a105cdc8f`. The original proposal and
-subsequent review revisions below are retained as the decision history. Current
-commands, controls and physical obligations are in the M1a sections at the end.
+The current predecessor is #144 at `6381decda2742dc64485461e97c78e93dd499979`.
+Prerequisite #137 at `23fc046352721a39e98ea5eeb6ae0cff50ee29cf` supplies
+runtime tree `07094e501be1c5ca837c765c8a7590ccde274c22`. The earlier pair
+`ab4b1c6a390bf8a90544476252335eb63cc439a5` and
+`9104affb76cd22fb404829be2597377175b285da` supplied historical tree
+`05b0a4ef6abff49b833728ff6b93402a105cdc8f`. Earlier commands and receipts below
+describe their own revisions. See the closing M1a sections for current controls
+and outstanding physical obligations.
 
 M1b's SDK observation, peer/request binding and complete-boundary design, then
 M2's managed native Cargo witness, belong to successor PRs. They remain
-required, incomplete work. This scope split makes the completed capability
-slice independently reviewable; it neither completes roadmap 3.2.3/4.2.2 nor
-waives any native, concurrency, scale, default-on or systemd gate. No managed
-compiler runs in this PR. It does not enable defaults or deploy a service.
+required, incomplete work. The source foundation leaves roadmap 3.2.3 and 4.2.2
+open, including native, concurrency and scale checks. Default operation and
+systemd acceptance remain separate. No managed compiler runs in this PR. It
+does not enable defaults or deploy a service.
 
 ## Progress
 
@@ -1505,3 +1504,115 @@ Keep this parent draft and M1a physical acceptance open.
 Revision 2026-12-29: record the adopted active-parent refusal, exact scope,
 full local gates and two non-vacuous controls. No container work executes until
 both active heads carry the guarded source.
+
+## Join the guarded parent to current roots and installed recovery
+
+Under the owner's continuation authority, start from PR142 at
+`b1b0f7e8a72b52982159a0450d92219443812330`. Revision M1a.6 and the
+active-parent deactivation supersede historical hosting instructions. Preserve
+the mandatory refusal for both workflow and task entry. No local or hosted
+account, service, engine, compiler or managed workload is authorized by this
+integration. The ordinary installed test job remains separate.
+
+- [ ] EP-J1. Challenge the rehearsal. Joining PR144 first conflicts in
+  leftovers between strict path resolution and the shared lease decision. Join
+  prerequisite PR137 at `23fc046352721a39e98ea5eeb6ae0cff50ee29cf` first. Its
+  runtime already composes those changes. Require identical runtime trees.
+  Resolve only the index, generated inventory and independent duplication
+  entries. Retain the precise import families and verify actual discovery. Then
+  merge the current PR144 receipt head containing
+  `77d860b8f9886634f545ceefd99af859f4bdfe07`. Preserve both histories, both
+  workflows and the independent evidence boundaries. Reconsider any further
+  conflict before proceeding.
+- [ ] EP-J2. Compare package sources with PR137, installed tests and workflow
+  with PR144 and the retired route with the starting head. Require unchanged
+  refusal even with the historical switches. In leased Git exports exercise the
+  existing negative controls by changing inert test inputs or asserted
+  expectations only. Never re-enable a host route. Restore exact bytes. Rerun
+  path replacement and uncertain lease controls. A missing check blocks the
+  corresponding claim.
+- [ ] EP-J3. Run formatting, CodeScene on staged and predecessor differences,
+  make check-fmt, typecheck, lint, test with two workers and the shared lock,
+  audit, markdownlint and nixie. Record the joined revision, hosted results and
+  review. Keep M1a open. A green ordinary wheel or a successful refusal cannot
+  establish physical acceptance. Respect host capacity and preserve the prior
+  receipts on failure.
+
+These milestones add no new runtime abstraction. The existing path and lease
+checks are both necessary. The same leftover path may change between discovery
+and use, and an unchanged path does not imply custody. The runtime tree
+comparison rules out a merge resolution that silently discards either check.
+
+### Review 8213738276 and corrected join rules
+
+The two inputs are PR137 at the full revision above and PR144 at
+`6381decda2742dc64485461e97c78e93dd499979`. Check the remote heads immediately
+before joining. Record all parents and ancestry. The rehearsal resolved three
+content conflicts and discovery passed with 125 generated functions. It was
+unwound before the reviewed join. After both integrations require runtime tree
+`07094e501be1c5ca837c765c8a7590ccde274c22`. The installed receipt for 77d860b8
+covers the different runtime tree `1366df2d914ccc867d1533427921a9fac0f8e7ab`
+only.
+
+The comparison with PR144 is semantic for the shared workflow and four existing
+helper changes. Preserve the guarded workflow at b1b0f7e8, including manual and
+label selection, visible refusal and unmanaged job routing. Retain the observer
+requirement in installed_capture, packet boundaries in installed_lane_evidence,
+separate capability dispatch in installed_qualification and the test helper in
+installed_stubs. Check all other installed harness sources against PR144. The
+owner's assignment authorizes the ordinary isolated hosted Cargo workflow on
+milestone pushes. It does not authorize the retired host route or any
+equivalent on this host. No local compiler or manager will run for this join.
+
+Require direct execute and publish refusal before survey or construction, both
+CLI phases, default-denied commands and fresh-process coverage. Injected ports
+in test code are trusted. Check an unchanged guarded workflow against both
+selection routes. For leftovers require correct reasons and no deletion on
+changed or redirected paths, busy, fenced and unknown status or acquired status
+without a holder. Exercise the original busy lock replacement controls and
+actual positive cleanup in a private fixture. Add missing test cases without
+changing the runtime. Keep the original deactivation scope limit and allow up
+to 100 new test lines for this integration.
+
+### Joined control results
+
+Both remote inputs matched the pins before each merge. The first join
+`522a148ac8dbc0a8235e577218c15b49bf8d3a75` has parents
+`7608a173a8e455db3444d0a6abd8e6d11028e649` and the named PR137 commit.
+Formatting and seven checks passed with 4629 passes, 815 skips and thirteen
+snapshots. Two staged findings matched the exact group attempt and mixed
+history files from PR137. Against that parent CodeScene checked 64 files and
+reported no findings.
+
+The next join takes the first join and the named PR144 receipt as parents. The
+runtime matches PR137 again. After preserving existing entries the only index
+addition is the installed receipt link. Discovery confirms 125 generated
+functions. The workflow and installed helpers match the guarded parent. Neither
+join enables host execution. The six new leftover refusal cases check both
+status and absence of deletion calls. The real acquisition tests change the
+inode or redirect the parent to the original inode under the lease.
+
+The 46 focused tests include direct and CLI refusals, default denial, a fresh
+interpreter, the workflow selection contract and the leftover suites. The six
+live lock cases and property discovery passed in a separate export. Changing
+the manual selector or the label in an inert workflow copy failed the
+corresponding assertion between passing original and restored controls. The
+workflow bytes matched after restoration. No changed workflow was run. Keep the
+hosted workload, source comparison and actual managed qualification as separate
+outcomes.
+
+### Reviewed source join and hosted failures
+
+Review 8214532054 identified stale opening identities. The joined head abe1a346
+passed all seven local checks with 4658 tests, 786 skips and thirteen
+snapshots. Hosted Act, sweep and mount jobs passed. Run 52708597410 selected
+the legacy capability-only label, refused the host route with status 3 and
+produced no packet. Preserve that refusal. Retire the job selector on this PR
+to exercise ordinary installed recovery on the next implementation milestone.
+This cannot qualify a service.
+
+CI 52708597382 failed three command assertions under the coverage interpreter.
+The active repair is #149. Carry this revision into that successor for
+qualification against the exact parent, preserving the interpreter guard, host
+refusal and isolated command execution. Require successful hosted coverage and
+separate installed evidence before crediting either result.

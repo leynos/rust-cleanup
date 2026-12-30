@@ -24,7 +24,7 @@ pytestmark = pytest.mark.usefixtures("isolate_xdg")
 
 
 def _subject(lab: Lab, key: str) -> Subject:
-    """Plant a named pressure or critical interaction.
+    """Plant a named interaction with a post-removal observation.
 
     Returns
     -------
@@ -41,7 +41,9 @@ def _subject(lab: Lab, key: str) -> Subject:
         ("whole", "74593d88e123"),
         ("group", "74593d88e123"),
         ("whole", "d5d30d134189"),
-        ("group", "1798b9a1a0e6"),
+        ("group", "7027e27f4d5e"),
+        ("group", "929383be3c76"),
+        ("group", "c87bf93cb19a"),
     ],
 )
 def test_premature_read(
@@ -71,9 +73,10 @@ def test_premature_read(
             _getter: UsageGetter,
             *,
             warn: cabc.Callable[[str], None],
+            after_group: bool = False,
         ) -> None:
             """Return the same value without asking the real meter again."""
-            refresh_usage(current, cached, warn=warn)
+            refresh_usage(current, cached, warn=warn, after_group=after_group)
 
         module = reclamation if stage == "whole" else group_execution
         monkeypatch.setattr(module, "refresh_usage", replay)
@@ -86,7 +89,7 @@ def test_premature_read(
             probe.execute()
     cached.assert_called_once_with(tmp_path / "a")
     assert [v for _, v in subject.lab.history.reads] == list(subject.clocks()), stage
-    assert subject.lab.result.unresolved_pressure, stage
+    assert subject.lab.result.unresolved_pressure == (subject.mode != "normal"), stage
     subject.check_disk()
 
 
@@ -102,3 +105,20 @@ def test_wider_selection(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> 
     assert not subject.outside.exists(), "the widened root must expose the stale target"
     with pytest.raises(AssertionError, match="outside scan roots"):
         subject.check_disk()
+
+
+@pytest.mark.parametrize("removal", ["success", "refusal", "partial"])
+def test_normal_group_loss_after_entry(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], removal: str
+) -> None:
+    """Each normal removal path can lose its observation without status 3."""
+    subject = _subject(Lab(tmp_path, capsys), "c87bf93cb19a")
+    subject.trace["removal"] = removal
+    with contextlib.ExitStack() as release:
+        probe = Probe(subject, release)
+        assert probe.execute() == 0, probe.seen
+    assert probe.seen == subject.trace, probe.seen
+    assert subject.lab.errors.count("filesystem usage is unavailable") == 1, (
+        subject.lab.errors
+    )
+    subject.check_disk()

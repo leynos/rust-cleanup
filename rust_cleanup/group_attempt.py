@@ -15,9 +15,10 @@ runs its build script from ``debug`` while it writes ``<triple>/debug``.
 A target exchanged between the first questions and the guard is left to the
 second listing, which compares every member's device and inode.
 
-A group can be ``preserved`` with ``removal-failed``: the remover raised before
-anything had gone. Locks that cannot be read are not known to be held, so they
-count as changed. A remover that could not read something is refused like any
+A group can be ``preserved`` with ``removal-failed`` on ordinary refusal before
+anything went. An exception after remover entry instead gives ``failed`` even
+with no confirmed members. Locks that cannot be read are not known to be held,
+so they count as changed. A remover that could not read something is refused like any
 other: the second listing tells the group's trouble from the profile's, so that
 a group with more directories than the process may open does not keep its
 profile from ever being cleaned.
@@ -31,7 +32,6 @@ import typing as typ
 
 from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup import atime_mounts
-from rust_cleanup.anchored import entry_gone
 from rust_cleanup.artefact_vocabulary import GroupState, PreservationReason
 from rust_cleanup.diagnostics import PROTECT_MOUNT_POINT
 from rust_cleanup.group_relisting import revalidate
@@ -222,11 +222,19 @@ def _checked(
     return checked
 
 
+@dataclasses.dataclass(slots=True)
+class _Progress:
+    """Keep remover entry visible through guard release, even after a pop."""
+
+    completed: list[PurePosixPath] = dataclasses.field(default_factory=list)
+    entered_remover: bool = False
+
+
 def _attempted(
     planned: contracts.GroupDisposition,
     identity: FileIdentity,
     ports: AttemptPorts,
-    completed: list[PurePosixPath],
+    progress: _Progress,
 ) -> Attempt:
     """Run the checks in order and, if all pass, the removal.
 
@@ -236,15 +244,17 @@ def _attempted(
         The record and what it stops.
     """
     group = planned.group
+    completed = progress.completed
     reason = _target_reason(group, identity, ports)
     if reason is not None:
         return Attempt(_left(planned, reason, completed), Stops.TARGET)
-    with ports.guard(group.target, group.profile) as outcome:
+    with _guarded(ports.guard(group.target, group.profile)) as outcome:
         if outcome.held is None:
             return Attempt(_left(planned, outcome.reason, completed), Stops.PROFILE)
         checked = _checked(planned, outcome.held, ports)
         if isinstance(checked, _Kept):
             return Attempt(_left(planned, checked.reason, completed), checked.stops)
+        progress.entered_remover = True
         reason = ports.remove(checked, completed)
         # Refused with nothing gone, the locks held and the group still listing
         # as checked: the trouble is the group's own, and the next may go.
@@ -254,6 +264,54 @@ def _attempted(
             alone = not isinstance(again, PreservationReason)
     stops = Stops.NOTHING if alone else Stops.PROFILE
     return Attempt(_left(planned, reason, completed), stops)
+
+
+@contextlib.contextmanager
+def preserve_primary(
+    primary: BaseException | None, operation: str
+) -> cabc.Generator[None]:
+    """Keep the initiating exception visible across secondary cleanup.
+
+    For example, a release failure alone propagates. During cancellation
+    only its type and operation are added to the original exception.
+
+    Yields
+    ------
+    None
+        One cleanup or reporting action.
+    """
+    try:
+        yield
+    except BaseException as secondary:
+        if primary is None:
+            raise
+        primary.add_note(f"{operation} also failed ({type(secondary).__name__})")
+
+
+@contextlib.contextmanager
+def _guarded(
+    guard: contextlib.AbstractContextManager[GuardOutcome],
+) -> cabc.Generator[GuardOutcome]:
+    """Preserve a failed operation even when the profile exit also fails.
+
+    For example, a release error after an interrupted unlink must not turn
+    the cancellation into an ordinary removal error.
+
+    Yields
+    ------
+    GuardOutcome
+        The original acquisition result.
+    """
+    with contextlib.ExitStack() as exits:
+        outcome = exits.enter_context(guard)
+        try:
+            yield outcome
+        except BaseException as primary:
+            # Deliver the actual exception to the guard. ExitStack consumes
+            # its callbacks even on failure, so the outer exit cannot retry.
+            with preserve_primary(primary, "Profile guard release"):
+                exits.__exit__(type(primary), primary, primary.__traceback__)
+            raise
 
 
 def attempt_group(
@@ -290,19 +348,28 @@ def attempt_group(
     if planned.state is not GroupState.PLANNED:
         msg = f"only a planned group is attempted, not a {planned.state} one"
         raise ValueError(msg)
-    completed: list[PurePosixPath] = []
+    progress = _Progress()
     try:
-        attempt = _attempted(planned, identity, ports, completed)
+        attempt = _attempted(planned, identity, ports, progress)
     except BaseException as error:
-        # The last name may be listed and not removed: record it only if gone.
-        if completed and not entry_gone(planned.group.target, completed[-1]):
-            completed.pop()
+        # The original parent handles have closed. A fresh lookup cannot tell
+        # whether the final unlink ran or the parent simply moved.
+        if progress.completed:
+            progress.completed.pop()
         reason = PreservationReason.REMOVAL_FAILED
         if isinstance(error, KeyboardInterrupt):
             reason = PreservationReason.CANCELLED
-        # Recording can trigger a usage read. Keep the original interruption.
-        with contextlib.suppress(BaseException):
-            ports.record(_left(planned, reason, completed))
+        state = GroupState.FAILED if progress.entered_remover else GroupState.PRESERVED
+        with preserve_primary(error, "Group recording"):
+            ports.record(
+                contracts.GroupDisposition(
+                    planned.group,
+                    state,
+                    reason,
+                    tuple(progress.completed),
+                    planned.estimated_bytes,
+                )
+            )
         raise
     ports.record(attempt.record)
     return attempt

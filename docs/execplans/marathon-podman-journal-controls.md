@@ -96,7 +96,7 @@ standing owner authorization.
 - [x] 2026-12-29: EP-J1 checkpoints and challenge 8189567204 reconciled.
 - [x] 2026-12-29: EP-J2 controls implemented; five fault/restoration histories
   match final bytes and all seven integrated local gates pass.
-- [ ] Inspect current integrated hosted checks and whole-plan assessment.
+- [x] Inspect current integrated hosted checks and whole-plan assessment.
 
 ## Risks
 
@@ -258,3 +258,59 @@ that comparison. CodeScene and exact-head hosted results are checked separately
 at publication. The source and control records live in the leased
 marathon-qualified-dec29 evidence area, with original receipts preserved in
 guard-review-dec29.
+
+## EP-J3. Requalify the journal tests after coverage integration
+
+At b0955d4e4844cdeb9ebde76071866bb135a84095 on PR146 revision 63de0827, CI
+52580230546, Act 52580230538 and installed recovery 52580230682 passed.
+Assessment 8195135155 identified no further EP-J1 or EP-J2 gap. It did not
+independently repeat the mutations. The requested pre-merge checks were
+unavailable in 8195305781. Preserve the previous authority boundary.
+
+- [ ] Join the published PR146 successor containing PR149 at 7f5f9088.
+  Compare both owned test modules byte for byte with b0955d4e. Compare journal,
+  contract and serializer with the parent and with 63de0827. Reconsider the
+  failure schedule if any executable input differs. Preserve the predecessor's
+  generated inventory and interpreter repair.
+- [ ] Run the journal and recovery cases, refusal CLI and inventory check.
+  Retain the five private controls as historical observations only. Require the
+  original refusal on simulated failed synchronization, including the cached
+  restart, plus the successful confirmation control. Repeat CodeScene, the
+  ordered seven local gates, hosted checks and whole-plan assessment. Keep the
+  shared lock for full tests. No command here may create accounts, control
+  services or touch a shared engine. Leave PR147 separate.
+
+### EP-J3a. Shorten the descriptor comparison before the join
+
+The first rehearsal preserved both test modules exactly and passed 68 focused
+cases. The actual PR difference against 6e46d85a failed CodeScene. The
+synchronization test reached the 70-line threshold. Before joining, replace the
+repeated device and inode reads with os.path.samestat on the descriptor and a
+single stat of each named item. These private files are stable during the
+injected callback. The standard predicate compares the same pair and does not
+change the set of injection sites. Keep this a separate test-only refactor.
+Exercise all synchronization partitions and repeat the seven gates. For EP-J3
+compare against this corrected revision and verify that the only change since
+b0955d4e in either test module is this comparison. No production change or
+additional helper is needed.
+
+### EP-J3 dependency reconciliation
+
+Review 8215792920 requested a check of the changed dependencies. The incoming
+PR146 at 6e46d85a22539128c8a412720652096624f40dbf includes 7f5f9088. Compared
+with 63de0827, the journal, contract, serializer, installation helpers, lease
+lock, bounded reads, errors and durability code match. Both owned test modules
+match dcd31348. The reclaim module adds a diagnostic mapping and imports its
+reason constants. The syntax tree of LeaseStatus is unchanged and the journal
+uses only its ACQUIRED member. The parsed project configuration differs only in
+duplication exceptions. The lockfile matches. These changes do not alter the
+synchronization schedule. Repeat the original positive and refusal tests. The
+historical mutation results stand separately.
+
+Before integration, dcd31348 passed all seven local gates with 4,445 passing
+tests, 781 skipped and 16 snapshots.
+
+The joined tree passed the input comparison and all 68 focused cases. CodeScene
+found no issues against PR146. All seven gates passed with 4,700 passes, 786
+skips and 16 snapshots. These are source and journal tests. No managed pilot or
+service ran.
