@@ -12,6 +12,7 @@ import managed_podman_worker as worker
 import pytest
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     import contextlib
     from multiprocessing.process import BaseProcess
 
@@ -172,7 +173,11 @@ def test_exit_after_send() -> None:
 
 
 def connect_probe(
-    stack: contextlib.ExitStack, ticket: worker.Ticket, condition: str
+    stack: contextlib.ExitStack,
+    ticket: worker.Ticket,
+    condition: str,
+    *,
+    client: cabc.Callable[..., None] = _client,
 ) -> tuple[socket.socket, BaseProcess]:
     """Start a scoped local worker with a single connected endpoint.
 
@@ -187,7 +192,7 @@ def connect_probe(
     server.listen(1)
     server.settimeout(15)
     child = multiprocessing.get_context("spawn").Process(
-        target=_client,
+        target=client,
         args=(address, os.getpid(), ticket),
         kwargs={"condition": condition},
     )

@@ -5,6 +5,7 @@ module can write a journal, grant a lease, start an engine or recover a case.
 """
 
 import dataclasses
+import hashlib
 import json
 import socket
 
@@ -15,8 +16,14 @@ import managed_podman_worker as worker
 from installed_contract import require
 
 
-def _reply(channel: socket.socket, pid: int, value: object) -> None:
-    """Reject a second packet, including an empty one before a later reply."""
+def _reply(channel: socket.socket, pid: int, value: object) -> str:
+    """Reject a second packet, including an empty one before a later reply.
+
+    Returns
+    -------
+    str
+        Digest of the exact bytes compared on this connection.
+    """
     worker._peer(channel, pid)
     expected = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
     require(len(expected) <= worker._MAX_PACKET, "oversized pilot reply")
@@ -26,6 +33,7 @@ def _reply(channel: socket.socket, pid: int, value: object) -> None:
     channel.setsockopt(socket.SOL_SOCKET, socket.SO_PASSCRED, 1)
     data, control, flags, _ = channel.recvmsg(1)
     require(not (data or control or flags), "trailing pilot reply")
+    return hashlib.sha256(expected).hexdigest()
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -193,12 +201,17 @@ class Phase:
     ticket: worker.Ticket
     previous: str
 
-    def compare(self, channel: socket.socket, pid: int, facts: dict) -> None:
+    def compare(self, channel: socket.socket, pid: int, facts: dict) -> str:
         """Check a fresh report against controller-owned expectations.
 
         For example, a valid phase with an earlier receipt cannot be replayed.
         Only the supervised composition establishes the source of these facts.
+
+        Returns
+        -------
+        str
+            Digest of the complete matching report.
         """
         require(contract._hex(self.previous, 64), "invalid previous receipt")
         binding = json.loads(self.ticket.message("facts", pid))
-        _reply(channel, pid, [binding, self.previous, facts])
+        return _reply(channel, pid, [binding, self.previous, facts])

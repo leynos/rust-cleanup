@@ -174,3 +174,20 @@ earlier set and inspection worker after the absence response. Challenge delayed
 population, cancellation, missing original handles and a reused invocation. No
 retirement generation may be written even by a passing synthetic run. The host
 engine and actual work creators remain unqualified.
+
+## Connected reporting controls
+
+Extend the existing test connection factory to accept the reporting test
+client. The child runs the existing probe on a duplicate and then sends the
+report. The controller keeps its own duplicate and compares the report after
+the worker release consumes the original endpoint. This ties it to the same
+connection even when the child exits before comparison. Use a bounded pidfd
+poll and a non-reaping wait on that same original direct child.
+
+An early swallowed-error test failed only because the child had not yet exited.
+Waiting for the actual successful exit exposed the missing refusal. Invalidate
+the plain acknowledgement until the report and worker exit both pass. All 82
+exchange, channel and comparison cases now pass, including a retained endpoint
+timeout, extra and empty packets, ancillary data, failed child exit, a wrong
+predecessor and changed engine facts. Full composition and an independent
+disappearance check are still required.

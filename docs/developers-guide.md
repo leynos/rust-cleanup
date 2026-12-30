@@ -2146,3 +2146,10 @@ report. Linux credential delivery distinguishes a trailing empty packet from
 end of stream. Use this comparison only on the dedicated local test channel. It
 returns no authority and cannot establish either an actual engine observation
 or worker retirement.
+
+Use the synthetic exchange helper only for directly owned test children. It
+keeps the controller end of the original release connection open for exactly
+one report. An acknowledgement is insufficient. The checked phase digest is
+available only after the report matches and the original child exits normally
+with zero status. This exit is distinct from the reported command status. The
+admission still has to check every worker boundary before publication.
