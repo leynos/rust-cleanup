@@ -127,10 +127,10 @@ before combined-cleanup refactors. See design-doc.md §9.1. These explicit
 baseline assurance tasks span several components; they do not replace the unit
 and behavioural checks required inside later implementation tasks.
 
-- [ ] 1.3.1. Inventory existing property coverage and qualify a reproducible,
+- [x] 1.3.1. Inventory existing property coverage and qualify a reproducible,
   bounded verification runner on the project's Python baseline.
 
-  - See [design §9.1](design-doc.md#91-planned-validation-of-existing-code).
+  - See [design §9.1](design-doc.md#91-validation-of-existing-code).
   - Success: map each existing `@given` property to its actual assertion and
     uncovered domain. Qualify and pin compatible CrossHair tooling for Python
     3.14, choose supported contract syntax and real function targets, and record
@@ -142,7 +142,7 @@ and behavioural checks required inside later implementation tasks.
 
   - Requires 1.3.1.
   - See
-    [design §§5, 6, and 9.1](design-doc.md#91-planned-validation-of-existing-code).
+    [design §§5, 6, and 9.1](design-doc.md#91-validation-of-existing-code).
   - Success: bounded searches exercise critical-mode retention, entry/recovery
     boundaries, mode cutoffs, unknown/equal-age eligibility, and usage-failure
     recovery predicates in the actual production functions. Document validated
@@ -154,7 +154,7 @@ and behavioural checks required inside later implementation tasks.
 
   - Requires 1.3.1.
   - See
-    [design §§5 and 9.1](design-doc.md#91-planned-validation-of-existing-code).
+    [design §§5 and 9.1](design-doc.md#91-validation-of-existing-code).
   - Success: construct valid custom threshold configurations and observation
     sequences that check non-premature critical recovery and strict boundary
     semantics, beyond mode membership. Extend ordering coverage with tied ages,
@@ -167,7 +167,7 @@ and behavioural checks required inside later implementation tasks.
 
   - Requires 1.3.1.
   - See
-    [design §§7 and 9.1](design-doc.md#91-planned-validation-of-existing-code).
+    [design §§7 and 9.1](design-doc.md#91-validation-of-existing-code).
   - Success: current `s`/`m`/`h` duration scaling and configuration precedence
     hold across constructed valid inputs; malformed state entries invalidate a
     whole document without duplicating the existing valid round trip. Generated
@@ -179,7 +179,7 @@ and behavioural checks required inside later implementation tasks.
 
   - Requires 1.3.3 and 1.3.4.
   - See
-    [design §§6, 8, and 9.1](design-doc.md#91-planned-validation-of-existing-code).
+    [design §§6, 8, and 9.1](design-doc.md#91-validation-of-existing-code).
   - Success: generated changes in build/lock/activity evidence, usage, and
     dry-run
     selection preserve protected targets, stop after observed recovery, and keep
