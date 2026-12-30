@@ -159,3 +159,23 @@ pre-integration full suite failed two inherited unsupported-directory cases
 already corrected in the incoming stack. A tracemalloc property failed once and
 could not reproduce in Hypothesis or a separate run. Keep the failed receipt
 and rerun all gates after the forward merge.
+
+## Follow-up to review 8208361777
+
+The original EP-N2 receipt distinguishes a failed measurement or outer lease
+release during cancellation from a primary interruption at inner release. It
+does not combine a primary remover interruption with a secondary inner release
+failure. Retain the delivered primary instance and reason across that boundary
+too. With no prior exception a release failure must still propagate. Do not
+infer release after a second asynchronous interrupt. Preserve the original
+guard's entry and exit protocol and limit any adapter to attempt unwinding. Use
+the existing note convention. Add a red control after actual inner release,
+including the first unlink on either side of the syscall, and check the disk
+prefix, confirmed prefix, both releases and getter count.
+
+Before advancing again, exercise generated production selection through
+invalidation with an independent ancestry and unit oracle. Reconcile queued
+writer and lost-lock controls with the original plan. Use private disposable
+trees only. Rerun all seven gates and the installed smoke on the revised
+source. Keep the previous receipts separate, and leave the progress decision
+open. Forward this repair to PR131 after qualification.
