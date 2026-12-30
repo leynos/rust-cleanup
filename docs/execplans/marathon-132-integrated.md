@@ -116,3 +116,23 @@ most one whole operation. Keep EP-P3 open for formal review.
   this test repair. The pre-dispatch stop distinguishes a skipped stage from
   recovery achieved during work. Preserve both labels in any subsequent
   refactor and keep every reread after guard release but inside the unit lease.
+
+### EP-P5. Check the measured outcome independently of the mode save
+
+At becf060e the seven gates passed with 3,554 tests, 748 skips and nine
+snapshots. All 56 focused checks passed. Misreporting the save failed only the
+unsuccessful replacement case between passes. Review 8221015364 found that the
+paired test checks group totals and save status without directly checking
+measured recovery. A failure to persist a mode cannot change the already
+measured exit. The preview must report skipped and the destructive run must
+report reached, in that order. Neither run should report unresolved pressure. A
+failing save raises before returning a group projection. Keep per-group reason
+assertions in the existing completed histories.
+
+- [ ] Check the two recovery events and absence of warnings in both cases.
+  Use the existing sink and History in at most six additional test lines. In a
+  private export relabel a reached exit as not reached without changing the
+  readings, group totals or save. Require both cases to fail between passes.
+  Repeat focused checks, CodeScene, the seven gates and review. Retain EP-P4 if
+  a public result would have to be fabricated. No runtime change or further
+  invocation is needed.
