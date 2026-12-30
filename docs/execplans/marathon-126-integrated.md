@@ -472,3 +472,16 @@ last-use evidence, revalidation and lock order remain mandatory.
   CodeScene and seven gates. Review the actual parent and hosted evidence. Keep
   this draft and its successors unmerged if veto behaviour differs or either
   inspection or removal can be skipped on the successful control.
+
+The join takes d911a692. The query matches that parent. All 205 focused cases
+passed, including the inventory check for 91 properties and the ordered
+observations. The private rehearsal used the same query and adapter bytes.
+Using enum truthiness failed only NO_MATCH. Preserving only MATCH failed only
+UNKNOWN. Each restoration passed all three attempt cases. The adapter and tests
+changed 39 Python lines. This is an internal A6 projection and grants no new
+authority.
+
+CodeScene reports mean cyclomatic complexity of 4.71 in group_attempt over
+seven functions. The pre-join mean was 5.33. This remains above four. Keep the
+projection at the attempt port and reserve any decomposition of the attempt for
+a separate refactor with its original fault controls.

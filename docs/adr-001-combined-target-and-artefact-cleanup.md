@@ -531,16 +531,21 @@ directory, so that whole-target removal can use it too. The group attempt of
 roadmap 3.1.2 calls it under the guard, before a group is removed; no command
 reaches that attempt yet.
 
-It answers yes when the process table cannot be listed, the directory cannot be
-resolved, or looking at a process fails unexpectedly. The kernel refuses the
-executable link of another user's process, and of a process that is not
-dumpable even to its own user. Such a process counts only when its first
-argument is an absolute path below the directory, because counting every
-refusal would preserve every profile on any host. So a program that another
-user started by its absolute path counts, as a service may be; one typed
-relatively, as after `sudo target/debug/tool`, does not. Any user can keep a
-directory from being cleaned by naming a process after it. That is acceptable:
-nothing is lost, only kept. The check misses:
+A6 implementation note, 2026-12-30. The query returns `UNKNOWN` when the
+process table cannot be listed, the directory cannot be resolved, or looking at
+a process fails unexpectedly. Both `UNKNOWN` and `MATCH` veto removal. The
+first decisive observation wins. Reversing a match and a failure can change the
+answer but preserves the veto. Only `NO_MATCH` permits the remaining checks. It
+means the permitted comparisons found no match.
+
+The kernel refuses the executable link of another user's process, and of a
+process that is not dumpable even to its own user. Such a process counts only
+when its first argument is an absolute path below the directory, because
+counting every refusal would preserve every profile on any host. So a program
+that another user started by its absolute path counts, as a service may be; one
+typed relatively, as after `sudo target/debug/tool`, does not. Any user can
+keep a directory from being cleaned by naming a process after it. That is
+acceptable: nothing is lost, only kept. The check misses:
 
 - a process of any user that refuses the link and names itself relatively or
   falsely;

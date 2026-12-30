@@ -2,8 +2,8 @@
 
 A build lock stops Cargo, not what Cargo started. A running test binary or
 binary built here can lose files it has yet to open, so whoever is about to
-remove a directory's contents asks first. The answer leans towards ``True``:
-what cannot be looked at counts.
+remove a directory's contents asks first. A match and an unexpected failure
+both preserve the directory.
 
 The kernel names an executable by its path, and after an unlink adds
 ``" (deleted)"`` to the last component. Paths are compared by whole components,
@@ -11,6 +11,7 @@ so the suffix never changes which directory holds the program, and a file
 really named that way needs no special case.
 """
 
+import enum
 import os
 from pathlib import Path
 
@@ -20,9 +21,27 @@ from rust_cleanup.proc_reader import KERNEL, ProcReader
 _GONE = (FileNotFoundError, ProcessLookupError)
 
 
+class Observation(enum.Enum):
+    """The first decisive observation, or exhaustion of the permitted checks.
+
+    Attributes
+    ----------
+    MATCH
+        An executable or accepted argument names a program below the directory.
+    NO_MATCH
+        No permitted comparison matched. Invisible processes may still exist.
+    UNKNOWN
+        An unexpected failure prevented a decision.
+    """
+
+    MATCH = enum.auto()
+    NO_MATCH = enum.auto()
+    UNKNOWN = enum.auto()
+
+
 def runs_within(
     directory: Path, proc_root: Path = Path("/proc"), reader: ProcReader = KERNEL
-) -> bool:
+) -> Observation:
     """Say whether any process runs an executable below ``directory``.
 
     Parameters
@@ -36,16 +55,19 @@ def runs_within(
 
     Returns
     -------
-    bool
-        ``True`` also when the table cannot be listed, the directory cannot be
-        resolved, or looking at a process fails unexpectedly.
+    Observation
+        Stop at the first match or unexpected failure. For example, a missing
+        table yields UNKNOWN even when the directory is empty.
     """
     try:
         real = reader.resolve_path(directory)
         processes = [p for p in proc_root.iterdir() if p.name.isdecimal()]
+        for process in processes:
+            if _runs_below(process, (real, directory), reader):
+                return Observation.MATCH
     except OSError:
-        return True
-    return any(_runs_below(process, (real, directory), reader) for process in processes)
+        return Observation.UNKNOWN
+    return Observation.NO_MATCH
 
 
 def _runs_below(
@@ -68,8 +90,6 @@ def _runs_below(
         return False
     except PermissionError:
         return _named_below(process, directories, reader)
-    except OSError:
-        return True
     return executable.is_relative_to(directories[0])
 
 
@@ -95,8 +115,6 @@ def _named_below(
     # ``hidepid=1`` lists other users' processes and refuses all below them.
     except (*_GONE, PermissionError):
         return False
-    except OSError:
-        return True
     first = Path(os.fsdecode(arguments.split(b"\0", 1)[0]))
     if not first.is_absolute():
         return False

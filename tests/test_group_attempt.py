@@ -17,8 +17,9 @@ from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.artefact_vocabulary import GroupState as State
 from rust_cleanup.artefact_vocabulary import GuardResult as Guard
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
-from rust_cleanup.group_attempt import Stops, attempt_group
+from rust_cleanup.group_attempt import AttemptPorts, Stops, attempt_group
 from rust_cleanup.reclaim import BuildStatus, FileIdentity, ScopeStatus
+from rust_cleanup.running_programs import Observation
 
 if typ.TYPE_CHECKING:
     from pathlib import Path, PurePosixPath
@@ -377,3 +378,22 @@ def test_an_entry_that_cannot_be_told_is_not_called_gone(
     [record] = world.records
     assert record.completed_members == (FIRST,), "called gone without knowing"
     failing.assert_not_called()
+
+
+@pytest.mark.parametrize("answer", list(Observation))
+def test_default_program_veto(tmp_path: Path, answer: Observation) -> None:
+    """Only a completed negative observation reaches the second listing."""
+    world = World(tmp_path)
+    ports = world.ports()
+    default = AttemptPorts(ports.checks, ports.invocation, ports.record)
+    actual = dataclasses.replace(ports, running=default.running)
+    with mock.patch(
+        "rust_cleanup.group_attempt.runs_within", return_value=answer
+    ) as read:
+        result = attempt_group(_planned(tmp_path), IDENTITY, actual)
+    read.assert_called_once_with(tmp_path)
+    clear = answer is Observation.NO_MATCH
+    assert ("revalidate" in world.calls) is clear, world.calls
+    assert ("remove" in world.calls) is clear, world.calls
+    assert result.stops is (Stops.NOTHING if clear else Stops.TARGET), answer
+    assert result.record.reason is (None if clear else Reason.ACTIVE_BUILD), answer

@@ -37,7 +37,7 @@ from rust_cleanup.group_relisting import revalidate
 from rust_cleanup.group_removal import remove_group
 from rust_cleanup.profile_guard import profile_guard
 from rust_cleanup.reclaim import BuildStatus, ScopeStatus
-from rust_cleanup.running_programs import runs_within
+from rust_cleanup.running_programs import Observation, runs_within
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -76,6 +76,17 @@ class Attempt:
     stops: Stops
 
 
+def _program_veto(target: Path) -> bool:
+    """Project the A6 observation onto the attempt's preservation decision.
+
+    Returns
+    -------
+    bool
+        True for a match or uncertainty, for example a missing process table.
+    """
+    return runs_within(target) is not Observation.NO_MATCH
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class AttemptPorts:
     """What an attempt asks and does.
@@ -99,7 +110,7 @@ class AttemptPorts:
     revalidate : collections.abc.Callable
         Lists a planned group again under the guard.
     running : collections.abc.Callable
-        Says whether a program runs from a directory.
+        Preserves the target on a running program or an uncertain observation.
     classifier : collections.abc.Callable
         Makes a mount classifier that has looked nothing up.
     """
@@ -117,7 +128,7 @@ class AttemptPorts:
     revalidate: cabc.Callable[
         [HeldProfile, ArtefactGroup, Invocation], CheckedGroup | PreservationReason
     ] = revalidate
-    running: cabc.Callable[[Path], bool] = runs_within
+    running: cabc.Callable[[Path], bool] = _program_veto
     classifier: cabc.Callable[[], atime_mounts.MountClassifier] = (
         atime_mounts.MountClassifier
     )

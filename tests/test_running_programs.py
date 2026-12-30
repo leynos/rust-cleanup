@@ -11,13 +11,16 @@ import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - test programs.
 import sys
+import tempfile
 import typing as typ
 from pathlib import Path
 
 import pytest
+from hypothesis import example, given, settings
+from hypothesis import strategies as st
 
 from rust_cleanup.proc_reader import KERNEL
-from rust_cleanup.running_programs import runs_within
+from rust_cleanup.running_programs import Observation, runs_within
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -104,8 +107,9 @@ def test_an_executable_counts_when_it_lies_below(
     """Whole path components decide, whatever the last one is called."""
     table.process(table.profile.parent / executable)
 
-    assert runs_within(table.profile, table.proc) is expected, (
-        "judged by the wrong path"
+    observed = runs_within(table.profile, table.proc)
+    assert observed is (Observation.MATCH if expected else Observation.NO_MATCH), (
+        executable
     )
 
 
@@ -115,7 +119,7 @@ def test_every_process_is_looked_at(table: Table) -> None:
         table.process("/usr/bin/true", pid=pid)
     table.process(table.profile / "tool", pid=9)
 
-    assert runs_within(table.profile, table.proc), "a later process was missed"
+    assert runs_within(table.profile, table.proc) is Observation.MATCH, table
 
 
 def test_a_directory_named_through_a_link_is_still_recognized(table: Table) -> None:
@@ -124,7 +128,7 @@ def test_a_directory_named_through_a_link_is_still_recognized(table: Table) -> N
     alias = table.proc.parent / "alias"
     alias.symlink_to(table.profile)
 
-    assert runs_within(alias, table.proc), "the alias hid it"
+    assert runs_within(alias, table.proc) is Observation.MATCH, "the alias hid it"
 
 
 def test_a_first_argument_through_a_link_is_followed(table: Table) -> None:
@@ -133,9 +137,8 @@ def test_a_first_argument_through_a_link_is_followed(table: Table) -> None:
     alias.symlink_to(table.profile)
     table.process("/unread", str(alias / "tool"))
 
-    assert runs_within(table.profile, table.proc, _refusing(errno.EACCES)), (
-        "the alias hid it"
-    )
+    observed = runs_within(table.profile, table.proc, _refusing(errno.EACCES))
+    assert observed is Observation.MATCH, alias
 
 
 @pytest.mark.parametrize("error", [errno.EACCES, errno.EPERM])
@@ -161,7 +164,7 @@ def test_a_refused_link_is_judged_by_argv0(
     with contextlib.chdir(table.profile):
         found = runs_within(table.profile, table.proc, _refusing(error))
 
-    assert found is expected, "wrong verdict from argv0"
+    assert found is (Observation.MATCH if expected else Observation.NO_MATCH), argv0
 
 
 def test_a_refused_link_is_judged_whoever_owns_the_process(table: Table) -> None:
@@ -170,7 +173,7 @@ def test_a_refused_link_is_judged_whoever_owns_the_process(table: Table) -> None
     stranger = os.stat_result((0o40555, 0, 0, 2, os.geteuid() + 1, 0, 0, 0, 0, 0))
     reader = _refusing(errno.EACCES)._replace(look_up=lambda _path: stranger)
 
-    assert runs_within(table.profile, table.proc, reader), "passed over by owner"
+    assert runs_within(table.profile, table.proc, reader) is Observation.MATCH, stranger
 
 
 @pytest.mark.parametrize("gone", [FileNotFoundError, ProcessLookupError])
@@ -183,7 +186,7 @@ def test_a_process_that_exits_part_way_is_passed_over(
 
     reader = _refusing(errno.EACCES)._replace(**{read: _raising(gone())})
 
-    assert not runs_within(table.profile, table.proc, reader), "an exit counted"
+    assert runs_within(table.profile, table.proc, reader) is Observation.NO_MATCH, read
 
 
 @pytest.mark.parametrize("read", ["open_directory", "read_link", "read_path"])
@@ -194,14 +197,14 @@ def test_an_unexpected_failure_counts_as_running(table: Table, read: str) -> Non
     failure = _raising(OSError(errno.EIO, "read failed"))
     reader = _refusing(errno.EACCES)._replace(**{read: failure})
 
-    assert runs_within(table.profile, table.proc, reader), "a failure was passed over"
+    assert runs_within(table.profile, table.proc, reader) is Observation.UNKNOWN, read
 
 
 @pytest.mark.parametrize("missing", ["proc", "profile"])
 def test_what_cannot_be_listed_or_found_counts_as_running(
     table: Table, missing: str
 ) -> None:
-    """No process table, or no directory, answers yes."""
+    """Missing process or directory evidence leaves the answer unknown."""
     absent = table.proc.parent / "absent"
     profile, proc = table.profile, table.proc
     if missing == "proc":
@@ -209,14 +212,12 @@ def test_what_cannot_be_listed_or_found_counts_as_running(
     else:
         profile = absent
 
-    assert runs_within(profile, proc), "answered no"
+    assert runs_within(profile, proc) is Observation.UNKNOWN, missing
 
 
 def test_an_empty_table_answers_no(table: Table) -> None:
     """The control for the cases that answer yes."""
-    assert not runs_within(table.profile, table.proc), (
-        "found a process in an empty table"
-    )
+    assert runs_within(table.profile, table.proc) is Observation.NO_MATCH, table
 
 
 @contextlib.contextmanager
@@ -244,7 +245,7 @@ def test_a_real_program_is_seen_until_it_ends(table: Table, where: str) -> None:
     """The kernel's table shows it, also after its file is unlinked."""
     home = table.profile.parent / where
     home.mkdir(exist_ok=True)
-    inside = where == "debug"
+    inside = Observation.MATCH if where == "debug" else Observation.NO_MATCH
 
     with _running(home / "sleep"):
         linked = runs_within(table.profile)
@@ -252,12 +253,12 @@ def test_a_real_program_is_seen_until_it_ends(table: Table, where: str) -> None:
         unlinked = runs_within(table.profile)
 
     assert (linked, unlinked) == (inside, inside), "linked, then unlinked"
-    assert not runs_within(table.profile), "an ended program still counts"
+    assert runs_within(table.profile) is Observation.NO_MATCH, table
 
 
 def test_the_host_table_answers_no_for_an_empty_directory(table: Table) -> None:
     """No ordinary process here, of any user, fails in a way that counts."""
-    assert not runs_within(table.profile), "a process of the host counted"
+    assert runs_within(table.profile) is Observation.NO_MATCH, table
 
 
 # Stops being dumpable, so that even its own user is refused the link.
@@ -292,7 +293,9 @@ def test_a_real_process_that_refuses_its_link_is_judged_by_name(
         finally:
             process.kill()
 
-    assert found is (where == "debug"), "judged by the wrong path"
+    assert found is (Observation.MATCH if where == "debug" else Observation.NO_MATCH), (
+        where
+    )
 
 
 def _hidden(entry: Path) -> ProcReader:
@@ -338,4 +341,60 @@ def test_a_process_refused_altogether_leaves_the_others_to_decide(
 
     found = runs_within(table.profile, table.proc, _hidden(table.proc / "1"))
 
-    assert found is (where == "debug"), "the refused process decided"
+    assert found is (Observation.MATCH if where == "debug" else Observation.NO_MATCH), (
+        where
+    )
+
+
+@settings(deadline=None, max_examples=50)
+@example(route="debug/tool", source="link", separator="/", suffix="")
+@example(route="other/tool", source="argument", separator="/", suffix="")
+@example(route="debug-old/tool", source="link", separator="/", suffix="")
+@example(route="debug", source="link", separator="/", suffix=" (deleted)")
+@example(route="debug-old/../debug/tool", source="argument", separator="//", suffix="")
+@given(
+    route=st.sampled_from((
+        "debug/tool",
+        "debug-old/tool",
+        "debug",
+        "alias/tool",
+        "other/tool",
+        "debug-old/../debug/tool",
+        "debug/../debug-old/tool",
+        "elsewhere/tool",
+    )),
+    source=st.sampled_from(("link", "argument", "relative")),
+    separator=st.sampled_from(("/", "//")),
+    suffix=st.sampled_from(("", " (deleted)")),
+)
+def test_spelling_preserves_component_boundaries(
+    route: str, source: str, separator: str, suffix: str
+) -> None:
+    """Compare literal components and the known destinations of private aliases."""
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        table = Table(root / "debug", root / "proc")
+        table.proc.mkdir()
+        table.profile.mkdir()
+        (root / "debug-old").mkdir()
+        alias = root / "alias"
+        alias.symlink_to(table.profile)
+        (root / "other").symlink_to(table.profile)
+        spelling = route.replace("/", separator) + suffix
+        absolute = f"{root}{separator}{spelling}"
+        table.process(root / "debug-old" / "tool", "tool", pid=3)
+        table.process(absolute, spelling if source == "relative" else absolute)
+        found = runs_within(
+            alias, table.proc, KERNEL if source == "link" else _refusing(errno.EACCES)
+        )
+    first = (route + suffix).split("/", 1)[0]
+    # Kernel link text is literal. Only the argument fallback resolves aliases.
+    literal = first == "debug"
+    resolved = first in {"alias", "other"} or route == "debug-old/../debug/tool"
+    expected = (
+        literal if source == "link" else source == "argument" and (literal or resolved)
+    )
+    assert found is (Observation.MATCH if expected else Observation.NO_MATCH), (
+        source,
+        spelling,
+    )

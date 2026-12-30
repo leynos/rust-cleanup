@@ -494,7 +494,11 @@ Tests script the ports instead of patching module attributes.
   and stops at the first `filesystem_decision` start event. A missing event
   fails the measurement.
 - `runs_within` (`running_programs.py`) says whether a process's executable
-  lies below a directory, under ADR 001 A6. Only the group attempt calls it;
+  lies below a directory, under ADR 001 A6. Only the group attempt calls it.
+  Its private default adapter compares the returned `Observation` explicitly.
+  Both `MATCH` and `UNKNOWN` preserve the target. Only `NO_MATCH` permits
+  further checks. All three enum members are truthy. This query supplies no
+  lock. Keep the Boolean projection local to the attempt port.
   `tests/test_unreached_modules.py` follows the imports of every console entry
   point and fails if one reaches it. Name there each module built ahead of its
   first caller.

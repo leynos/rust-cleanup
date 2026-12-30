@@ -473,6 +473,13 @@ change; any command path would need the new code; a gate fails three times.
 
 ## Progress
 
+- [x] 2026-12-30. EP-M1R planning at dbfb79dc and 01e58897 led to the
+  teardown repair at 3aad561f and the hosted receipt at 7931debe. The local
+  seven gates passed with 3,054 tests, 722 optional skips and six snapshots.
+  See the pinned native section below for the 25 running-program cases,
+  workflow IDs and inspection limits. That evidence supersedes earlier pending
+  statements for those commits only.
+
 - [x] 2026-12-28 01:31 UTC. Applied the first layer from `919339a3` to
   `001a186e` on `marathon-3-1-2-running`. The original four branches remain
   intact. All 25 cases in `make cargo-witness` with
@@ -1050,3 +1057,64 @@ draft while the parent programme is unfinished. A saved Unit Architecture
 pre-merge blocker has unavailable details/freshness and must be refreshed or
 reconciled before merging; do not waive it from the scoped verdict. The next
 layer owns conservative interruption accounting and its full own acceptance.
+
+### EP-M2 part 1. Component spelling property
+
+Review 8135719335 requests generated coverage and an explicit failure contract.
+Response 8215302524 found no need for a third verdict. Retain the Boolean query
+and its documented refusal semantics pending reconciliation. No change to
+runtime, process access or Cargo fixtures. Charge the property to EP-M2 part 1
+and keep the existing test module below 400 lines.
+
+- [ ] Generate private table entries, a symlinked directory alias, a sibling
+  with a shared prefix, doubled separators, parent components and a deleted
+  suffix. Compare link text by whole components against the resolved directory.
+  For refused links compare both absolute argument spellings with both
+  directory spellings. Derive expected locations from fixture geometry.
+  Relative arguments alone give no location. Retain the named regressions.
+- [ ] Update the inventory. Run the focused suite and inventory test. In
+  leased copies substitute a text prefix and omit argument resolution. Each
+  must fail between passes. Repeat CodeScene, seven gates and hosted checks.
+  Keep the prior receipt if the cases disagree with the accepted contract.
+  Never interpret a process observation as an acquired guard.
+
+### EP-M2 part 1. Make uncertainty explicit before PR126
+
+Reviews 8218353737 and 8218869759 distinguish the saved Unit Architecture check
+from the accepted A6 policy. Keep the veto unchanged. The current Boolean
+collapses a match and an unexpected failure. Give this internal query a named
+result and keep the projection at the attempt port in PR126. No other
+production caller exists. Do not widen observation or change the accepted
+exceptions, lease, guard, telemetry, pressure or removal policy.
+
+The proof is by the first decisive observation. Before each process every
+earlier comparison was a permitted non-match. The first match ends the scan. An
+unexpected error ends it with uncertainty. Either ends in preservation,
+including when reversing the observations would change the diagnostic. Only
+exhaustion permits the next independent check. A negative answer cannot certify
+writer absence. The process table can change during inspection.
+
+- [ ] In PR123 return MATCH, NO_MATCH or UNKNOWN. Keep short-circuiting over
+  Boolean comparisons. Catch unexpected operating system errors at the query
+  boundary. Retain local exit and refusal cases. Check exact answers for
+  missing roots, read failures, refused arguments and departed processes.
+  Direct two synthetic reads in each order and verify no fixture was modified.
+- [ ] Add fixed alias and second-process controls to the generated property.
+  Keep its change within 60 test lines. In separate copies omit directory
+  resolution, omit argument resolution and substitute a string prefix. Require
+  the fixed cases to reject each fault. Replace UNKNOWN with NO_MATCH and
+  require failed reads to detect it. Restore every original before continuing.
+- [ ] Document the result in A6 and the developers' guide. Limit the API
+  change to 180 changed Python lines and 60 prose lines outside this plan. Run
+  the focused cases, inventory, CodeScene and seven gates. Refresh the saved
+  check. No independent release of this query.
+- [ ] PR126 must project the result explicitly. Test all three outcomes
+  through the default adapter and the attempt, including reachability of
+  revalidation and removal. Budget 50 Python lines there. Keep heads separate
+  until both gates pass. Restore the earlier pair if veto behaviour differs.
+
+The Boolean implementation failed all three ordered cases after introducing the
+enum. The corrected query passed all 67 focused cases. Mapping a failed read to
+NO_MATCH, ignoring directory resolution, comparing a text prefix and omitting
+argument resolution each failed a directed case between passes. PR126 has the
+corresponding adapter plan at 39da20a2.
