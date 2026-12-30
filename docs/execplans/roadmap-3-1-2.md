@@ -953,3 +953,12 @@ with `ALLOW_MISSING`. Keep departed and doubly refused processes unchanged.
   saved check and carry the repair into PR126 before any merge. Keep the
   previous pair if the A6 refusal rules change. Limit this follow-up to 65
   changed Python lines. No lease or lock authority follows.
+
+The real loop outside the selected directory previously yielded NO_MATCH
+instead of UNKNOWN. The other five ordered and filesystem controls passed.
+After repair all 70 focused checks passed. Reinstating default realpath mode
+failed only the outside loop. Dropping the literal comparison failed only the
+inside loop. Both restorations passed all three filesystem controls, including
+the unrelated missing path. The reader left the four directory modification
+times, paths, program and command bytes unchanged. The two Python files changed
+by 45 lines including the controls.

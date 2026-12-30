@@ -497,11 +497,14 @@ Tests script the ports instead of patching module attributes.
   fails the measurement.
 - `runs_within` (`running_programs.py`) says whether a process's executable
   lies below a directory, under ADR 001 A6. Compare the returned `Observation`
-  explicitly. Both `MATCH` and `UNKNOWN` preserve the target. Only `NO_MATCH`
-  permits further checks. All three enum members are truthy. This query
-  supplies no lock. Nothing calls it yet. `tests/test_unreached_modules.py`
-  follows the imports of every console entry point and fails if one reaches it.
-  Name there each module built ahead of its first caller.
+  as a named value. Check absolute argument text before resolving aliases. A
+  missing executable can still be named. Other resolution errors produce
+  `UNKNOWN`. Always compare observations explicitly. Both `MATCH` and `UNKNOWN`
+  preserve the target. Only `NO_MATCH` permits further checks. All three enum
+  members are truthy. This query supplies no lock. Nothing calls it yet.
+  `tests/test_unreached_modules.py` follows the imports of every console entry
+  point and fails if one reaches it. Name there each module built ahead of its
+  first caller.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
