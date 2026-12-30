@@ -827,7 +827,11 @@ because a later walk can invalidate an earlier root. This adds root metadata
 reads and no new directory traversal. Never promote a changed target or holding
 name to its replacement destination, even within another selected root.
 Identification and the live scope check must retain the original name. These
-checks cannot detect a swap restored between observations.
+checks cannot detect a swap restored between observations. A concurrent rename
+after a directory yield may redirect a pending child lookup. The pathname walk
+can therefore observe entries outside the selected root. If the redirection
+persists, the post-walk check rejects the entire result before the next root is
+checked.
 
 Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
 once before the sweep. After invocation locking the CLI passes the names

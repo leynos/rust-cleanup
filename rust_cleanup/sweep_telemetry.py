@@ -342,8 +342,9 @@ def abandon_sweep(
 ) -> CleanupOutcome:
     """Return an unresolved outcome for a scan that could not be completed.
 
-    Nothing is deleted and no state is persisted, because reclamation decisions
-    taken on a partial scan could preserve or remove the wrong targets.
+    Neither reclamation nor a mode save follows an incomplete scan. Mount
+    omission receipts and their bounded retention may precede abandonment.
+    These records grant no reclamation authority.
 
     Parameters
     ----------

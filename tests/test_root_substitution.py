@@ -54,7 +54,12 @@ def _check_origin(errors: str, source: str) -> None:
     assert _record(errors, "lock")["outcome"] == "acquired", errors
 
 
-def _observe_walk(home: Path, patch: pytest.MonkeyPatch) -> list[Path]:
+def _observe_walk(
+    home: Path,
+    patch: pytest.MonkeyPatch,
+    *,
+    after_root: cabc.Callable[[], None] | None = None,
+) -> list[Path]:
     """Observe the real traversal and refuse to enter a non-fixture tree.
 
     Returns
@@ -81,6 +86,8 @@ def _observe_walk(home: Path, patch: pytest.MonkeyPatch) -> list[Path]:
         for item in real_walk(path, onerror, on_holding):
             walked.append(item[0].resolve(strict=True))
             yield item
+            if after_root and len(walked) == 1:
+                after_root()
 
     patch.setattr(discovery, "walk_outside_holdings", walk)
     return walked
@@ -321,3 +328,43 @@ def test_direct_caller_can_select_an_alias(tmp_path: Path) -> None:
     run = CleanupRun(dry_run=True, active_build_detector=InactiveBuilds())
     assert sweep.cleanup_scan_roots((alias,), run).roots == (directory,), alias
     assert not sweep.cleanup_scan_roots((), run).roots, "empty selection widened"
+
+
+@pytest.mark.parametrize("redirect", [False, True])
+def test_change_after_root_yield(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, redirect: bool
+) -> None:
+    """Reject a persistent change before checking the next selected root."""
+    selected, other, last = (tmp_path / name for name in ("selected", "other", "last"))
+    last.mkdir()
+    original = make_target(selected, "project", 1)
+    replacement = make_target(other, "project", 1)
+    checked = []
+
+    def change() -> None:
+        """Redirect pending child lookups within this fixture only."""
+        if redirect:
+            selected.rename(tmp_path / "moved")
+            selected.symlink_to(other, target_is_directory=True)
+
+    def stable(path: Path) -> bool:
+        """Observe each name check.
+
+        Returns
+        -------
+        bool
+            Whether the original name still resolves to itself.
+        """
+        checked.append(path)
+        return not path.is_symlink() and path.is_dir()
+
+    walked = _observe_walk(tmp_path, monkeypatch, after_root=change)
+    scan = sweep_discovery.scan_roots((selected, last), stable=stable)
+    assert walked[0] == selected, walked
+    assert last in walked, walked
+    assert checked[:3] == [selected, selected, last], checked
+    assert selected.is_symlink() == redirect, selected
+    assert scan.failed_roots == int(redirect), scan
+    assert scan.targets == (() if redirect else (original,)), scan
+    assert scan.base_accepted == frozenset(scan.targets), scan
+    assert replacement.is_dir(), replacement

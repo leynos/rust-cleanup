@@ -1626,7 +1626,10 @@ completed scans. Discard a redirected walk and abandon the incomplete sweep.
 Revalidate canonical target and holding paths under the lease even when the
 same inode is reachable elsewhere in the selected set. This covers persistent
 changes at those observations. It cannot exclude a substitution and restoration
-between checks or a race after the final check.
+between checks or a race after the final check. A pending child lookup during a
+pathname walk can read through a changed parent. Rejecting the observations
+prevents their use for reclamation. It cannot undo reads that occurred before
+the change was detected.
 
 Selection authorizes a canonical directory name. It does not capture the
 identity of a directory before it is first scanned. An ordinary directory
