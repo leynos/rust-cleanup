@@ -1759,3 +1759,12 @@ name-substitution controls. It composes the existing real outer lease, profile
 guard and relisting helper, opens the handwritten first output's parent and
 independently checks release in finally. Its scope is these test fixtures;
 production and ordinary full-group attempts continue using their existing ports.
+
+The effect fixtures share `effect_custody.guarded_effect` only for private
+debug profiles with every certified lock present. Use one restoring context per
+worker process at a time. It samples real shared-lease refusal and profile
+exclusion at the member operation, then checks original lock identities during
+independent reacquisition. The standalone audit child cannot load pytest-bdd
+scenarios. Keep these checks independent of pytest collection and active under
+optimized Python. An interrupted operation or a failed final check invalidates
+publication even if a timing exists.

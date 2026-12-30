@@ -71,3 +71,15 @@ Allow one test-only fixture shared by the audit child and the directed tests
 and up to 160 net lines including tests. Document its scope. No production
 abstraction. Revisit the scope if broader changes are required. Refresh the
 outstanding Testing assessment before merge.
+
+## Identity rehearsal
+
+All four profile and outer lock replacements went undetected in the original
+release fixture. With the shared context, both layouts reject both changed
+inodes. The first attempt imported the pytest-bdd fixture graph into the
+standalone audit child. Both child controls failed before measurement. Keep the
+same lock readers and registry with explicit checks from the existing matrix
+contract. All 50 focused cases passed after removing the collection dependency.
+Check the original cancellation as exception context on a second failure.
+Confirm the original lease descriptor identity for the whole-target control as
+well.

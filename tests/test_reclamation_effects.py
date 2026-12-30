@@ -16,10 +16,10 @@ from unittest import mock
 import pytest
 import relisting_support as planning
 from attempt_support import ORDER, Disturbed, attempt, failing
+from effect_custody import guarded_effect
 from hypothesis import given
 from hypothesis import strategies as st
 from reclamation_effects import Effects
-from test_combined_sequence_support import released_guards
 from test_group_survival_properties import _everything
 
 from rust_cleanup import group_relisting, group_removal
@@ -81,20 +81,16 @@ def _run(
     list[object]
         The original attempt's delivered disposition, without a new projection.
     """
-    status, lease = LeaseRegistry(home / "leases").try_exclusive(group.target)
-    assert status is LeaseStatus.ACQUIRED, status
-    assert lease is not None, "the fixture must hold the outer lease"
     reached: list[object] = []
-    try:
-        with lease, effects.group(group), pytest.MonkeyPatch.context() as patch:
-            effects.watch(patch)
-            if fault is not None:
-                failing(patch, fault[0], fault[1], after=len(fault) == 3 and fault[2])
-            attempt(
-                group, reached, Disturbed(remove_for_real=True, kept=effects.record)
-            )
-    finally:
-        released_guards(home, group.target)
+    with (
+        guarded_effect(home, group.target),
+        effects.group(group),
+        pytest.MonkeyPatch.context() as patch,
+    ):
+        effects.watch(patch)
+        if fault is not None:
+            failing(patch, fault[0], fault[1], after=len(fault) == 3 and fault[2])
+        attempt(group, reached, Disturbed(remove_for_real=True, kept=effects.record))
     return reached
 
 
@@ -223,19 +219,19 @@ def test_whole_completion_needs_the_real_name_to_disappear(
     assert status is LeaseStatus.ACQUIRED, status
     assert lease is not None, status
     reacquired = False
-    expectation = (
+    with (
         pytest.raises(KeyboardInterrupt) if interrupted else contextlib.nullcontext()
-    )
-    with expectation as caught:
+    ) as caught:
         try:
             with lease:
+                original = os.fstat(lease.descriptor)
                 actual.whole(target, succeeded=delete_directory(target))
         finally:
             status, again = registry.try_exclusive(target)
             assert status is LeaseStatus.ACQUIRED, status
             assert again is not None, status
-            again.release()
-            reacquired = True
+            with again:
+                reacquired = os.path.samestat(original, os.fstat(again.descriptor))
     assert reacquired, "independent reacquisition was skipped after interruption"
     assert not target.exists(), "the positive control must physically remove the target"
     if interrupted:
@@ -292,29 +288,19 @@ def held_first_output(
     tuple[int, Path, Member]
         Held parent, owned output name and its original manifest identity.
     """
-    status, lease = LeaseRegistry(home / "leases").try_exclusive(group.target)
-    assert status is LeaseStatus.ACQUIRED, status
-    assert lease is not None, status
-    try:
-        with lease, planning.guarded(group) as held:
-            listing = group_relisting.relist(held, group, frozenset())
-            member = next(
-                (
-                    m
-                    for m in listing.members
-                    if m.relative_path == ORDER[group.layout][0]
-                ),
-                None,
-            )
-            assert member is not None, "the handwritten first output is missing"
-            path = group.target / member.relative_path
-            parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-            try:
-                yield parent, path, member
-            finally:
-                os.close(parent)
-    finally:
-        released_guards(home, group.target)
+    with guarded_effect(home, group.target), planning.guarded(group) as held:
+        listing = group_relisting.relist(held, group, frozenset())
+        member = next(
+            (m for m in listing.members if m.relative_path == ORDER[group.layout][0]),
+            None,
+        )
+        assert member is not None, "the handwritten first output is missing"
+        path = group.target / member.relative_path
+        parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+        try:
+            yield parent, path, member
+        finally:
+            os.close(parent)
 
 
 @pytest.mark.parametrize("replacement", ["absent", "file", "link"])

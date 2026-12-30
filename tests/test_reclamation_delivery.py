@@ -299,3 +299,30 @@ def test_an_invalid_observation_budget_is_refused(limit: int) -> None:
     """The observer must not begin with a zero or negative retained-state bound."""
     with pytest.raises(ValueError, match="positive observer budget"):
         Effects(limit=limit)
+
+
+@pytest.mark.parametrize("layout", list(GroupLayout))
+@pytest.mark.parametrize("boundary", ["profile", "outer"])
+def test_reopening_a_replacement_cannot_prove_release(
+    tmp_path: Path, layout: GroupLayout, boundary: str
+) -> None:
+    """A newly claimable lock says nothing about the original holder."""
+    group = _group(tmp_path, layout)
+    interrupted = KeyboardInterrupt("prior cancellation")
+
+    def replace_lock() -> None:
+        """Keep the original inode live while giving the name a free lock."""
+        with held_first_output(group, tmp_path):
+            if boundary == "profile":
+                lock = group.target / "debug/.cargo-lock"
+            else:
+                (lock,) = (tmp_path / "leases").glob("*.lock")
+            original = lock.with_name("retained-original")
+            lock.rename(original)
+            lock.write_bytes(original.read_bytes())
+            assert not lock.samefile(original), "replacement must be distinct"
+            raise interrupted
+
+    with pytest.raises(AssertionError, match="changed fixture lock") as caught:
+        replace_lock()
+    assert caught.value.__context__ is interrupted, "lost primary cancellation"
