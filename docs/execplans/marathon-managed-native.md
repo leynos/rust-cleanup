@@ -2,27 +2,26 @@
 
 ## Purpose and bounded scope
 
-This PR delivers the compiler-free hosted capability slice needed before the
-managed installed-Cargo boundary for roadmap 3.2.3 and 4.2.2. An explicitly
-selected ordinary hosted VM must create a fresh private account, observe a
-harmless private user service, and prove original process and held-scope
-retirement. Independent downloaded packet verification is mandatory. The
-product runtime and every unmanaged installed-Cargo assertion stay unchanged.
+The source foundation for roadmap 3.2.3 and 4.2.2 keeps direct host execution
+and publication disabled. Physical account and service acceptance requires an
+independently verified private Podman container and retirement of the original
+process and scope. That successor work remains open.
 
-The immediate predecessor is #144 at
-`ab4b1c6a390bf8a90544476252335eb63cc439a5`; #137 at
-`9104affb76cd22fb404829be2597377175b285da` is an additional prerequisite. Both
-histories were joined without rewriting them. Joined product runtime is
-`05b0a4ef6abff49b833728ff6b93402a105cdc8f`. The original proposal and
-subsequent review revisions below are retained as the decision history. Current
-commands, controls and physical obligations are in the M1a sections at the end.
+The current predecessor is #144 at `6381decda2742dc64485461e97c78e93dd499979`.
+Prerequisite #137 at `23fc046352721a39e98ea5eeb6ae0cff50ee29cf` supplies
+runtime tree `07094e501be1c5ca837c765c8a7590ccde274c22`. The earlier pair
+`ab4b1c6a390bf8a90544476252335eb63cc439a5` and
+`9104affb76cd22fb404829be2597377175b285da` supplied historical tree
+`05b0a4ef6abff49b833728ff6b93402a105cdc8f`. Earlier commands and receipts below
+describe their own revisions. See the closing M1a sections for current controls
+and outstanding physical obligations.
 
 M1b's SDK observation, peer/request binding and complete-boundary design, then
 M2's managed native Cargo witness, belong to successor PRs. They remain
-required, incomplete work. This scope split makes the completed capability
-slice independently reviewable; it neither completes roadmap 3.2.3/4.2.2 nor
-waives any native, concurrency, scale, default-on or systemd gate. No managed
-compiler runs in this PR. It does not enable defaults or deploy a service.
+required, incomplete work. The source foundation leaves roadmap 3.2.3 and 4.2.2
+open, including native, concurrency and scale checks. Default operation and
+systemd acceptance remain separate. No managed compiler runs in this PR. It
+does not enable defaults or deploy a service.
 
 ## Progress
 
@@ -1601,3 +1600,19 @@ corresponding assertion between passing original and restored controls. The
 workflow bytes matched after restoration. No changed workflow was run. Keep the
 hosted workload, source comparison and actual managed qualification as separate
 outcomes.
+
+### Reviewed source join and hosted failures
+
+Review 8214532054 identified stale opening identities. The joined head abe1a346
+passed all seven local checks with 4658 tests, 786 skips and thirteen
+snapshots. Hosted Act, sweep and mount jobs passed. Run 52708597410 selected
+the legacy capability-only label, refused the host route with status 3 and
+produced no packet. Preserve that refusal. Retire the job selector on this PR
+to exercise ordinary installed recovery on the next implementation milestone.
+This cannot qualify a service.
+
+CI 52708597382 failed three command assertions under the coverage interpreter.
+The active repair is #149. Carry this revision into that successor for
+qualification against the exact parent, preserving the interpreter guard, host
+refusal and isolated command execution. Require successful hosted coverage and
+separate installed evidence before crediting either result.
