@@ -341,3 +341,18 @@ docstring and programme on empty exceptional records. Extend the inert gate
 table with a killed leader, checking negative status and continued teardown.
 Require failure when the status sign is lost, rerun local gates and refresh
 hosted evidence on the corrected revision. Preserve all other ceilings.
+
+## EP-A3 qualification receipt
+
+The source at 244d83e9181dc45cac7e4992a718829892af1ea3 includes all three
+corrections, confirmed by source assessment 8203724047. The sign inversion
+control failed three times with passing controls on each side. All seven local
+gates passed with 3228 tests passing, 757 skips and six snapshots. CodeScene
+reported no staged findings. Hosted CI 52639094417, Act 52639094373, mount
+52639094453 and Cargo 52639095195 passed. Each certified version passed seven
+unlocked and five running cases. The first four passed 133 each, 1.100.1 passed
+145 with two separate skips and 1.94.1 passed the negative control. The
+372771-byte native log has SHA256
+acde901385655ef18674f0ada9ce92ce08d49b77bba0ee7a46bd7eb6b2e53ac7. This receipt
+changes documentation only. Formal review, fresh required checks and the
+remaining programme layers are separate obligations.
