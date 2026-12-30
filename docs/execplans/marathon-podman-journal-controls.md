@@ -293,3 +293,24 @@ Exercise all synchronization partitions and repeat the seven gates. For EP-J3
 compare against this corrected revision and verify that the only change since
 b0955d4e in either test module is this comparison. No production change or
 additional helper is needed.
+
+### EP-J3 dependency reconciliation
+
+Review 8215792920 requested a check of the changed dependencies. The incoming
+PR146 at 6e46d85a22539128c8a412720652096624f40dbf includes 7f5f9088. Compared
+with 63de0827, the journal, contract, serializer, installation helpers, lease
+lock, bounded reads, errors and durability code match. Both owned test modules
+match dcd31348. The reclaim module adds a diagnostic mapping and imports its
+reason constants. The syntax tree of LeaseStatus is unchanged and the journal
+uses only its ACQUIRED member. The parsed project configuration differs only in
+duplication exceptions. The lockfile matches. These changes do not alter the
+synchronization schedule. Repeat the original positive and refusal tests. The
+historical mutation results stand separately.
+
+Before integration, dcd31348 passed all seven local gates with 4,445 passing
+tests, 781 skipped and 16 snapshots.
+
+The joined tree passed the input comparison and all 68 focused cases. CodeScene
+found no issues against PR146. All seven gates passed with 4,700 passes, 786
+skips and 16 snapshots. These are source and journal tests. No managed pilot or
+service ran.

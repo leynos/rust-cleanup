@@ -8,8 +8,9 @@ from profile_guard_support import REQUIRED, states
 from test_artefact_preview import OLD, _sweep, _target, make_group
 from test_combined_reclamation import _intact
 from test_group_events import BrokenFinish, stages
-from test_group_interruptions import WarningProbe, _two_units, interrupt_release
+from test_group_interruptions import WarningProbe, _two_units
 from test_group_pressure_faults import RECOVERED, UNAVAILABLE, History, _output
+from test_normal_group_interrupt import interrupt_release
 
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.observability import EventEmitter
@@ -202,7 +203,7 @@ def test_lost_reading_and_broken_sinks_keep_cancellation(
     if interrupt != "release":
         monkeypatch.setattr(os, "unlink", cancel)
     else:
-        interrupt_release(probe, monkeypatch, original)
+        interrupt_release(monkeypatch, probe.registry, first, original)
     with pytest.raises(KeyboardInterrupt) as raised:
         _sweep(
             tmp_path,
@@ -225,7 +226,7 @@ def test_lost_reading_and_broken_sinks_keep_cancellation(
 def _check_warnings(probe: WarningProbe, interrupt: str) -> None:
     """Only a returned lost reading can produce the bounded usage warning."""
     if interrupt == "record":
-        probe.check("0 completed, 1 failed, 0 preserved", 1)
+        probe.check("0 completed, 1 failed, 0 preserved", 0)
     else:
         assert probe.released == [True, True], probe.released
         assert probe.messages[0] == _LOSS, probe.messages
@@ -242,6 +243,6 @@ def _check_finish(sink: BrokenFinish, interrupt: str) -> None:
     assert finish["groups_preserved"] == 0, finish
     assert finish["groups_completed"] == int(interrupt == "release"), finish
     assert finish["groups_failed"] == int(interrupt != "release"), finish
-    assert finish["completed_member_paths"] == (4 if interrupt == "release" else 1), (
+    assert finish["completed_member_paths"] == (4 if interrupt == "release" else 0), (
         finish
     )

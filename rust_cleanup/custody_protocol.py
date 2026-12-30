@@ -7,7 +7,7 @@ the verified child offer. Socket messages belong to the custody arm adapter.
 import re
 import typing as typ
 
-from rust_cleanup.custody_policy import OfferKind, refuses_offer
+from rust_cleanup.custody_policy import OfferKind
 from rust_cleanup.lease_handoff import LEASE_FDS_VARIABLE, listed_descriptors
 
 if typ.TYPE_CHECKING:
@@ -15,8 +15,6 @@ if typ.TYPE_CHECKING:
 
 OFFER = "BUILD_RESOURCE_LEASE_FDS"
 CONTROL = "BUILD_RESOURCE_LEASE_CONTROL"
-_MAX_LOCKS = 16
-_FIRST_FD = 3
 
 
 def marker_conflicts(environment: cabc.Mapping[str, str]) -> tuple[int, ...]:
@@ -35,17 +33,6 @@ def marker_conflicts(environment: cabc.Mapping[str, str]) -> tuple[int, ...]:
     return listed_descriptors(environment) + listed_descriptors({
         LEASE_FDS_VARIABLE: ",".join(numbers)
     })
-
-
-def incompatible(environment: cabc.Mapping[str, str], *, strict: bool) -> bool:
-    """Refuse nested v1 and mixed offers before opening any new descriptors.
-
-    Returns
-    -------
-    bool
-        True for a received neutral offer, or inherited legacy leases in v1.
-    """
-    return refuses_offer(offer_kind(environment), strict=strict)
 
 
 def offer_kind(environment: cabc.Mapping[str, str]) -> OfferKind:
@@ -71,25 +58,6 @@ def offer_kind(environment: cabc.Mapping[str, str]) -> OfferKind:
     if LEASE_FDS_VARIABLE in environment:
         return OfferKind.LEGACY
     return OfferKind.ABSENT
-
-
-def offer_is_locally_valid(
-    environment: cabc.Mapping[str, str], locks: tuple[int, ...]
-) -> bool:
-    """Validate the bounded unique lock descriptors for one strict offer.
-
-    Returns
-    -------
-    bool
-        Whether the locks and execution environment permit a strict offer.
-
-    Examples
-    --------
-    An empty descriptor tuple is refused before socket or process creation.
-    """
-    if not 0 < len(locks) <= _MAX_LOCKS or min(locks) < _FIRST_FD:
-        return False
-    return len(set(locks)) == len(locks) and not incompatible(environment, strict=True)
 
 
 def child_environment(
