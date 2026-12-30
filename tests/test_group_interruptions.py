@@ -1,7 +1,6 @@
 """Interrupt real group attempts and observe the guards at warning delivery."""
 
 import dataclasses
-import os
 import typing as typ
 
 import pytest
@@ -10,6 +9,7 @@ from profile_guard_support import REQUIRED, states
 from test_artefact_preview import OLD, _sweep, _target, make_group
 from test_combined_reclamation import _intact
 from test_group_events import BrokenFinish
+from test_normal_group_interrupt import Interrupted, _inject, interrupt_release
 
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.observability import EventEmitter
@@ -18,7 +18,6 @@ from rust_cleanup.reclaim import LeaseStatus
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-    from rust_cleanup.lease_handle import Lease
 
 pytestmark = pytest.mark.usefixtures("isolate_xdg")
 
@@ -70,8 +69,16 @@ def _two_units(tmp_path: Path) -> tuple[Path, Path, str, str]:
 
 
 @pytest.mark.parametrize("sink", ["working", "broken"])
+@pytest.mark.parametrize(
+    "trial",
+    [
+        Interrupted("before", 0, 0),
+        Interrupted("after", 0, 1),
+        Interrupted("second", 1, 1),
+    ],
+)
 def test_only_the_interrupted_filesystem_reports_progress(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sink: str
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, sink: str, trial: Interrupted
 ) -> None:
     """A partial unlink on the second logical mount excludes earlier successes."""
     telemetry = RecordingSink()
@@ -79,13 +86,6 @@ def test_only_the_interrupted_filesystem_reports_progress(
     make_group(last, "c", OLD + 10)
     probe = WarningProbe(LeaseRegistry(tmp_path / "leases"), last)
     cancelled = KeyboardInterrupt()
-    unlink = os.unlink
-
-    def interrupt(name: str, *, dir_fd: int | None = None) -> None:
-        """Stop immediately after the second filesystem loses its output."""
-        unlink(name, dir_fd=dir_fd)
-        if dir_fd is not None and name == f"libp-{current}.rlib":
-            raise cancelled
 
     def warn(message: str) -> None:
         """Deliver progress, optionally failing during the original unwinding.
@@ -101,7 +101,7 @@ def test_only_the_interrupted_filesystem_reports_progress(
             raise RuntimeError(msg)
 
     with monkeypatch.context() as fault:
-        fault.setattr(os, "unlink", interrupt)
+        _inject(fault, trial, cancelled, last / f"debug/.fingerprint/p-{current}")
         with pytest.raises(KeyboardInterrupt) as raised:
             _sweep(
                 tmp_path,
@@ -115,15 +115,18 @@ def test_only_the_interrupted_filesystem_reports_progress(
             )
     assert raised.value is cancelled, "secondary error replaced cancellation"
     assert not (first / f"debug/.fingerprint/p-{done}").exists(), first
-    assert not (last / f"debug/deps/libp-{current}.rlib").exists(), last
+    assert (last / f"debug/deps/libp-{current}.rlib").exists() == (trial.absent == 0), (
+        last
+    )
     for name in ("lib-p", "lib-p.json"):
         assert (last / f"debug/.fingerprint/p-{current}" / name).is_file(), name
     _intact(last, "c")
-    probe.check("0 completed, 1 failed, 0 preserved", 1)
-    _check_interrupted_events(telemetry)
+    confirmed = trial.confirmed
+    probe.check("0 completed, 1 failed, 0 preserved", confirmed)
+    _check_interrupted_events(telemetry, confirmed)
 
 
-def _check_interrupted_events(telemetry: RecordingSink) -> None:
+def _check_interrupted_events(telemetry: RecordingSink, confirmed: int) -> None:
     """Finish each filesystem with only its own reported prefix."""
     success, interrupted = [
         r
@@ -136,9 +139,8 @@ def _check_interrupted_events(telemetry: RecordingSink) -> None:
     assert interrupted["groups_completed"] == interrupted["groups_preserved"] == 0, (
         interrupted
     )
-    assert interrupted["groups_failed"] == interrupted["completed_member_paths"] == 1, (
-        interrupted
-    )
+    assert interrupted["groups_failed"] == 1, interrupted
+    assert interrupted["completed_member_paths"] == confirmed, interrupted
 
 
 def test_guard_inspection_cancelled_before_any_unlink(tmp_path: Path) -> None:
@@ -186,37 +188,6 @@ def test_guard_inspection_cancelled_before_any_unlink(tmp_path: Path) -> None:
     probe.check("0 completed, 0 failed, 1 preserved", 0)
 
 
-def interrupt_release(
-    probe: WarningProbe, monkeypatch: pytest.MonkeyPatch, failure: BaseException
-) -> None:
-    """Make the real registry release the lease before the scripted failure."""
-    acquire = probe.registry.try_exclusive
-
-    def arm(path: Path) -> tuple[LeaseStatus, Lease | None]:
-        """Attach the fault to the real first exclusive handle.
-
-        Returns
-        -------
-        tuple
-            The actual registry result.
-        """
-        assert path == probe.target, path
-        status, lease = acquire(path)
-        assert lease is not None, status
-        release = lease.on_release
-        assert release is not None, "registry release callback missing"
-
-        def fail() -> None:
-            """Invalidate the real lock table before delivering the fault."""
-            release()
-            raise failure
-
-        lease.on_release = fail
-        return status, lease
-
-    monkeypatch.setattr(probe.registry, "try_exclusive", arm)
-
-
 def test_release_failure_between_batches_keeps_the_completed_record(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -224,7 +195,7 @@ def test_release_failure_between_batches_keeps_the_completed_record(
     first, pending, unit, _ = _two_units(tmp_path)
     probe = WarningProbe(LeaseRegistry(tmp_path / "leases"), first)
     failure = RuntimeError("outer release failed")
-    interrupt_release(probe, monkeypatch, failure)
+    interrupt_release(monkeypatch, probe.registry, first, failure)
     with pytest.raises(RuntimeError, match="outer release failed") as raised:
         _sweep(
             tmp_path,
