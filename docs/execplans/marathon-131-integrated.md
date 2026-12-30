@@ -19,7 +19,7 @@ invocation lock, state, disabled operation and preview event silence. An
 interrupted span describes only its filesystem's observed prefix.
 
 A call can remove a path and then raise before reporting completion. A record
-for that interruption is failed even with zero confirmed members. The current
+for that interruption is failed even with zero confirmed members. The original
 second-filesystem fixture expects one member after the first unlink raises.
 Distinguish this case from interruption after one returned unlink. Assert disk
 state and confirmed count independently, untouched followers, released guards,
@@ -36,7 +36,7 @@ fixture and command seams. No new instrumentation or runtime dependency.
 
 ## Execution and recovery
 
-- [ ] EP-T1. Challenge this supplement and compare the original M1–M3
+- [x] EP-T1. Challenge this supplement and compare the original M1–M3
   receipts with the current source. Check integration assumptions, cap,
   pressure exclusion, mapping and independently counted outcomes. Advance
   independent test controls while the predecessor is qualifying.
@@ -86,14 +86,14 @@ one inventory per invocation and one deletion pair per reached filesystem,
 independent of position count. The current outer-refusal control establishes no
 successful deletion.
 
-- [ ] Add one parameterized command test in test_group_events for one and
+- [x] Add one parameterized command test in test_group_events for one and
   512 eligible profiles. Use the existing fresh fixture, real registry, stopped
   clock, recording sink and normal sweep. Require one inventory and one
   deletion pair, exactly the independently expected completed identities,
   aggregate member totals and actual absence of every output and fingerprint.
   Keep existing detector events out of the pair count. No slow-path timing
   claim follows from the stopped clock.
-- [ ] Require a private premature batch cut to fail only the large case.
+- [x] Require a private premature batch cut to fail only the large case.
   Keep before and restored runs. Repeat focused event tests, CodeScene and the
   ordered seven gates. Carry the PR130 receipt correction once published and
   check unchanged exceptional accounting. Keep the additional test under 60
@@ -124,3 +124,32 @@ changed family of nine type-only import blocks. Replace the eight-member
 exception with this exact set. No executable logic is shared. Compare CodeScene
 against PR130 because the staged merge also includes the parent's existing
 changes to the interruption tests.
+
+### EP-R6. Preserve secondary reporting failures
+
+Review 8219431678 confirmed the member and competing finish controls at
+e25acd75. The seven gates passed with 3,517 passes, 748 skips and nine
+snapshots. The original fixture assumption above is historical. If the first
+unlink took effect but raised, zero members are confirmed. A later unlink that
+raises leaves one earlier successful call confirmed.
+
+The Unit Architecture review identified three silent secondary failures. Each
+exceptional path must re-raise the original object and append only the
+reporting operation and exception class. Use the existing preserve_primary
+contract. A normal finish failure remains primary. No change to telemetry,
+group counts, usage or cancellation policy follows. Keep the PR130 join
+separate until its updated gates finish.
+
+- [ ] Assert the exact notes for inventory finish, deletion finish and warning
+  delivery. Fail the interrupted summary calculation separately. Preserve
+  first-exception identity and require exactly one bounded note per secondary
+  failure. Run before repair. Confirm that actual effects, releases and
+  untouched followers still match the independent fixtures.
+- [ ] Replace silent suppression at the three sites. Limit the correction to
+  20 changed production and 45 test lines. Repeat the focused tests, staged
+  CodeScene and seven gates. Restore the previous code if the primary changes
+  or a private message appears in a note.
+- [ ] Separately clarify the names of truncation and inventory reporting,
+  move the warning rendering to the existing reporting module and repeat the
+  focused and full checks. Keep this refactor under 60 changed production
+  lines. Recheck remaining delivery gates after the upstream join.
