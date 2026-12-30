@@ -6,12 +6,13 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 be kept up to date as work proceeds.
 
 Status: APPROVED (2026-12-26, at `13fa6bc`, with Q1 to Q6 answered and seven
-corrections, all recorded below). `EP-M1` and `EP-M2` are done; `EP-M3` and
-`EP-M4` are not started.
+corrections, all recorded below). This layer completes `EP-M1` through `EP-M3`.
+PR #129 carries the separate `EP-M4` Cargo recovery work.
 
-Branch: `marathon-3-1-2-attempt`, based on `ef20ea58` (PR #123). The original
-first two layers were `919339a3` and `a8b954cb`, based on `b1ac266`. Their work
-is carried onto the published guard at `001a186e`.
+Branch: `marathon-3-1-2-failures` (PR #127), based on `marathon-3-1-2-attempt`
+at `e33dc3b6` (PR #126) following merge `70af48a3`. The earlier base was
+`49d30b85`. The original first two layers were `919339a3` and `a8b954cb`, based
+on `b1ac266`. Their work is carried onto the published guard at `001a186e`.
 
 Roadmap item: `3.1.2` in `docs/roadmap.md`: "group revalidation and confined
 member removal with fingerprint metadata removed last".
@@ -279,11 +280,21 @@ unlink or `rmdir` for every n and then building.
 | with some outputs left            | fingerprint whole      | a candidate again, when old enough (Q5)    |
 | with no output left               | fingerprint whole      | preserved, `no-output`                     |
 | with part of the fingerprint left | no output              | preserved, `no-output` or unwitnessed kind |
-| with all files gone               | empty unit directories | preserved, counted as an unknown entry     |
+| with all files gone               | empty unit directories | preserved, never a candidate (below)       |
 
 *Table 3: Fingerprint files are reached only when every output is gone. The
 later-sweep column is this plan's reading of `artefact_kinds` and
 `artefact_layout`; EP-M3 writes each row as a test with a handwritten result.*
+
+Amended 2026-12-26, on the failure tests: the last row first said "counted as
+an unknown entry". The reason depends on which directories remain: legacy,
+`fingerprint-unknown` while the fingerprint directory is there and
+`orphan-entry` once it is gone; per-unit, `unsupported-layout` when no other
+unit is in the profile and `fingerprint-unknown` beside one. Such remains are
+empty directories, never a candidate for partial cleanup, and go with the whole
+target. A whole neighbour stays a candidate in every case. After the last
+removal, no unit remains to preserve. If the last per-unit group was alone, the
+unrecognized profile itself contributes one `unsupported-layout` entry.
 
 Unlinking outputs changes the modification time of a unit's *own* directory (a
 per-unit unit directory), so such a part-removed group looks recently used and
@@ -508,10 +519,32 @@ change; any command path would need the new code; a gate fails three times.
   old head `a3647e2`) and brought up to 3.1.1 as finished: locks that cannot be
   read count as changed, the remover's `inventory-unavailable` is placed, and
   `atime-overlay` is divided with the other reasons.
-- [ ] `EP-M3` injected failures, later sweeps, and survival properties.
-- [ ] `EP-M4` real-Cargo stages, documents, roadmap.
+- [x] (2026-12-26) `EP-M3` injected failures, later sweeps, and survival
+  properties: every unlink and `rmdir` of both layouts failed with an error,
+  alone and beside a whole unit, and interrupted before and after the call;
+  neighbours, unowned files and changes drawn around one unit. No production
+  code. Ten planted faults each caught three times in three. 513 lines of tests
+  against 520.
+- [x] (2026-12-27) `EP-M3` replayed onto `b1ac266` (old boundary `a3647e2`,
+  old head `128293f`). The survival property takes its row in the verification
+  inventory, 89 `@given` functions in all, and the later sweep passes
+  `assemble` the `renewed` keyword.
+- [x] (2026-12-28) Extend `EP-M3` after review of `c6b35f61`. Compare
+  the remaining tree and the next inventory for each of 36 errors and 72
+  interruptions. Check the exact exception, confirmed prefix, target, profile,
+  layout, hash, and separate reason counts for groups and entries. Use the
+  existing no-atime snapshot to compare paths, kinds, inodes and contents
+  against the original tree minus the handwritten prefix.
+- [ ] `EP-M4` real-Cargo stages, documents, roadmap (PR #129).
 
 ## Surprises & discoveries
+
+- 2026-12-28. The final interruption after a lone per-unit removal left
+  the shared build container. The first expected result overlooked its
+  unsupported profile. The independent filesystem check confirmed that all
+  owned names had gone and the shared container survived. Legacy keeps two
+  unknown entries while the empty fingerprint and build roots remain, then one
+  orphan once the fingerprint root goes.
 
 - (2026-12-26) The age margin that protects a running program is the limit
   less one day, not the limit, because `relatime` may leave an access time up
@@ -528,6 +561,14 @@ change; any command path would need the new code; a gate fails three times.
   target. Not changed here; reported to the desk.
 
 ## Decision log
+
+- 2026-12-28. In `EP-M3`, draw whether the first two owned outputs share
+  an inode and whether either has an alias outside the target. Verify those
+  relations before planning. Named cases include independent outputs with and
+  without an alias and both layouts sharing an inode beside neighbours. Reuse
+  the existing survival snapshot only on private fixtures. The tests now use
+  578 net lines against 520, within the existing 20% allowance. This covers
+  both sides of interruption, typed counts and the link draws.
 
 All dated 2026-12-26. Put by the journeyman, answered by the desk.
 
@@ -563,6 +604,9 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
 - 2026-12-26: replayed onto `21a7e64`, with no conflict. Its `revalidate`
   gives `nested-target-root` and `shared-fingerprint` for a group listed with
   either; two built-target cases hold that each stops the group alone.
+- 2026-12-26: `EP-M3`'s survival property takes each change as a parameter, so
+  that none depends on being drawn, in place of counting the classes drawn.
+  Named examples reach each layout among neighbours.
 - 2026-12-26: two pull requests. Part 1 ends at `69d35a2` on branch
   `roadmap-3-1-2-part1`; part 2 was replayed onto it. Two built cases rested on
   the change time moving within a clock tick and could have flaked: the used
@@ -615,15 +659,23 @@ All dated 2026-12-26. Put by the journeyman, answered by the desk.
 
 ## Outcomes & retrospective
 
+The 28 December review checks passed 117 focused cases. Against the earlier
+tests, changing a neighbour's bytes, duplicating a candidate while keeping the
+count, moving a group refusal into the entry counts and undercounting two
+entries all passed unnoticed. The new tests rejected each fault as well as a
+spurious orphan on the final reread and the loss of an outside alias. These are
+synthetic histories on disposable trees. Cargo rebuild evidence belongs to the
+next layer.
+
 2026-12-26, after `EP-M2`: `attempt_group` composes the target checks, the
 guard, the inspections, 3.1.1's second listing and remover, and ends in one
 record and a stop. No command reaches it, and a test holds that. The witnesses
 for a running program, a waiting build, and an unlocked Cargo are committed.
-Not yet shown: each failure part way, what a later sweep does with the remains,
-the survival properties (`EP-M3`), and builds after a stopped attempt (`EP-M4`).
-`INV-unreached` and Table 2 are covered; the rest of Table 6 that belongs to
-the attempt's order has its planted faults. Test line estimates ran well under
-the result: the limit was raised four times.
+`EP-M3` then showed each failure part way, what a later sweep does with the
+remains, and what survives. Not yet shown: builds after a stopped attempt
+(`EP-M4`). `INV-unreached` and Table 2 are covered; the rest of Table 6 that
+belongs to the attempt's order has its planted faults. Test line estimates ran
+well under the result: the limit was raised four times.
 
 2026-12-27, after the replay onto 3.1.1 as finished: the composition needed two
 changes, both toward keeping: a lock check that cannot read counts as changed,
@@ -716,7 +768,7 @@ go to `evidence/roadmap-3-1-2` in the scratch directory.
 ## Validation and acceptance
 
 Accepted when each scenario below passes as a test, each planted fault of Table
-5 is caught, and all gates exit 0.
+6 is caught, and all gates exit 0.
 
 - Given a planned group that a build then read, when it is attempted, then it
   is `preserved` as `revalidation-changed` and no file has moved.
@@ -774,6 +826,18 @@ replay is recorded with the boundary below this layer before it starts; the
 present one is `21a7e64`.
 
 ## Revision note
+
+2026-12-28. Replayed the third layer on #126 (`f9a8a261`). The inventory keeps
+the new `close_all` property and now lists 90 generated functions. A returned
+refusal cannot count the provisional name. On an operating system error,
+`_take` pops that name before the remover returns a reason. Removing the pop
+made all 36 error cases in `test_an_error_at_any_step_stops_there` fail, either
+on the stop scope or on the recorded names. The later PR126 repair drops the
+uncertain tail after interruption. Count confirmed names separately from the
+exact disk changes at the injected syscall boundary.
+
+2026-12-27: the third layer replayed: the verification inventory lists the
+survival property.
 
 2026-12-27: the second layer replayed: Table 2 says what an unreadable lock
 check and the remover's `inventory-unavailable` stop, and why.

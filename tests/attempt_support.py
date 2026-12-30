@@ -1,10 +1,17 @@
-"""Attempt a really planned group with the production guard and listing."""
+"""Exercise a planned group through the production guard and relisting.
+
+ORDER defines the expected operation sequence independently of the remover.
+Disturbed injects changes at attempt boundaries. With a stand-in remover,
+reached collects the checked input. With real removal it collects the final
+disposition so a test can compare that record with the surviving files.
+"""
 
 import dataclasses
 import types
 import typing as typ
 
 import relisting_support as planning
+from relisting_support import HASH
 
 from rust_cleanup import artefact_contracts as contracts
 from rust_cleanup import artefact_vocabulary as vocabulary
@@ -21,6 +28,34 @@ if typ.TYPE_CHECKING:
 _RECORDING = atime_mounts.MountClass(atime_mounts.AtimeClass.COALESCED)
 
 
+# One unit's names by layout, in the order removal takes them: outputs in path
+# order, then fingerprint files, then directories, the deepest first.
+ORDER: typ.Final = {
+    vocabulary.GroupLayout.LEGACY: (
+        f"debug/build/p-{HASH}/out/deep/generated",
+        f"debug/deps/libp-{HASH}.rlib",
+        f"debug/native/p-{HASH}",
+        f"debug/p-{HASH}.d",
+        f"debug/.fingerprint/p-{HASH}/lib-p",
+        f"debug/.fingerprint/p-{HASH}/lib-p.json",
+        f"debug/build/p-{HASH}/out/deep",
+        f"debug/build/p-{HASH}/out",
+        f"debug/.fingerprint/p-{HASH}",
+        f"debug/build/p-{HASH}",
+    ),
+    vocabulary.GroupLayout.PER_UNIT: (
+        f"debug/build/p/{HASH}/out/deep/libp.rlib",
+        f"debug/build/p/{HASH}/run/stdout",
+        f"debug/build/p/{HASH}/fingerprint/lib-p",
+        f"debug/build/p/{HASH}/out/deep",
+        f"debug/build/p/{HASH}/fingerprint",
+        f"debug/build/p/{HASH}/out",
+        f"debug/build/p/{HASH}/run",
+        f"debug/build/p/{HASH}",
+    ),
+}
+
+
 class Disturbed(typ.NamedTuple):
     """What one attempt meets that differs from a quiet target."""
 
@@ -30,6 +65,8 @@ class Disturbed(typ.NamedTuple):
     )
     before_guard: cabc.Callable[[], object] = lambda: None
     remove_for_real: bool = False
+    # Given every record, the one made as an exception passes through too.
+    kept: cabc.Callable[[contracts.GroupDisposition], object] = lambda _record: None
 
 
 def _identity(target: Path) -> reclaim.FileIdentity:
@@ -93,7 +130,7 @@ def attempt(
         invocation=planning.invocation()._replace(
             mounts=stub(classify=lambda _directory: _RECORDING)
         ),
-        record=records.append,
+        record=lambda record: (records.append(record), disturbed.kept(record)),
         # Asked between the target's questions and the guard.
         classifier=lambda: stub(
             classify=lambda _directory: disturbed.before_guard() or disturbed.atime

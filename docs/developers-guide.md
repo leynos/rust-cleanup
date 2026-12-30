@@ -275,6 +275,12 @@ which `ctypes` reads from a structure's class body to define its layout.
 
 ### Import duplication follow-up
 
+The exception for `tests/test_group_attempt_failures.py` (lines 12–15 and
+22–24) and `tests/test_group_survival_properties.py` (lines 15–18 and 24–26)
+covers imports only. Both use pytest, relisting and attempt support, the group
+vocabulary and `Stops`. They test different outcomes. The detector matches
+paths, so review later matches for new shared logic before accepting them.
+
 The imported test suite contains repeated arrangements for separate safety
 contracts. Its source import retains those scenarios and records reviewed
 families in `tool.duplication_gate.allow`, with a reason, the imported
@@ -505,7 +511,13 @@ Tests script the ports instead of patching module attributes.
   checks, the invocation, and where records go. Locks that cannot be read count
   as changed, and a remover's `inventory-unavailable` is judged like any other
   refusal: the group alone stops when nothing went, the locks are current, and
-  it lists again as checked.
+  it lists again as checked. In `tests/attempt_support.py`, `ORDER` specifies
+  the expected sequence independently of the remover. `Disturbed` injects
+  changes at the attempt boundaries. The stand-in remover appends the checked
+  input to `reached`. The `record` callback saves the disposition and passes it
+  to the `kept` hook. With real removal, the helper separately appends the
+  final disposition to `reached` so tests can check it against the surviving
+  files.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
