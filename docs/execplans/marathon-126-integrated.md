@@ -396,3 +396,9 @@ actual unlink order through the chosen call. A private one-name cap must fail
 the longer rollback case. Keeping the uncertain tail must also fail. Scope
 patches and temporary directories to individual examples, including shrinking.
 Reuse the disturbance hook for observation only.
+
+The first focused run passed 59 cases. CodeScene flagged an increase in mean
+complexity. Keep the physical survivor assertion local to the generated
+fixture, separate from the disposition check shared with the named grid. The
+existing disk assertion covers moved parents and fixed names and cannot
+represent arbitrary suffixes.
