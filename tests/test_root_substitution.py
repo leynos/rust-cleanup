@@ -250,7 +250,10 @@ def test_changed_root_loses_its_observations(
             assert root.resolve(strict=True) == root, "widened traversal"
             if moment == "later" and root == roots[-1]:
                 replace_parent()
-            observed = scan(root)
+            with pytest.MonkeyPatch.context() as patch:
+                entered = _observe_walk(home, patch)
+                observed = scan(root)
+            assert entered == [root, targets[root].parent, targets[root]], entered
             if moment == "end" and root == changed:
                 replace_parent()
             return observed
