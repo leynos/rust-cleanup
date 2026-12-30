@@ -104,3 +104,32 @@ earlier companion trial qualifies the changed managed consumer.
 The approved predicate depends on the live name on both outcomes. Testing only
 successful acquisition would allow a shortcut on contention to go unnoticed. Do
 not change the production predicate or count these as managed trials.
+
+## EP-J5. Preserve the selected name in the combined command
+
+Issue 122 and roadmap 4.2.2 require the actual CLI and both reclamation
+strategies to retain the same authority. Review 8212499146 accepted the busy
+lock tests at 23fc0463. PR124 at 6a00f95e removes a caller-controlled flag.
+PR136 at 5d8b1f71 changes wheel and sequence tests and documentation since the
+common ancestor. No runtime module differs on that side. Keep its consumer
+evidence separate. Buildlimits PR168 at 43a6e6e1 now names 9b436615 for the
+external service test. This integration cannot certify that pair.
+
+- [ ] Join the current PR136 and PR124 without rewriting either. Preserve
+  the direct alias boundary, CLI canonical names, previous custody decisions
+  and exactly one unread-evidence lifetime. Adopt the existing two generated
+  substitution controls. Record both inventory rows and repeat enumeration.
+  Migrate each additional CLI test double to the selected-name boundary. Do not
+  resolve a selected name again, including in mixed histories.
+- [ ] Exercise the public alias, empty selection, CLI redirection, later
+  substitution, custody and mixed-mode histories. Re-route selected names
+  through the resolving entry point in a private copy. Require the real CLI
+  redirection case to fail between passes. Repeat the earlier holding-name and
+  final-check omissions. A generated walk cannot certify a swap restored before
+  the observation. Keep the one-walk and invoker lock contracts.
+- [ ] Repeat CodeScene, seven gates and hosted review. Charge inherited
+  lines to their existing plans. Keep integration-specific changes below 80
+  Python lines. Preserve historical wheel and serial receipts on their own
+  revisions. Stop native trials at the existing resource floor. No account,
+  service or deployment operation follows from this source join. Restore the
+  original inputs if any combined path widens the selected scope.
