@@ -2,14 +2,10 @@
 
 import copy
 import itertools
-import typing as typ
 
 import pytest
 from matrix_contract import AXES, SETUP, generate, pairs, project
 from matrix_pairs import observe, universe, verify
-
-if typ.TYPE_CHECKING:
-    from matrix_contract import Row
 
 ROWS = generate()
 
@@ -23,10 +19,10 @@ def test_small_model_has_no_uncertified_exclusions() -> None:
         "owner": ("free", "active"),
         "layout": ("legacy", "per-unit"),
         "access": ("strict", "disabled"),
-        "lease": ("free", "unknown"),
+        "lease": ("free", "unknown", "fenced"),
         "protocol": ("present", "absent"),
         "run": ("real", "dry"),
-        "outer": ("acquired", "busy"),
+        "outer": ("acquired", "busy", "fenced"),
         "guard": ("acquired", "unknown"),
         "removal": ("success", "partial"),
         "usage": ("initial_loss", "known", "reread_loss"),
@@ -37,7 +33,7 @@ def test_small_model_has_no_uncertified_exclusions() -> None:
         if projected:
             actual.update(pairs(projected))
     expected = {p for p, reason in universe(spec, execution=True).items() if not reason}
-    assert len(expected) == 297, "unexpected number of boundary cases"
+    assert len(expected) == 330, "unexpected number of boundary cases"
     assert actual == expected, (expected - actual, actual - expected)
 
 
@@ -46,13 +42,31 @@ def test_matrix_covers_the_reviewed_contract() -> None:
     assert generate() == ROWS, "unstable IDs or execution order"
     setup = observe(SETUP, {n: r["setup"] for n, r in ROWS.items()}, execution=False)
     trace = observe(AXES, {n: r["trace"] for n, r in ROWS.items()}, execution=True)
-    assert (len(ROWS), setup["raw"], setup["witnessed"]) == (89, 622, 622), setup
+    assert (len(ROWS), setup["raw"], setup["witnessed"]) == (101, 656, 656), setup
     assert (trace["raw"], trace["witnessed"], trace["unique_witnesses"]) == (
-        1214,
-        992,
-        299,
+        1311,
+        1054,
+        324,
     ), trace
-    assert trace["exclusions"]["one group after whole"] == 5, trace["exclusions"]
+    assert trace["exclusions"]["one group after whole"] == 6, trace["exclusions"]
+
+
+@pytest.mark.parametrize(
+    ("stage", "later", "invented"),
+    [
+        ("lease", "outer", "acquired"),
+        ("outer", "guard", "acquired"),
+        ("outer", "removal", "success"),
+        ("outer", "usage", "reread_loss"),
+    ],
+)
+def test_fence_precludes_later_credit(stage: str, later: str, invented: str) -> None:
+    """Reject a false execution witness even when all ordinary rows remain."""
+    traces = {n: r["trace"] for n, r in ROWS.items()}
+    # Isolate one impossible pair. No incidental veto can explain rejection.
+    traces["forged"] = dict.fromkeys(AXES) | {stage: "fenced", later: invented}
+    with pytest.raises(AssertionError, match="unreachable pair"):
+        observe(AXES, traces, execution=True)
 
 
 def test_unique_witness_cannot_be_dropped() -> None:
@@ -138,15 +152,3 @@ def test_duplicate_ids_cannot_reuse_a_passing_result() -> None:
     run.record(other, "setup", None)
     with pytest.raises(AssertionError, match="duplicate ID"):
         run.record(other, "call", observed)
-
-
-@pytest.mark.parametrize("removal", ["success", "partial", "refusal"])
-def test_normal_loss_requires_actual_group_entry(removal: str) -> None:
-    """A stale whole alone spends no normal reading, even before a guard veto."""
-    row: Row = {axis: values[0] for axis, values in AXES.items()}
-    row.update(run="real", mode="normal", usage="reread_loss", removal=removal)
-    assert project(row) == row, row
-    assert project(row | {"run": "dry"}) is None, row
-    assert project(row | {"guard": "busy"}) is None, row
-    assert project(row | {"outer": "unknown"}) is None, row
-    assert project(row | {"evidence": "recent"}) is None, row

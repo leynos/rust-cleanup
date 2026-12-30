@@ -8,7 +8,7 @@ from rust_cleanup.artefact_vocabulary import GroupState
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_attempt import Stops, attempt_group, preserve_primary
 from rust_cleanup.lease_identity import LeaseIdentityError, reclaim_unit
-from rust_cleanup.reclaim import LeaseStatus
+from rust_cleanup.reclaim import LeaseStatus, lease_protection_reason
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -112,10 +112,8 @@ def _refusal(status: LeaseStatus, lease: TreeLease | None, unit: Path) -> Reason
     PreservationReason | None
         An unbound handle cannot authorize a partial removal.
     """
-    if status is LeaseStatus.BUSY:
-        return Reason.LEASE_HELD
     if status is not LeaseStatus.ACQUIRED or getattr(lease, "unit", None) != unit:
-        return Reason.LEASE_UNKNOWN
+        return Reason(lease_protection_reason(status))
     return None
 
 

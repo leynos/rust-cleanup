@@ -75,6 +75,7 @@ class PreservationReason(enum.StrEnum):
 
     ACTIVE_BUILD = "active-build"
     LEASE_HELD = "lease-held"
+    LEASE_CUSTODY_PENDING = "lease-custody-pending"
     LEASE_UNKNOWN = "lease-unknown"
     WHOLE_TARGET_IN_UNIT = "whole-target-in-unit"
     BATCH_GROUP_CAP = "batch-group-cap"

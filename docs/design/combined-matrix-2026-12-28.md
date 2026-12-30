@@ -58,3 +58,20 @@ checks reached the suite. The runtime tree changed to
 passed again. The node manifest, pair classifications and per-pair witness
 digests matched the first run. No custody states are included in either
 denominator.
+
+## Pending custody after the guard merge
+
+The [custody receipt](combined-matrix-custody-2026-12-28.json) records the
+staged suite on parent `823307d2`. All 29 publication controls passed. All 101
+generated and 57 directed cases completed setup, call and teardown. The
+expanded universe covers 656 setup pairs and 1,053 reachable execution pairs.
+The receipt partitions the other 258 pairs by exclusion reason.
+
+Four directed cases isolate a pending custody link as the only veto at planning
+or at exclusive acquisition, in each layout. They check both same-unit groups,
+an independent successful deletion, the untouched shared container, a young
+sibling and an outside project. Clearing the fence does not expand that
+invocation's fixed plan. A fresh invocation must acquire the right unit and
+reclaim both eligible groups. These are real registry operations on synthetic
+trees with scripted usage and writer activity. They establish no result about a
+live supervisor or concurrent Cargo.

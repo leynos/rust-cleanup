@@ -1,4 +1,4 @@
-"""Lease ports shared by the planning and reclamation contract suites.
+"""Lease fixtures and ports shared by contract and launcher suites.
 
 The live registry is exercised with real descriptors in its own contracts.
 The policy suites instead need deterministic answers, so these fakes report an
@@ -9,6 +9,7 @@ import contextlib
 import os
 import typing as typ
 
+from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
 
 if typ.TYPE_CHECKING:
@@ -16,6 +17,8 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     import pytest
+
+    from rust_cleanup.lease_handle import Lease
 
 
 def launcher_workspace(
@@ -71,6 +74,7 @@ def make_unit(root: Path, name: str = "target") -> Path:
 # which DF12's ``trivial-attribute-wrapper`` rejects.
 _REFUSAL_ANSWERS: dict[LeaseStatus, LeaseStatus] = {
     LeaseStatus.BUSY: LeaseStatus.BUSY,
+    LeaseStatus.FENCED: LeaseStatus.FENCED,
     LeaseStatus.UNKNOWN: LeaseStatus.UNKNOWN,
 }
 
@@ -197,3 +201,25 @@ def granted_leases() -> GrantedLeases:
         A port that grants every request.
     """
     return GrantedLeases()
+
+
+def held_shared_lease(root: Path) -> tuple[LeaseRegistry, Path, Lease]:
+    """Prepare one real leased tree for descriptor and custodian contracts.
+
+    Returns
+    -------
+    tuple[LeaseRegistry, Path, Lease]
+        Registry, unit and held lease whose caller must release it.
+
+    Raises
+    ------
+    AssertionError
+        If the fixture cannot obtain its real lease.
+    """
+    registry = LeaseRegistry(root / "registry")
+    unit = make_unit(root)
+    status, lease = registry.acquire_shared(unit)
+    if status is not LeaseStatus.ACQUIRED or lease is None:
+        message = "fixture requires an acquired lease with a live descriptor"
+        raise AssertionError(message)
+    return registry, unit, lease

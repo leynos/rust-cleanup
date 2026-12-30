@@ -38,11 +38,11 @@ def _subject(lab: Lab, key: str) -> Subject:
 @pytest.mark.parametrize(
     "case",
     [
-        ("whole", "05c5e164e606"),
-        ("group", "05c5e164e606"),
-        ("whole", "1da7a23c69ca"),
-        ("group", "522f9b481881"),
-        ("group", "0bb271629cdd"),
+        ("whole", "74593d88e123"),
+        ("group", "74593d88e123"),
+        ("whole", "d5d30d134189"),
+        ("group", "7027e27f4d5e"),
+        ("group", "929383be3c76"),
         ("group", "c87bf93cb19a"),
     ],
 )
@@ -95,7 +95,7 @@ def test_premature_read(
 
 def test_wider_selection(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     """Prove the out-of-scope target really would be removed if included."""
-    subject = _subject(Lab(tmp_path, capsys), "05c5e164e606")
+    subject = _subject(Lab(tmp_path, capsys), "74593d88e123")
     with contextlib.ExitStack() as release:
         assert Probe(subject, release).execute() == 3, "expected unresolved pressure"
     subject.check_disk()

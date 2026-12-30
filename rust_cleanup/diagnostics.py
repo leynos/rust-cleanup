@@ -59,7 +59,8 @@ class ProtectedTarget:
     reason : str
         One of ``active-build``, ``cargo-lock``, ``unknown-activity``,
         ``revalidation-changed``, ``recent-activity``, ``evidence-lost``,
-        ``usage-unavailable``, ``lease-held``, ``lease-unknown``,
+        ``usage-unavailable``, ``lease-held``, ``lease-custody-pending``,
+        ``lease-unknown``,
         ``path-replaced``, ``mount-point``, or ``mount-unknown``.
     """
 
@@ -297,6 +298,7 @@ PROTECT_RECENT = "recent-activity"
 PROTECT_EVIDENCE_LOST = "evidence-lost"
 PROTECT_USAGE_UNAVAILABLE = "usage-unavailable"
 PROTECT_LEASE_HELD = "lease-held"
+PROTECT_LEASE_CUSTODY_PENDING = "lease-custody-pending"
 PROTECT_LEASE_UNKNOWN = "lease-unknown"
 PROTECT_PATH_REPLACED = "path-replaced"
 PROTECT_MOUNT_POINT = "mount-point"

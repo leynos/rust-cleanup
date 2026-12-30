@@ -262,6 +262,7 @@ def test_failed_reread_keeps_absent_key(
     _seed(lab)
     target = lab.target("retained")
     make_group(target, "a", NOW - 3 * DAY)
+    _intact(target, "a")
     lab.command({"a": (82, None)}, "--artefacts", status=3)
     mount = tmp_path / "a"
     assert lab.history.reads == [(mount, 82), (mount, None)], lab.history

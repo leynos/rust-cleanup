@@ -95,6 +95,7 @@ def _unit(_path: Path) -> Path:
 @pytest.mark.parametrize(
     ("status", "held", "reason"),
     [
+        (LeaseStatus.FENCED, None, Reason.LEASE_CUSTODY_PENDING),
         (LeaseStatus.BUSY, None, Reason.LEASE_HELD),
         (LeaseStatus.UNKNOWN, None, Reason.LEASE_UNKNOWN),
         (LeaseStatus.ACQUIRED, None, Reason.LEASE_UNKNOWN),
@@ -308,9 +309,8 @@ def test_busy_profiles_are_tried_only_once(rows: list[tuple[Path, str]]) -> None
     batch = _batch(rows)
     run_batch(batch, _leases(world), world.ports(), resolve=_unit)
     assert world.calls.count("guard") == len(set(rows)), "profile revisited or missed"
-    assert [r.group for r in world.records] == [r.group for r in batch.records], (
-        "reordered"
-    )
+    expected = [r.group for r in batch.records]
+    assert [r.group for r in world.records] == expected, "reordered"
 
 
 def test_a_real_outer_lease_survives_until_interrupt_unwinding(tmp_path: Path) -> None:

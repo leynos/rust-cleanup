@@ -1019,13 +1019,18 @@ directory before starting anything. It reads Cargo configuration from
 working directory, then applies command-line, environment, and workspace
 defaults. A `--config` it cannot read or decide, an unresolvable workspace, or
 an unavailable registry refuses the workload before it touches the tree.
-`--print-units` shows the resolved units without running anything.
+`--print-units` shows the resolved units without running anything. It writes
+each path's own bytes, one per line, so that a script gets the real path; a
+name holding a newline cannot be told apart in that format. The launcher's
+messages show such names with backslash escapes.
 
 Once the leases are held, the launcher replaces itself with the workload. The
 process a caller started is then the workload: a signal sent to it stops the
 build, death by signal is reported as such, and the exit status, terminal, and
-open descriptors are the ones the workload would have had if started directly.
-An executable that cannot be found or run is reported as 127 or 126.
+open descriptors are the ones the workload would have had if started directly,
+except that a missing standard input, output, or error is `/dev/null`, so that
+a lease lock never takes its number. An executable that cannot be found or run
+is reported as 127 or 126.
 
 The default waits for a cleaner's exclusive lease. `--no-wait` refuses instead.
 Both behaviours are deliberate: a managed builder must not touch the tree until
@@ -1172,6 +1177,10 @@ line, but a reason can quote a configured path or alias name. The launcher
 creates the file and its directory, and does not rotate it. If it cannot write
 the line in full, it says so and runs the workload anyway.
 
+With standard error closed or unwritable, the launcher's messages are dropped,
+and are never sent to standard output. An unleased start still builds, and a
+refusal still exits 2.
+
 A held tree is not a reason to run unleased. The launcher still waits for a
 cleaner, including one whose registry it cannot otherwise use, and with
 `--no-wait` a held tree is still refused with status 2. It goes ahead without a
@@ -1251,7 +1260,7 @@ repeated sweep token never reuses a file; a numeric suffix keeps each sweep's
 byte cap independent. Receipts never contain command lines, environment values,
 or exception text. Exported telemetry keeps path-free counters, including
 `protected_lease_held`, `protected_lease_unknown`, and
-`protected_path_replaced`.
+`protected_path_replaced`, and `protected_lease_custody_pending`.
 
 ### Deploy and rehearse
 
@@ -1418,12 +1427,13 @@ The managed launcher has its own reference:
 rust-cleanup-lease [OPTIONS] -- COMMAND [ARG ...]
 ```
 
-| Option            | Purpose                                                                                         |
-| ----------------- | ----------------------------------------------------------------------------------------------- |
-| `--help`, `-h`    | Display the installed launcher's help.                                                          |
-| `--no-wait`       | Refuse when the cleaner holds an exclusive lease instead of waiting.                            |
-| `--print-units`   | Print the resolved lease units and exit without running the command.                            |
-| `--refusal-fd FD` | Write one bounded `refusal=<class>` line to this writable descriptor when the launcher refuses. |
+| Option               | Purpose                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| `--help`, `-h`       | Display the installed launcher's help.                                                          |
+| `--lease-handoff v1` | Require the trusted direct adapter custody protocol before writers start.                       |
+| `--no-wait`          | Refuse when the cleaner holds an exclusive lease instead of waiting.                            |
+| `--print-units`      | Print the resolved lease units and exit without running the command.                            |
+| `--refusal-fd FD`    | Write one bounded `refusal=<class>` line to this writable descriptor when the launcher refuses. |
 
 The launcher exits 0 for success, the workload's status when it ran, 2 for a
 refusal before the workload started, and the shell's 126 or 127 statuses for an
@@ -1450,3 +1460,54 @@ If interrupted, the command tries to warn about the outcomes recorded on that
 filesystem after releasing the guards. The totals can omit work in flight. An
 abrupt kill may leave no warning. Inspect the tree and run a normal Cargo build
 before relying on any affected outputs.
+
+A pending custody link preserves every retained group in its reclaim unit. The
+reason is `lease-custody-pending`. A fence observed at planning still protects
+those groups if it clears later in that invocation. A refusal at exclusive
+acquisition preserves the planned batch before any profile guard is taken.
+Retry with a fresh invocation after verified release.
+
+## Trial supervised leases
+
+The experimental `rust-cleanup-lease --lease-handoff v1 -- ADAPTER ...`
+requires a directly invoked adapter and supervisor verified together against
+[the conditional agreement](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody).
+
+### Pre-fork refusal categories
+
+Before a custodian starts, a refusal reports a bounded category. Fix an
+`invalid-offer` by correcting the inherited lease descriptors. A
+`descriptor-collision` means a control or lock descriptor uses a reserved
+number; arrange non-colliding descriptors. For `descriptor-setup-failed`, check
+whether the adapter descriptor can be made inheritable. For `socketpair-failed`
+or `fork-failed`, inspect process and descriptor resource limits. The
+compatibility category `unavailable` covers older or otherwise unclassified
+startup failures. The message includes no paths or descriptor numbers. Use only
+in isolated tests with a verified pin, a known output tree and contained
+uncached work. Never pass this option to Cargo, a legacy adapter, a shell or a
+shared cache. The launcher cannot identify an incompatible executable.
+Unsupported nesting and unleased fallback are refused.
+
+Upgrade cleaners first so all participants respect pending links. Install the
+matching supervisor and adapter before enabling the option. To roll back, stop
+new launches, drain every writer and verify no pending links remain before
+restoring legacy cleaners. A crash can strand a `.pending` link. Keep cleanup
+blocked even if the kernel lock is released. Wait until an operator verifies
+all associated scopes and writers have ended. Remove only the reviewed pending
+link, never its lock. Legacy process-lifetime leases remain the default for
+participating processes.
+
+An unrecognized scope population record keeps custody and pending links in
+place until the original scope reports verified emptiness. The custodian
+attempts one `scope-unknown` diagnostic per wait. Diagnostic transport failure
+leaves custody intact. An `OSError` from a lifecycle diagnostic also cannot
+prevent removal of that invocation's fences after the original scope is
+verified empty. Scope uncertainty and persistence failures still preserve the
+remaining links for inspection.
+
+A `lease-custody-pending` protection reason means that persistent custody links
+prevent reclamation. It can describe an active custodian or a link left after
+custodian loss. Inspect the private lease registry for `.pending` links. Match
+each link's inode to its `.lock` entry. Verify that every writer has exited and
+that no custodian still owns that invocation before removing only the reviewed
+pending links. Never remove the lock files or registry marker.

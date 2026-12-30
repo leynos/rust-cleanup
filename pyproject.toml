@@ -849,7 +849,7 @@ members = ["rust_cleanup/diagnostics.py", "rust_cleanup/artefact_reporting.py", 
 reason = "Only type-checking imports match. A shared module would couple independent production ports and test fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
-members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_execution.py", "tests/matrix_trace.py", "rust_cleanup/group_batch.py", "tests/matrix_attempts.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "rust_cleanup/planning.py", "tests/attempt_support.py", "tests/test_combined_sequence_support.py", "tests/test_combined_limits.py", "tests/test_lease_workflow_support.py", "tests/test_normal_group_interrupt.py"]
+members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_execution.py", "tests/matrix_trace.py", "rust_cleanup/group_batch.py", "tests/matrix_attempts.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "rust_cleanup/planning.py", "tests/test_combined_sequences.py", "tests/test_reclamation_support.py", "tests/test_custody_sequences.py", "tests/attempt_support.py", "tests/test_combined_sequence_support.py", "tests/test_combined_limits.py", "tests/test_lease_workflow_support.py", "tests/test_normal_group_interrupt.py"]
 reason = "Only imports match. Separate test observers and production ports need their own dependencies. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
@@ -867,6 +867,10 @@ reason = "Only imports match. Separate test observers and production ports need 
 [[tool.duplication_gate.allow]]
 members = ["tests/matrix_subject.py", "tests/test_combined_limits.py"]
 reason = "Only imports match. Separate test observers and production ports need their own dependencies. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_lease_companion_systemd.py", "tests/test_lease_exec.py"]
+reason = "The process tests share standard-library and pytest imports only. A common import module would hide which test controls signals. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
 members = ["tests/test_profile_guard_mount_policy.py", "tests/test_profile_guard_races.py"]

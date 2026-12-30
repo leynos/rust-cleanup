@@ -27,8 +27,8 @@ if typ.TYPE_CHECKING:
 type Universe = dict[Pair, str | None]
 type Witnesses = dict[Pair, list[str]]
 
-SCHEMA = "79cb2f89541be52a012d7c43f62afade2d8233bc28a059fdca466b3c5108348d"
-PLAN = "e95a402dcea6e2fde8e32917a61cf9d5f72ee0bc88c79f0cf9976a991c39644a"
+SCHEMA = "6c230e6f83eea81d4f2ac4d631fe6447105c0897f603ce4c7f8b7ecc8b7d5503"
+PLAN = "9ca0b25ff77da652bb77a0e67ffae8e99181a2797acc6c682d7ebbe2d3d3751e"
 
 
 class _Veto(typ.NamedTuple):
@@ -55,8 +55,8 @@ class _Veto(typ.NamedTuple):
 # The first applicable rule owns the reason. Each describes a *pair* of
 # incompatible observations, independent of how project() masks a whole row.
 _UNMEASURED = {"usage", "run", "prior", "whole_ttl", "group_ttl"}
-_REFUSED = ("busy", "unknown")
-_UNGUARDED = (*_REFUSED, "unsupported")
+_REFUSED = ("busy", "unknown", "fenced")
+_UNGUARDED = ("busy", "unknown", "unsupported")
 _YOUNG = ("recent", "future", "unavailable")
 _WRITER = ("active", "uncertain")
 _MISSING = ("absent", "unlisted")
@@ -72,7 +72,7 @@ _VETOES = (
     _Veto("protocol", _MISSING, ("access",), "protocol precedes access"),
     _Veto("evidence", _YOUNG, LATE, "evidence prevents dispatch"),
     _Veto("run", ("dry",), LATE, "run prevents dispatch"),
-    _Veto("lease", ("held", "unknown"), LATE, "lease prevents dispatch"),
+    _Veto("lease", ("held", "unknown", "fenced"), LATE, "lease prevents dispatch"),
     _Veto("owner", _WRITER, LATE, "owner prevents dispatch"),
     _Veto("protocol", _MISSING, LATE, "protocol prevents dispatch"),
     _Veto("access", ("disabled", "unavailable"), LATE, "mount veto"),

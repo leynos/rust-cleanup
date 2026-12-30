@@ -26,6 +26,7 @@ from test_reclamation_support import (
 )
 
 from rust_cleanup.diagnostics import (
+    PROTECT_LEASE_CUSTODY_PENDING,
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_PATH_REPLACED,
@@ -204,7 +205,13 @@ def _identity_plan(tmp_path: Path) -> tuple[Path, FilesystemPlan]:
     ("status", "reason"),
     [
         pytest.param(LeaseStatus.BUSY, PROTECT_LEASE_HELD, id="busy"),
+        pytest.param(
+            LeaseStatus.FENCED,
+            PROTECT_LEASE_CUSTODY_PENDING,
+            id="custody-fence",
+        ),
         pytest.param(LeaseStatus.UNKNOWN, PROTECT_LEASE_UNKNOWN, id="unknown"),
+        pytest.param(LeaseStatus.ACQUIRED, PROTECT_LEASE_UNKNOWN, id="missing-holder"),
     ],
 )
 def test_a_refused_lease_preserves_the_candidate(

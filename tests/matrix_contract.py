@@ -28,10 +28,10 @@ AXES: Levels = {
     "owner": ("free", "active", "uncertain"),
     "layout": ("legacy", "per-unit"),
     "access": ("strict", "coalesced", "disabled", "unavailable"),
-    "lease": ("free", "held", "unknown"),
+    "lease": ("free", "held", "unknown", "fenced"),
     "protocol": ("present", "absent", "unlisted"),
     "run": ("dry", "real"),
-    "outer": ("acquired", "busy", "unknown"),
+    "outer": ("acquired", "busy", "unknown", "fenced"),
     "guard": ("acquired", "busy", "unsupported", "unknown"),
     "removal": ("success", "refusal", "partial"),
     "usage": ("known", "initial_loss", "reread_loss"),
@@ -252,7 +252,7 @@ def generate() -> Manifest:
     Examples
     --------
     >>> len(generate())
-    89
+    101
     """
     pool = _goals()
     rows: Manifest = {}

@@ -16,6 +16,7 @@ from rust_cleanup.bounded_reads import UnreadEvidence
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
+    PROTECT_LEASE_CUSTODY_PENDING,
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_PATH_REPLACED,
@@ -141,8 +142,7 @@ class _CleanupSweep:
             if run.delete_directory is not None
             else functools.partial(delete_directory, warn=run.warn or log_warning)
         )
-        # A caller who replaced delete_directory alone gets no other deletion:
-        # stopped removals are then left alone unless that port is set too.
+        # A custom deleter must explicitly opt into leftover removal.
         unset = delete_leftover if run.delete_directory is None else None
         given = run.delete_leftover
         self.delete_leftover = unset if given is None else given
@@ -384,6 +384,9 @@ class _CleanupSweep:
             ),
             protected_lease_held=diagnostics.protection_reasons.get(
                 PROTECT_LEASE_HELD, 0
+            ),
+            protected_lease_custody_pending=diagnostics.protection_reasons.get(
+                PROTECT_LEASE_CUSTODY_PENDING, 0
             ),
             protected_lease_unknown=diagnostics.protection_reasons.get(
                 PROTECT_LEASE_UNKNOWN, 0

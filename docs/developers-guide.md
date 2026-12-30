@@ -621,8 +621,16 @@ Tests script the ports instead of patching module attributes.
   `RefusalClass` values, the bounded `refusal=<class>` line, the `--refusal-fd`
   argument check, and the lease-file collision check. `lease_workload.py` execs
   the workload and maps a start failure to its shell-style status.
-  `atomic_publish.py` owns the temporary-write and exclusive-link helpers
-  shared by the marker and sidecar writers.
+  `lease_streams.py` owns the launcher's standard streams: it gives a missing
+  descriptor 0, 1, or 2 to the null device, keeps the three open across the
+  exec, writes diagnostics, and writes the `--print-units` bytes. `main` fills
+  the missing descriptors before it opens anything, because the next open takes
+  the lowest free number, and a lease lock opened as standard error would be
+  written into and released by the workload. `lease_refusal.py` and
+  `lease_workload.py` write through `lease_streams.write_diagnostic`, and
+  `lease_streams.py` depends on `render.py`. `atomic_publish.py` owns the
+  temporary-write and exclusive-link helpers shared by the marker and sidecar
+  writers.
 - `MountCheck` (`reclaim.py`) answers whether anything is mounted at or below a
   directory, returning `None` only when the answer is a definite no.
   `mount_table.py` is the strict parser of `mountinfo` bytes and performs no
@@ -692,8 +700,10 @@ Tests script the ports instead of patching module attributes.
   it for output that a script reads as a path, since the escapes are not
   reversible, nor for a path that is opened, compared or stored. A backslash in
   the text is left alone, for the reason in design section 7.3.
-  `observability.py` and `trust_output.py` depend on `render.py` for this.
-  `rust-cleanup-lease` does not use it yet.
+  `observability.py` and `trust_output.py` depend on `render.py` for this. The
+  messages of `rust-cleanup-lease` use it, through
+  `lease_streams.write_diagnostic`; `--print-units` does not, because scripts
+  read it, and writes each path's own bytes.
 - `private_directory.py` is the shared owner-only (`0o700`) rule for the
   registry, receipts, and any new per-user state directory. It refuses a
   symlinked directory before changing its mode, and refuses an ancestor another
@@ -909,6 +919,23 @@ made. `tests/history_rules.py` predicts each sweep's outcome from the design
 alone, so keep it free of production functions and reason constants. Both
 properties fail if a class in their `FLOOR` is never reached. A changed floor,
 strategy or round limit means measuring again, as each module's docstring says.
+
+`tests/history_labels.py` classifies the same recorded observations for
+coverage reporting. It does not predict eligibility or recovery.
+`history_rules` retains the existing `FLOOR` and `classes` imports for its
+consumers. Keep expected decisions independent of both production predicates
+and observed labels. The local accounting helpers preserve attempt order and
+duplicate multiplicity; they are intended only for this model. The expected
+outcome intentionally repeats plain diagnostic fields rather than inheriting
+its production subject.
+
+The
+[bounded oracle comparison receipt](design/property-oracle-equivalence-2026-12-28.json)
+records original/refactored comparisons, malformed accounting controls and
+stateful label checks. These supplement the original assertions and coverage
+floors. They do not prove correctness over arbitrary histories or filesystem
+races. Configuration layer helpers and root coverage predicates remain local to
+their suites; they are not application configuration or selection ports.
 
 `tests/history_facts.py` holds their plain data. `Facts` is everything a port
 can be asked about one target, a `Script` is what one sweep is told (readings,
@@ -1174,6 +1201,9 @@ Keep the following boundaries when changing it:
 
 - `lease_identity.reclaim_unit` is the single normalization shared by the
   build and cleanup sides. Do not add a second path identity rule.
+- `lease_batch` acquires the launcher's ordered shared leases. It checks each
+  descriptor against the refusal marker while open and unwinds a partial batch
+  in reverse order. Cleanup takes exclusive leases through the registry.
 - `lease_registry` owns descriptor lifetime. Never unlink or rotate a lock
   file, and never unlock a shared open file description explicitly while
   another legitimate holder may use it. `lease_marker` publishes the version
@@ -1582,6 +1612,298 @@ operation invalidates the row even if the values and final status agree.
 `test_combined_sequence_support.py` shares the existing unit writer, removal
 ordering and lock probes between the directed refusal and partial-failure
 tests. Keep real Cargo, mount and concurrent admission receipts separate.
+
+## Supervised lease integration
+
+Keep live lock corroboration in `lease_inspection.exclusive_status`. Use it
+only from the registry's exclusive path after the lock attempt. A read-only
+forecast and the shared writer path have different semantics. Use the existing
+descriptor release loop for every unsuccessful claim.
+
+Run `uv run pytest tests/test_lease_custody.py` to exercise the kernel lock,
+link fence and control channel. The test substitutes a scope events file for
+the system manager. Joint qualification also needs the real Buildlimits adapter
+and a private user-manager scope. Compare a leased tree with an unrelated tree,
+cancel each participant, and check exclusive acquisition before and after
+verified completion. Detached work must be refused.
+
+The launcher sends one `BUILD_RESOURCE_LEASE_FDS=v1:7,9` offer and a
+`BUILD_RESOURCE_LEASE_CONTROL=v1:10` Unix sequenced-packet endpoint. Numbers in
+this example are illustrative. Legacy and neutral offers cannot coexist. Keep
+environment translation inside `custody_protocol` and registry validation in
+the existing lease acquisition path.
+
+### Custody implementation boundaries
+
+Custody start-up classifies the inherited offer at the launcher boundary and
+passes that classification through preflight and custody creation. Direct
+callers of `start_custodian` supply an already parsed `OfferKind`. The adapter
+validates descriptor numbers before process creation. Pure custody policy
+decides provenance, cardinality and uniqueness. Descriptor inheritance uses
+explicit legacy-all and strict-distinct policies. The strict start helper
+releases leases and reports refusal before diagnostics.
+
+The ratified contained, uncached v1 path separates offer compatibility in
+`custody_policy.py` from environment translation in `custody_protocol.py`. The
+launcher composes an offer before replacing itself. Only the custodian uses
+`custody_arm.py`. Its receiver consumes one message and hands the raw rights to
+the caller. The validator borrows those descriptors while checking the packet
+and querying the scope. `receive_scope_or_close_rights` attempts every owned
+close on rejection or error, even when another close fails. A validation
+failure stays primary if cleanup also fails, with a bounded note; a
+cleanup-only failure propagates. A failed close is not evidence that its
+descriptor closed. On success it returns the open events handle to the
+custodian. `lease_custody.py` owns process supervision. `custody_scope.py`
+validates and polls the original events handle, and `custody_fences.py` creates
+persistent links before the `armed` acknowledgement. `custody_environment.py`
+supplies kernel operations for deterministic tests. `custody_diagnostics.py`
+defines the bounded diagnostic vocabulary and selects journal priority.
+`custody_process.py` groups the injectable fork, session, descriptor-discovery
+and diagnostic operations used by the supervisor.
+
+Pass a `CustodyProcess` through `LaunchDependencies` to `lease_launcher.main`
+to replace the reporter once. The launcher reports a failed custody start only
+after releasing the leases and writing the requested refusal marker. The
+custodian passes the same reporter into scope waiting and fence preparation
+cleanup. Kernel operations have no separate diagnostic sink.
+`CustodyProcess.notice` is the custodian-local safe reporting boundary: an
+`OSError` from its reporter cannot strand verified empty-scope fences or
+replace an original persistence error. It delegates to the same injected
+reporter, without swallowing programmer errors or process interruption. Reuse
+this boundary for custody lifecycle notices; do not create another logging
+port. The receiver-local `_close_rights` helper aggregates close attempts
+separately from primary validation errors; the existing fence cleanup helper
+aggregates path removals and does not own received rights.
+
+The supervisor owns placement and launch gating. The custodian owns registry
+locks and fences. An uncertain read or failed acknowledgement never authorizes
+launch. A populated scope retains custody. An empty scope allows removal of
+only that invocation's links. The cleaner reports `lease-custody-pending` for
+linked locks, including links surviving custodian loss. Operators must verify
+writer exit before removing reviewed `.pending` links.
+
+The ordinary custody suite injects cgroup reads through `CustodyEnvironment`.
+It uses real sockets, registry locks and link fences. It also tests rejection
+of ordinary files through the real scope validator. The real cgroup and adapter
+trials require the companion Buildlimits systemd harness and must be repeated
+at the pinned revisions before integration. `CustodyProcess` supplies fork,
+session creation, inherited descriptor inspection and diagnostics. Kernel
+failures preserve the fence and emit bounded syslog categories without paths or
+descriptor numbers.
+
+`lease_handoff.prepare_strict_descriptors` prepares one inheritable descriptor
+per device and inode. Repeated descriptor numbers retain their first selection;
+distinct aliases of that identity become close-on-exec. Acquisition may publish
+a synced advisory sidecar before taking a lock. Its failure callback describes
+publication failure while lock safety remains independent. Inspection creates
+no registry, lock, marker or sidecar.
+
+To repeat the installed launcher contract, run `make build` in both checkouts
+with matching Python versions. From the rust-cleanup checkout, point
+`BUILDLIMITS_CONTRACT_ROOT` at the verified companion checkout. Include the
+local virtual environment's packages so pytest can load the CmdMox plugin. Use
+only an isolated user manager test context.
+
+```bash
+export BUILD_LIMITS_HOST_ACCEPTANCE=1
+packages=$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+export PYTHONPATH="$PWD:$PWD/tests:$packages"
+"$BUILDLIMITS_CONTRACT_ROOT/.venv/bin/python" -m pytest tests/test_lease_companion_systemd.py
+```
+
+The fixture creates disposable units and a local pool. Reuse the two marked
+workspaces from `test_lease_workflow` so both controls share one old activity
+timestamp. The contained writer edits an existing `target/build.o` in place,
+restores its old modification time and waits at a barrier. An upgraded cleaner
+sweeps the pair with the real registry and ordinary deletion. The workflow's
+inactive process and Cargo lock probes isolate custody as the protection under
+test. The control target must disappear. The other must receive a
+`lease-custody-pending` decision, and the writer must reopen its original file
+with unchanged device, inode and payload after release.
+
+Check physical exclusion on the pending links and query the registry
+separately. After killing only the verified fixture custodian and supervisor,
+the physical locks become available while the upgraded registry still returns
+`FENCED`. In that case, retain the original scope events descriptor, match it
+to the custodian's handle before signalling and wait for both writer exit
+through its process descriptor and verified scope emptiness. Check each private
+pending link against the original inode and its lock before removing only those
+links. On normal completion the custodian retires them. In both cases require a
+second sweep to reclaim the formerly protected target.
+
+On 28 December 2026 on ibara, the installed launcher and cleaner had runtime
+tree `4a80ee5ff0c405af04a5b354385e88da43bb3a95`, identical to producer
+`5591bd3aec3970001877e83fd81cdf458f140aae`. The Buildlimits adapter was
+`41cce933ff2d6cf107541a4a6d93c86009a7f78a`. Both matched cases passed under
+CPython 3.15.2. Each sweep first scanned two targets and removed one. After
+recovery it scanned and removed one. Both successful runs left no pending
+links, test runtime or private work directory. The user manager showed no
+remaining test units. Replacing the writer with the earlier project-only
+barrier failed both payload checks. A dry sweep reported the planned deletion
+but failed both checks for actual control removal.
+
+The companion's separate `tests/test_lease_custody_systemd.py` run at those
+pins passed its revision control and four scope cases against a clean checkout
+of the launcher. The matched cleaner trials cover a contained uncached writer.
+They give no assurance for independently detached work, a shared cache or a
+legacy cleaner after both lock holders die.
+
+The [refreshed producer receipt](design/current-producer-custody-2026-12-28.md)
+supersedes that historical producer result only for its explicitly recorded
+candidate. Source `16ffbd08`, runtime `2902974c`, passed both scenarios from
+the checkout and installed wheel on Rohga. All case trees, worker runtimes,
+twelve owned unit names and the temporary wheel stage retired. Its exact wheel
+remains an owned build artefact. The reference metadata framework, consumer and
+subject are pinned separately. This does not refresh the consumer's historical
+assertion or qualify native Cargo, detached work or the combined successor.
+
+Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
+`prepare_inherited_descriptors`. Both names identify changes to descriptor
+inheritability. The existing `inherited_descriptors` name remains available for
+legacy callers and also changes inheritance flags. The two named preparation
+functions supply selection callbacks to the shared rollback transaction. Strict
+preparation owns a fresh device/inode identity set for each offer. Its callback
+selects only the first descriptor per identity. Legacy preparation selects
+every descriptor without allocating that set or querying file identity.
+`start_custodian` validates once and reports a `CustodianStart` endpoint or
+bounded failure. Protocol constants and envelope translation belong to
+`custody_protocol`. `lease_batch.acquire_all` returns an `Acquisition` with one
+stored `AcquisitionOutcome` for success and refusal. Its caller reads `outcome`
+and `leases` directly, without storing a second collision flag.
+`lease_batch.release_all` releases held leases in reverse acquisition order,
+including partial batches unwound after refusal.
+
+`DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
+operations extend that port with persistence and waiting. Tests use the shared
+`fault_support.fail_with_os_error` injector for operating-system failures. The
+`custody_support` pytest plugin shares the isolated custody target and records
+forked child PIDs for packet and lifecycle tests. Each caller retains
+responsibility for observing completion and reaping its recorded children.
+
+A custodian reports nonzero child status when setup or arm fails. Successful
+scope completion exits zero. The control socket still gates execution through
+its existing acknowledgement. Descriptor preparation attempts to restore every
+prior inheritance flag after a later preparation failure. A refused restoration
+is not a restored flag. The launcher refuses the workload in either case. The
+custodian records bounded offer acceptance and preparation cleanup outcomes.
+Failed cleanup leaves its remaining pending links visible to the cleaner's
+`lease-custody-pending` protection reason.
+
+`lease_preflight.inspect_preflight` returns a read-only refusal decision.
+`lease_launcher.main` owns marker reporting. Embedded callers and tests can
+pass an explicit environment and `LaunchDependencies` through the
+`dependencies` parameter. This composes independent custody supervision and
+workload execution callbacks. Both strict and legacy modes use that workload.
+The launcher records the classified `OfferKind` in its execution record and
+binds the process into its starter. The starter consumes that kind, the
+directory and lock descriptors. `lease_custody.start_custodian` accepts only an
+`OfferKind`; callers decode environment fields at the protocol boundary.
+
+`lease_strict_start.start_strict` receives `StartPorts` and returns a
+`StartOutcome` containing either a channel or a refusal status. It completes
+refusal and lease release before attempting diagnostic delivery. Its
+`run_strict` executes only with a channel. `bind_starter` binds process effects
+without importing the launcher at runtime. The launcher supplies its refusal
+callback and workload starter at composition. `run_strict` receives command,
+environment and marker descriptor in `StrictWorkload`, with held locks supplied
+explicitly, without depending on the launcher's private execution record.
+`StartPorts.workload` executes only after custody accepts the channel. The
+embedding `main(dependencies=...)` workload port allows a caller to inspect
+that boundary without replacing a module global. Fence preparation, removal and
+scope waiting require explicit kernel and reporting dependencies.
+
+`CustodyProcess` remains the composition bundle for custody process launch,
+descriptor discovery and reporting. It carries no workload starter.
+`CustodyEnvironment` already separates descriptor queries through
+`DescriptorQueries` and adds durable fence operations. These bundles supply the
+custodian transaction together. The fence and scope helpers receive only the
+bundle and reporter they use, so another split would add wiring without
+changing their ownership or lifecycle. `_run_legacy` retains its
+inherited-descriptor startup. Unknown scope state retains custody until
+emptiness is established.
+
+`reclaim.lease_protection_reason` maps refused or missing leases to stable
+receipt reasons for planning, reclamation and leftover cleanup. Each workflow
+retains its own successful acquisition check and reporting effects. Planning
+accepts an ACQUIRED observation; deletion also requires a holder before it can
+proceed. An ACQUIRED status with a missing holder remains protected as unknown.
+
+`lease_launcher` owns argument handling and preflight. `lease_launch_state`
+owns resolved invocation data. `lease_launch_execution` sequences acquisition,
+revalidation and release. `lease_launch_refusal` owns lease release before
+refusal reporting and fallback. `lease_strict_start` and `lease_legacy_start`
+own their respective handoffs. `lease_launch_dependencies` composes their
+independent execution and supervision effects.
+
+`DescriptorQueries` is the accepted port for scope identity, population and arm
+validation. These queries neither publish fences nor schedule polling.
+`CustodyEnvironment` composes writes and waiting for the command lifetime,
+sharing the same original descriptor identities. `_watch` owns the received
+scope handle and pending links through arm, durable publication,
+acknowledgement and verified emptiness. Its helpers separate each step while
+the orchestrator keeps the acknowledgement and failure ordering in one place.
+
+The default installed console-registration test exercises a real custody fork,
+rights transfer and acknowledgement with a synthetic scope identity and an
+injected workload. The opt-in companion test exercises the installed launcher
+script, real Buildlimits scope and real cleaner against equally stale writer
+and control trees. It confirms writer exit before manual fence recovery and
+checks that the kernel lock is free before removing persistent protection. The
+companion checkout is supplied externally, so no reverse dependency pin is
+introduced.
+
+`lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
+interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`
+and `EMPTY`. Unknown records preserve custody and pending links until the
+original scope reports verified emptiness. The custodian attempts one bounded
+`scope-unknown` diagnostic per wait, and diagnostic transport failure does not
+end that wait.
+
+For an already validated original `cgroup.events` descriptor, `ENODEV` means
+that its cgroup has been removed. Linux v6.12's kernfs read
+iteration[^kernfs-read] returns `ENODEV` when the original node cannot acquire
+an active reference. The cgroup events callback[^cgroup-events] returns the
+population without another error path. Before removing the
+node[^cgroup-remove], the kernel rejects populated cgroups and live children,
+then marks the group offline to prevent later migration. This chain establishes
+emptiness for the original handle even if the scope pathname is reused.
+Injected custody adapters must preserve that errno meaning. Other read errors
+propagate without removing pending links. Boundary tests cover `ENODEV`, `EIO`,
+`EBADF` and `EACCES`.
+
+### Pre-fork refusal categories
+
+Custody startup reports bounded categories before the child is forked. An
+`invalid-offer` means the inherited descriptor offer failed validation. Correct
+the offer and its descriptor ownership. A `descriptor-collision` means a
+control or lock descriptor conflicts with a reserved descriptor; arrange
+non-colliding descriptors. A `descriptor-setup-failed` means the adapter
+descriptor could not be made inheritable; investigate descriptor state and
+limits. `socketpair-failed` and `fork-failed` identify failures creating the
+control channel or child; inspect process and descriptor resource limits.
+`unavailable` remains the bounded fallback for older or otherwise unclassified
+startup failures. Diagnostics contain categories only, without paths or
+descriptor numbers.
+
+[^kernfs-read]: [Linux v6.12 kernfs read iteration](https://github.com/torvalds/linux/blob/v6.12/fs/kernfs/file.c#L146).
+[^cgroup-events]: [Linux v6.12 cgroup events callback](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L3666).
+[^cgroup-remove]: [Linux v6.12 cgroup removal path](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L5965).
+
+The [repaired producer receipt](design/repaired-producer-custody-2026-12-28.md)
+records the subsequent runtime and detailed checkout observations; the earlier
+source and combined receipts remain bound to their own pins.
+
+### Private registry fixtures for the combined matrix
+
+Use tests/matrix_fences.py only for isolated synthetic homes where the test
+owns the target and registry. The existing companion cases need a supervisor
+and the lifecycle tests use injected custody packets. The matrix instead uses
+the producer's hard links, releases shared descriptors and observes exclusive
+refusal before removing only its own unchanged markers. Setup and teardown
+probes stay outside the measured command trace. Never use this fixture to
+reconcile an existing registry. The directed custody forest and turn observers
+are local to the two-group replay in tests/test_custody_sequences.py. Keep CLI
+origin checks separate from the finite pair count.
 
 Installed-wheel verification recognizes UV's direct private-interpreter header
 and its unquoted or single-quoted shell trampoline. The private predicate in

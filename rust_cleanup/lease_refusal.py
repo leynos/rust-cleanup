@@ -13,7 +13,6 @@ a port the resolver, the registry, or the cleaner depends on.
 """
 
 import argparse
-import contextlib
 import dataclasses
 import enum
 import fcntl
@@ -22,6 +21,8 @@ import select
 import sys
 import threading
 import typing as typ
+
+from rust_cleanup.lease_streams import write_diagnostic
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -141,35 +142,6 @@ def _file_identity(descriptor: int) -> tuple[int, int] | None:
     return status.st_dev, status.st_ino
 
 
-def refuse_lease_collision(
-    descriptor: int | None, lease_descriptors: cabc.Iterable[int], status: int
-) -> int | None:
-    """Refuse a marker descriptor that names a lease, before writing anywhere.
-
-    Every refusal report writes the marker when one is bound, so a colliding
-    descriptor must be rejected before the first report rather than at each
-    call site. Standard error is the only channel left, so the caller sees a
-    refusal it cannot attribute rather than a corrupted registry lock file.
-
-    Parameters
-    ----------
-    descriptor : int | None
-        Marker descriptor supplied with ``--refusal-fd``.
-    lease_descriptors : collections.abc.Iterable[int]
-        Descriptors naming build-tree leases this invocation holds or inherits.
-    status : int
-        The refusal status to return when the descriptor collides.
-
-    Returns
-    -------
-    int | None
-        ``status`` for a collision, or ``None`` when the marker is safe.
-    """
-    if not names_a_lease(descriptor, lease_descriptors):
-        return None
-    return report_lease_collision(status)
-
-
 def report_lease_collision(status: int) -> int:
     """Report a collision already detected while the leases were open.
 
@@ -178,9 +150,10 @@ def report_lease_collision(status: int) -> int:
     int
         Always ``status``.
     """
-    _say(
+    write_diagnostic(
         f"{_LAUNCHER_NAME}: refusing to start: the refusal descriptor names a "
-        "build-tree lease"
+        "build-tree lease",
+        sys.stderr,
     )
     return status
 
@@ -303,11 +276,12 @@ class RefusalChannel:
             Always ``status``.
         """
         announced = self.announce(refusal)
-        _say(f"{_LAUNCHER_NAME}: {message}")
+        write_diagnostic(f"{_LAUNCHER_NAME}: {message}", sys.stderr)
         if not announced:
-            _say(
+            write_diagnostic(
                 f"{_LAUNCHER_NAME}: cannot write the refusal marker to the "
-                "requested descriptor"
+                "requested descriptor",
+                sys.stderr,
             )
         return status
 
@@ -386,13 +360,3 @@ def _write_on_thread(descriptor: int, line: bytes) -> bool | None:
     thread.start()
     thread.join(_MARKER_WRITE_TIMEOUT_MS / 1000)
     return outcome[0] if outcome else None
-
-
-def _say(message: str) -> None:
-    """Write one diagnostic line, ignoring a standard error that is gone.
-
-    A closed standard error raises ``ValueError`` rather than ``OSError``, and
-    an embedding caller may close it; the refusal status must survive either.
-    """
-    with contextlib.suppress(OSError, ValueError):
-        print(message, file=sys.stderr)

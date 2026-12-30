@@ -57,11 +57,12 @@ of an option.
   `cargo_wrapper.py`, `cargo_supervision.py`, `cargo_config.py`,
   `cargo_overrides.py`, `cargo_command.py`, `cargo_workspace.py`,
   `cargo_paths.py`, `cargo_dirs.py`, `lease_policy.py`, `lease_marker.py`,
-  `lease_registry.py`, `lease_inspection.py`, `lease_handle.py`,
-  `lease_sidecar.py`, `private_directory.py`, and `lease_launcher.py` implement
-  process-lifetime build-tree leases and the `rust-cleanup-lease` command;
-  `lease_refusal.py` gives that command its bounded refusal marker for callers
-  that wrap it, and `lease_workload.py` execs the wrapped workload;
+  `lease_registry.py`, `lease_batch.py`, `lease_inspection.py`,
+  `lease_handle.py`, `lease_sidecar.py`, `private_directory.py`, and
+  `lease_launcher.py` implement process-lifetime build-tree leases and the
+  `rust-cleanup-lease` command; `lease_refusal.py` gives that command its
+  bounded refusal marker for callers that wrap it, `lease_workload.py` execs
+  the wrapped workload, and `lease_streams.py` owns its standard streams;
   `lease_arguments.py` parses the command line. When the caller asks to run
   past a refusal, `lease_unleased.py` starts the workload, with
   `lease_lock_targets.py`, `lease_unleased_locks.py` and `lease_journal.py`
@@ -80,7 +81,10 @@ of an option.
   `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
-existing repository automation tests. `tests/contracts/` holds the symbolic
+existing repository automation tests and the independent sweep model.
+`tests/history_rules.py` predicts expected outcomes; `tests/history_labels.py`
+classifies recorded coverage observations. Both are test-only, and production
+must not depend on either oracle. `tests/contracts/` holds the symbolic
 contracts that `scripts/verify_contracts.py` searches with CrossHair; pytest
 does not collect them. In `scripts/`, `contract_source.py` checks harness
 declarations, `crosshair_process.py` runs the external tool under a deadline and
@@ -120,3 +124,13 @@ compiler record parser and mixed-age checks in `test_installed_cargo_*.py`
 serve only the serial, offline recovery scenarios. The command port uses the
 wheel helper for separate output streams and a private environment. The
 production command imports none of these helpers.
+
+The supervised lease path uses `lease_custody.py` for process supervision,
+`custody_protocol.py` for offer translation, `custody_policy.py` for pure
+compatibility decisions, `custody_arm.py` for arm packet receipt and descriptor
+ownership, `custody_scope.py` for cgroup validation and `custody_fences.py` for
+durable registry interlocks. Kernel operations are provided by
+`custody_environment.py`. `custody_process.py` groups injectable fork, session,
+descriptor-discovery and report operations, while `custody_diagnostics.py`
+records bounded diagnostic categories. `lease_preflight.py` decides whether a
+launch can proceed before refusal markers are written.

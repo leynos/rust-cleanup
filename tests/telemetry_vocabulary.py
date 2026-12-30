@@ -42,6 +42,7 @@ COUNTER_FIELDS = (
         "filesystems unknown_activity unidentified omitted roots retry_rounds "
         "uncertain_inspections retried_processes unsettled_processes "
         "protected_active_build protected_changed protected_lease_held "
+        "protected_lease_custody_pending "
         "protected_lease_unknown protected_path_replaced".split()
     )
 )

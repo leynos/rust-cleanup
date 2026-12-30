@@ -197,15 +197,19 @@ class _Histories(RuleBasedStateMachine):
         ]
         for path, facts in record.before.items():
             self.first_seen.setdefault(path, facts.inode)
-        for number, found in record.diagnostics.items():
-            if not record.script.dry_run:
-                left = [item.path for item in found.protected_details]
-                self.kept.update(
-                    (path, record.before[path].inode)
-                    for path in (*left, *record.offered)
-                )
+        for number in record.diagnostics:
+            self._remember_kept(record, number)
             happened += self._latch_classes(record, number, removed)
         return {label for label, true in happened if true}
+
+    def _remember_kept(self, record: facts_of.Record, number: int) -> None:
+        """Remember protected identities only after a mutating sweep."""
+        if record.script.dry_run:
+            return
+        left = [item.path for item in record.diagnostics[number].protected_details]
+        self.kept.update(
+            (path, record.before[path].inode) for path in (*left, *record.offered)
+        )
 
     def _latch_classes(
         self, record: facts_of.Record, number: int, removed: set[Path]
