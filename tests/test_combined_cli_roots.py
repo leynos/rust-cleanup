@@ -25,7 +25,7 @@ from rust_cleanup.statsd_endpoint import STATSD_ENDPOINT_VARIABLE
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-_DEFAULTS = (".lody/repos", "Projects")
+_DEFAULTS = (".lody/repos", "Projects", "scratch", "worktrees", "work")
 _OPT_IN = "--artefacts"
 _OFF = "--no-artefacts"
 type Snapshot = dict[str, tuple[int, int, bytes]]

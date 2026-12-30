@@ -99,6 +99,11 @@ measures a dry run with the artefact preview, and
 `tests/test_preview_baseline.py` checks its workload, child, and record.
 `tests/test_artefact_preview_units.py` holds the preview's settling of reclaim
 units over generated targets in any order.
+`tests/test_baseline_share_properties.py` checks the run-unit share over
+generated targets, and `tests/test_cargo_removal_properties.py` checks that
+removing a unit whole takes that unit and nothing else. `tests/fixed_host.py`
+starts the command in a child that is given the disk's usage and the process
+inspection, for tests that assert what a run does.
 `tests/fixtures/rust-cleanup.timer.j2` is a copy of the upstream Ansible timer
 template for opt-in host acceptance tests. `examples/systemd/` contains
 copyable user service and timer units based on the dev-env-rocky deployment;
@@ -156,3 +161,28 @@ unchanged revision table shared by execution and validation.
 `test_installed_qualification_cli` and its feature exercise actual CLI
 refusals, including real filesystem retirement failure followed by publication
 refusal. `test_installed_bound_properties` records finite generated contracts.
+
+The compiler-free capability slice of installed qualification lives in
+`tests/managed_capability*.py`, with bounded command, identity, resource,
+fixture and separate packet responsibilities described in the
+[developer guide](developers-guide.md#compiler-free-managed-qualification-capability).
+Its matching tests, behavioural feature and explicitly synthetic JSON inputs
+remain in the top-level test tree. No helper is a production account manager or
+a second compiler-admission convention.
+
+The compiler-free capability helpers also include managed_creation_diagnostic
+for the fixed initial no-output observation and capability_command_support for
+verified CmdMox interception. Their controls remain under tests. Existing
+isolation_support owns the private missing launcher; Commands execution is
+disabled by default outside the admitted composition. See the
+[containment decision](design/capability-command-containment.md) for scope and
+reuse rules. None of these test helpers is an application cleaner extension.
+
+`managed_capability_precreation` gathers the small source/home, image and
+standalone-controller observations. The existing managed_capability_identity
+module owns their pure record predicates alongside hosted provenance. Their
+matching owned-file and trapped-command controls live in
+`test_capability_precreation.py`; interrupted recovery controls live in
+`test_capability_recovery.py`. The minimal skeleton marker is committed below
+`tests/fixtures/managed-capability/home-skeleton/`. No helper supplies a
+generic privileged reader or a new application cleanup strategy.

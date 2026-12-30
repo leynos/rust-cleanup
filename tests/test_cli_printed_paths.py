@@ -10,6 +10,7 @@ import sys
 import time
 from pathlib import Path
 
+import fixed_host
 import pytest
 from ext4_support import ext4_or_skip, requires_ext4
 from removal_support import make_target, stop_after_two_moves
@@ -29,16 +30,23 @@ NOT_UTF8 = os.fsdecode(b"a\xffb")
 
 
 def _command(
-    home: Path, *argv: str, encoding: str = "utf-8"
+    home: Path, *argv: str, encoding: str = "utf-8", fixed: bool = False
 ) -> subprocess.CompletedProcess[str]:
-    """Run the console script with a private home and a strict output encoding.
+    """Run the command with a private home and a strict output encoding.
+
+    It is the console script, or with ``fixed`` the same entry point in a
+    child that is given the disk's usage and the process inspection.
 
     Returns
     -------
     subprocess.CompletedProcess[str]
         The finished process.
     """
-    script = str(Path(sys.executable).parent / "rust-cleanup")
+    command = (
+        [sys.executable, "-P", "-c", fixed_host.PROGRAM]
+        if fixed
+        else [str(Path(sys.executable).parent / "rust-cleanup")]
+    )
     environment = {"PATH": "/usr/bin:/bin", "HOME": str(home)}
     environment["PYTHONIOENCODING"] = f"{encoding}:strict"
     for kind in ("config", "state", "runtime"):
@@ -47,7 +55,7 @@ def _command(
         variable = "RUNTIME_DIR" if kind == "runtime" else f"{kind.upper()}_HOME"
         environment[f"XDG_{variable}"] = str(home / kind)
     return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - the argument vector is the test's own.
-        [script, *argv],
+        [*command, *argv],
         env=environment,
         capture_output=True,
         encoding="utf-8",
@@ -78,7 +86,13 @@ def test_a_dry_run_shows_every_line_and_the_summary(
     _workspace(work / os.fsdecode(name))
     shown = in_utf8 if encoding == "utf-8" else in_utf8.replace("\u00e9", r"\xe9")
 
-    done = _command(tmp_path / "home", "--dry-run", str(work), encoding=encoding)
+    done = _command(
+        tmp_path / "home",
+        "--dry-run",
+        str(work),
+        encoding=encoding,
+        fixed=True,
+    )
 
     assert done.returncode == 0, done.stderr
     assert f": {work}/{shown}/target\n" in done.stdout, done.stdout
@@ -97,10 +111,11 @@ def test_a_real_run_still_reports_what_it_deleted(tmp_path: Path, kept: str) -> 
     if kept == "omitted":
         (work / NOT_UTF8 / "target").mkdir(parents=True)
 
-    done = _command(tmp_path / "home", "--verbose", str(work))
+    done = _command(tmp_path / "home", "--verbose", str(work), fixed=True)
 
-    assert not (doomed / "target").exists(), "the old target is deleted"
-    assert done.returncode == 0, done.stderr
+    said = f"{done.stdout}\n{done.stderr}"
+    assert not (doomed / "target").exists(), f"the old target is deleted: {said}"
+    assert done.returncode == 0, said
     assert "Deleted 1 of " in done.stdout, done.stdout
     assert (r"a\xffb/target" in done.stdout) is (kept != "plain"), done.stdout
 
@@ -116,7 +131,7 @@ def test_a_stopped_removal_is_named_and_so_is_its_failure(
     previewed = _command(tmp_path / "home", "--dry-run", str(work))
     (holding / "doc").chmod(0)
     try:
-        failed = _command(tmp_path / "home", str(work))
+        failed = _command(tmp_path / "home", str(work), fixed=True)
     finally:
         (holding / "doc").chmod(0o700)
 

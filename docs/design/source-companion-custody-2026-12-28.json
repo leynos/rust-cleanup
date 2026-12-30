@@ -1,0 +1,56 @@
+{
+  "admission": "private one-token Buildlimits Harness(1), Python writer; host compiler pool unchanged",
+  "cases": [
+    "normal scope completion",
+    "custodian and supervisor loss while writer lives"
+  ],
+  "companion": "41cce933ff2d6cf107541a4a6d93c86009a7f78a",
+  "failures_retained": [
+    "Missing locked cmd-mox plugin before collection; installed in isolated consumer environment.",
+    "Long session path exceeded AF_UNIX socket limit; retry uses ephemeral user runtime."
+  ],
+  "filesystem": "61 tmpfs rw,nosuid,nodev,relatime,seclabel,size=13129096k,nr_inodes=3282274,mode=700,uid=1000,gid=1000,inode64",
+  "host": "rohga.df12.net",
+  "limits": [
+    "Does not qualify the latest #114 e66fd391.",
+    "Installed wheel pairing remains required.",
+    "These writers are Python, not Cargo.",
+    "Resource maximum excludes systemd-owned workers.",
+    "The user manager reported degraded.",
+    "No managed host service was installed, repinned or restarted."
+  ],
+  "passed": 2,
+  "producer": "e7ff40dbcbffa6267da4bb55d2c5c9db09bc6842",
+  "resources": {
+    "command": [
+      "<consumer>/.venv/bin/python",
+      "-m",
+      "pytest",
+      "-q",
+      "-n0",
+      "-ra",
+      "--basetemp=<session-runtime>/pytest",
+      "<producer>/tests/test_lease_companion_systemd.py"
+    ],
+    "elapsed_seconds": 2.6223360430449247,
+    "scope": "command and waited descendants; excludes systemd-owned workers",
+    "status": 0,
+    "system_seconds": 0.291422,
+    "user_seconds": 1.118788,
+    "waited_child_max_rss_kib": 64152
+  },
+  "runtime_tree": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
+  "schema": 1,
+  "scope": "source companion custody, installed editable launcher; no wheel or concurrent Cargo claim",
+  "scope_identity": "original held cgroup.events descriptor compared by device and inode",
+  "teardown": {
+    "dev": 48,
+    "entries": 85,
+    "inode": 62520968,
+    "log_sha256": "b6b77ff64ca00bbcfc5e84bb13f88fd1b8111c7c655601816929747f67ce0580",
+    "path": "/run/user/1000/rcpair.lXNSJfX9",
+    "qualification_status": 0,
+    "removed": true
+  },
+  "witness_blob": "18c033e7b1bf84dd725fcee95c2c684bbf8d3520"
+}

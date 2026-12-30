@@ -5,6 +5,9 @@ engineering references.
 
 ## Project guides
 
+- [Five roots and pending custody](design/combined-root-matrix-2026-12-30.md)
+  records the joined root controls, serial matrix and installed trials.
+
 - [Pending custody evidence](design/combined-custody-2026-12-30.md) records
   the joined matrix and the new installed recovery trials.
 
@@ -68,6 +71,8 @@ engineering references.
   evidence.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
+- [Installed companion custody](design/installed-companion-custody-2026-12-28.md)
+  records the exact source/wheel pair, real scope loss and remaining gates.
 - [Joined Cargo recovery](design/installed-cargo-2026-12-30.md) records the
   repeated installed trials after the mixed-mode integration.
 
@@ -104,5 +109,16 @@ records the source-only replay after the repaired producer carry.
   actual child-process controls and eight restored faults. Native qualification
   remains a separate exact-candidate receipt.
 
+- [Joined roots and custody source candidate](design/managed-candidate-integration-2026-12-29.md):
+  exact source-integration gates and the separate blocked managed-native
+  boundary.
+
+- [Shared qualification packet bookkeeping](design/qualification-packet-bookkeeping.md)
+- [Compiler-free capability source controls](design/managed-capability-source-controls-2026-12-29.md)
+- [Compiler-free command repair controls](design/managed-capability-command-repair-2026-12-29.md)
+- [Capability command containment](design/capability-command-containment.md)
+- [Minimal capability source controls](design/managed-capability-home-controls-2026-12-29.json)
+- [Capability source refinements and review receipt](design/managed-capability-refinement-controls-2026-12-29.json)
+- [Hosted copied-home attribute refusal](design/managed-capability-attribute-refusal-2026-12-29.json)
 - [Strict lease migration](users-guide.md#trial-supervised-leases) describes
   cleaner-first rollout, matched adapters and rollback after custody drains.

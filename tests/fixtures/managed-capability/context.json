@@ -1,0 +1,13 @@
+{
+  "hosting": {
+    "attempt": "1",
+    "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "event": "pull_request",
+    "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+    "repository": "leynos/rust-cleanup",
+    "run_id": "123",
+    "workflow_ref": "leynos/rust-cleanup/.github/workflows/installed-cargo.yml@refs/pull/142/merge",
+    "workflow_sha": "cccccccccccccccccccccccccccccccccccccccc"
+  },
+  "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+}

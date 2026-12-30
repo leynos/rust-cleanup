@@ -366,6 +366,15 @@ profile in force, Hypothesis's `ci` profile included, and an explicit
 `--hypothesis-profile` replaces the profile, deadline and all. pytest's time
 limit, in `pyproject.toml` or a test's `timeout` mark, stops a hung test.
 
+No test may depend on how full the machine's filesystem is, or on which
+processes are running on it, unless that is its subject. A test that sweeps in
+process supplies `usage_getter` and, where the result depends on it,
+`active_build_detector` to `cli.main`. These keyword arguments feed the existing
+`CleanupRun` ports for one invocation. Neither has a command-line or
+configuration equivalent. A test that asserts what a run of the command does
+starts it through `tests/fixed_host.py`, which gives the child both before it
+calls the command's entry point.
+
 ## Command-line parser
 
 `rust_cleanup/cli_arguments.py` owns the grammar of `rust-cleanup` and nothing
@@ -1105,6 +1114,10 @@ cmd-mox; the witnesses run the real tools.
   since the preview reads every kept target's entries. Each figure is recorded
   as smallest, median, and largest of three runs.
 
+Keep generated layout builders private to their property tests. The share
+fixture records written sizes and markers. The removal fixture derives owned
+directories independently from its generated paths.
+
 ## Metrics export
 
 The StatsD export is an outbound adapter, decided in
@@ -1189,6 +1202,29 @@ outcome and failure count on the discovery telemetry event, and
 scan before anything is deleted or persisted. Keep the abandonment test in
 `tests/test_observability_sweep.py` and the CLI refusal test in
 `tests/test_cli_rendering.py` passing whenever this boundary changes.
+
+Use `root_coverage.selected` and `root_coverage.refused` to project the typed
+selection evidence into the same bounded counts for both output formats. These
+pure functions share the classification of skipped roots and explicit errors.
+No existing selection helper handled both. Keep this projection independent of
+lock acquisition, traversal and output. Report only the first explicit error
+and withhold the remaining arguments. The `_dispatch` boundary catches both
+initial validation and a subsequent selection error. Trust-output validation
+keeps its own error path. The `origin` token stays out of metric labels.
+
+Only discovery can establish whether a walk occurred. Count successful and
+failed walks in `sweep_discovery.scan_roots` using the existing per-root
+inspection and holding evidence. A holding directory selected as a root
+contributes to neither count. Send those same counts through `discovery` and
+`CleanupOutcome` even after a failed scan. Avoid inferring completed walks from
+selection totals or scanning again.
+
+Run `.venv/bin/pytest tests/test_root_coverage.py` after `make build`. The
+development group includes pytest-bdd so the feature scenarios exercise the
+real CLI with an isolated home. Its step decorators evaluate annotations at
+runtime, so Ruff treats them accordingly. Vulture recognizes only the fully
+qualified step decorators as runtime entry points to avoid masking unrelated
+functions such as Hypothesis properties using `@given`.
 
 ## Build-tree leases
 
@@ -1905,6 +1941,30 @@ reconcile an existing registry. The directed custody forest and turn observers
 are local to the two-group replay in tests/test_custody_sequences.py. Keep CLI
 origin checks separate from the finite pair count.
 
+### Freeze selected root names
+
+Pass only absolute canonical roots from selection to the sweep. The private
+checked scan in sweep_discovery uses the existing strict resolver to check each
+name around its walk. It checks the set again before aggregating results
+because a later walk can invalidate an earlier root. This adds root metadata
+reads and no new directory traversal. Never promote a changed target or holding
+name to its replacement destination, even within another selected root.
+Identification and the live scope check must retain the original name. These
+checks cannot detect a swap restored between observations.
+
+Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
+once before the sweep. The CLI sets CleanupRun.roots_selected so the names
+accepted before invocation locking remain authoritative. This flag only
+transfers selection context and grants no removal permission.
+
+The fallback integration cases in tests/test_combined_root_custody.py reuse the
+private fence fixture and the CLI laboratory. Each conventional root gets a
+whole-target veto, a distinct retained-group veto and two independent
+successful removals. A fresh invocation after verified release must reclaim the
+protected subjects. The expected tree covers the whole private home, including
+a project outside every root. Pressure readings and process observations are
+injected. Registry locks and file removals are real and confined to the fixture.
+
 Installed-wheel verification recognizes UV's direct private-interpreter header
 and its unquoted or single-quoted shell trampoline. The private predicate in
 tests/installed_wheel.py constructs exact expected tokens with standard-library
@@ -2071,3 +2131,112 @@ environments exercise the intended host refusal while preserving the real
 locked-interpreter guard. The copied root supplies neither authenticated Git
 identity nor a native admission grant. The hosted success lane still runs the
 original command under its actual locked project environment.
+
+## Compiler-free managed qualification capability
+
+The installed-Cargo workflow has separate unmanaged and capability modes. The
+default remains the existing unmanaged17-case installed recovery. A PR label
+`qualification:capability-only`, or the equivalent dispatch mode after the
+workflow reaches main, explicitly selects the compiler-free probe. This mode
+skips toolchain provisioning and native execution on success, refusal and
+cancellation. It does not enable the cleaner or install a live service.
+
+The existing Cyclopts entry point adds `--phase capability` and
+`--phase publish-capability`. These require the locked Python3.14 project
+interpreter, the original hosted survey and a fresh ordinary ubuntu-24.04 VM.
+Public run, attempt, PR, job and executing-workflow API records must match the
+exact candidate before privileged commands. Credentials stay in the metadata
+step; every fixture command applies an explicit clean environment.
+
+The test-only helpers have deliberately narrow ownership and reuse rules:
+`managed_capability_identity` owns hosted provenance and pure closed fixture
+identity predicates; `managed_capability_precreation` gathers bounded source,
+controller and image observations before the execution grant and rechecks the
+source at dispatch and after creation; `managed_capability_budget` reads actual
+disk, effective CPU and all memory ancestors; `managed_capability_commands`
+constructs only fixed bounded Cuprum commands; `managed_capability_fixture`
+owns a new private account's harmless sleep service and retirement observations;
+`managed_capability` composes those phases. `managed_capability_packet` owns
+only the separate version-one closed capability packet. These are not generic
+account/service ports or optional production cleaner dependencies. They reuse
+the installed survey, leased task, bounded capture, no-follow reads, immutable
+records and manifest helpers, plus the existing held-cgroup population
+classifier.
+
+Exclusive successful account creation precedes ownership. Collision or lost
+creation response refuses adoption. The controller stays outside the new
+manager and slice. Live original PID/start/UID/invocation observations and held
+pidfds/cgroup descriptors precede stopping. Actual original task exit,
+held-boundary emptiness, manager stop, persisted linger absence and a final
+recheck precede success. Unknown or replaced evidence fails the attempt.
+Recovery commands never convert a failed attempt into a successful receipt. The
+account/home is retained; cancellation may prevent export, and disposable VM
+destruction ends retention. No production user manager is touched.
+
+Capability publication uses `capability-publish/` and a separately named
+Actions artefact. The existing unmanaged23-member protocol is unchanged.
+Independent acceptance must join downloaded bytes and raw process/scope
+observations to independently fetched run/job metadata and committed workflow
+bytes, including both native steps being skipped. Synthetic fixtures and local
+primitive tests are not a hosted cgroup or service witness. This probe does not
+qualify managed native admission, custody/request correlation, scale, or the
+installed cleaner's systemd service. M1b and M2 remain separate gates.
+
+Qualification packet bookkeeping is shared through
+`installed_lane_evidence.begin_packet` and `finish_packet`. The former permits
+only the existing unmanaged and compiler-free namespace names, validates the
+private task and allocates a fresh destination. The latter writes the supplied
+bounded publication and existing manifest. Each consumer retains its own closed
+file catalogue and semantic acceptance; this is not a plug-in interface. The
+allocation/finalization extraction is an atomic refactor ahead of the
+capability implementation. `installed_stubs.change_field` changes only a fixed
+nested field in explicitly synthetic negative-control data. Its callers retain
+independent validators and positive controls.
+
+Capability result schema two distinguishes captured inspection output from
+discarded exit-only output. Discarded streams are null, never observed empty
+strings. All four inspection commands retain bounded raw streams; independent
+validation rejects contradictory policies. The packet envelope and fixed
+command vectors remain version one. See the
+[command repair receipt](design/managed-capability-command-repair-2026-12-29.md)
+for actual stream, deadline, interruption and restored-mutation controls.
+
+### Capability execution and local test isolation
+
+Commands starts with execution=None and refuses before command construction.
+Only the admitted standalone driver enables its real bounded port after the
+available pre-creation checks. It keeps that port through owned recovery and
+revokes it in finally. Local tests inject fake ports. The session fixture also
+selects a validated private missing launcher, while CmdMox uses its exact
+absolute intercepted shim. Default denial survives collection and subprocess
+imports without the pytest plug-in. The application, wheel, Cargo, mount and
+user-service ports retain their own bindings.
+
+The [containment decision](design/capability-command-containment.md) records
+the stale-mock incident, pending local cleanup, original-process diagnostic
+limits, fake-port verification and the narrow analysis exceptions. The two
+Vulture names are actual autouse entry points, verified by the binding and
+observer-restoration controls. The pinned detector's sole new file-local
+exception covers independent inactive callback guards reported as unnamed
+fragments. No threshold is relaxed. Diagnostic evidence never substitutes for
+account ownership or actual user-manager retirement.
+
+The current capability result is version three and its command vectors are
+version two; the closed packet envelope remains one. The initial home uses an
+absolute checkout-bound minimal skeleton. Independent packet verification must
+receive the checkout path separately from the actual job checkout/log,
+alongside the selected source and runtime pins. Do not infer it from the
+downloaded packet. Inaccessible home evidence fails qualification before
+ownership; this lane does not widen permissions or supply a privileged file
+reader. The [containment decision](design/capability-command-containment.md)
+documents the read-only prefix opener, image audit, watcher precondition,
+interrupted recovery and original source/copy stability assumptions. These
+qualification helpers do not relax production filesystem isolation or any Cargo
+exclusion guarantee.
+
+The existing `fault_support` module owns `replace_owned_marker`, shared by the
+holding-reader and capability source/home fault cases. It substitutes only
+markers created by those test-owned fixtures, including links, FIFOs,
+directories, replacement bytes and absence. It supplies no runtime cleanup or
+arbitrary-path deletion interface. Moving the previously local helper removes
+the temporary test-to-test import without duplicating its fault behaviour.

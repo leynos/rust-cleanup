@@ -1,0 +1,7 @@
+# serializer version: 1
+# name: test_conventional_output
+  list([
+    'Scan roots origin=builtin requested=5 effective=5 absent=0 invalid=0 deduplicated=0',
+    'Scan roots scanned=5 failed=0',
+  ])
+# ---

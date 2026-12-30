@@ -120,9 +120,44 @@ mappings:
     help: "Candidates discovery declined to offer for deletion."
     honor_labels: true
     labels: *labels
+  - match: "rust_cleanup.*.withheld_roots"
+    name: "rust_cleanup_${1}_withheld_roots_total"
+    help: "Other entries withheld after an explicit root failed validation."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.requested_roots"
+    name: "rust_cleanup_${1}_requested_roots_total"
+    help: "Requested root entries before selection."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.absent_roots"
+    name: "rust_cleanup_${1}_absent_roots_total"
+    help: "Missing root entries."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.invalid_roots"
+    name: "rust_cleanup_${1}_invalid_roots_total"
+    help: "Invalid or uninspectable root entries."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.deduplicated_roots"
+    name: "rust_cleanup_${1}_deduplicated_roots_total"
+    help: "Redundant or nested root entries."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.scanned_roots"
+    name: "rust_cleanup_${1}_scanned_roots_total"
+    help: "Root walks completed without inspection failures."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.failed_roots"
+    name: "rust_cleanup_${1}_failed_roots_total"
+    help: "Root walks with inspection failures."
+    honor_labels: true
+    labels: *labels
   - match: "rust_cleanup.*.roots"
     name: "rust_cleanup_${1}_roots_total"
-    help: "Effective scan roots one operation walked."
+    help: "Effective roots selected for a scan."
     honor_labels: true
     labels: *labels
   - match: "rust_cleanup.*.protected_active_build"

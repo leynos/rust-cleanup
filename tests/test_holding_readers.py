@@ -8,6 +8,7 @@ import typing as typ
 import pytest
 from ext4_support import requires_git
 from fallback_support import old_partial_target, partial_target, previewed
+from fault_support import replace_owned_marker
 from git_repo_support import init_repository
 from removal_support import make_target, stop_after_two_moves
 
@@ -62,20 +63,6 @@ def _named_like_a_holding_directory(repository: Path) -> Path:
     (candidate / ".rustc_info.json").write_text("{}", encoding="utf-8")
     (candidate / MARKER_NAME).write_bytes(b"rust")
     return candidate
-
-
-def _replace(marker: Path, kind: str, elsewhere: Path) -> None:
-    """Put something else, or nothing, in the marker's place."""
-    marker.unlink()
-    match kind:
-        case "link":
-            marker.symlink_to(elsewhere)
-        case "fifo":
-            os.mkfifo(marker)  # No writer: a plain open of it would wait.
-        case "directory":
-            marker.mkdir()
-        case "another-file":
-            marker.write_bytes(b"not the marker")
 
 
 def _holding_directory(tmp_path: Path, whose: str) -> tuple[Path, Path]:
@@ -140,7 +127,7 @@ def test_a_marker_replaced_before_its_open_declines_unless_it_is_a_file(
         if swap is None or path != marker:
             return found
         if stat.S_ISREG(found.st_mode):
-            _replace(marker, swap, elsewhere)
+            replace_owned_marker(marker, swap, elsewhere)
         return found
 
     def noting(path: Path, flags: int, *rest: int, **named: int) -> int:

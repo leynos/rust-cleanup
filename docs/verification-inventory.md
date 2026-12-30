@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 119 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 125 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -18,6 +18,12 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 
 | File and property                                                                                     | Asserts                                                                                                             | Uncovered                                                                                                              |
 | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `managed_capability_budget`: `improving_admitted_resources_preserves_admission`                       | Increasing admitted free disk, memory and CPUs while reducing used disk preserves resource admission                | Bounded synthetic integer budgets; no hosting, actual capacity, native grant or process lifetime proof                 |
+| `baseline_share_properties`: `the_share_is_that_of_the_run_units`                                     | Generated run-unit bytes and visible markers determine the expected share                                           | Actual Cargo layout discovery and process concurrency                                                                  |
+| `cargo_removal_properties`: `removing_a_unit_takes_it_whole_and_nothing_else`                         | Both layouts remove exactly the generated unit and preserve unrelated entries with required locks held              | Production eligibility, live writers and uncooperative clean                                                           |
+| `root_accounting`: `default_containment`                                                              | Five default declarations reject aliases encompassing home without losing safe roots                                | Name changes after selection                                                                                           |
+| `root_accounting`: `root_partition`                                                                   | Selected and refused root counts partition generated declarations and emitted events                                | Concurrent path substitutions                                                                                          |
+| `root_accounting`: `walk_partition`                                                                   | Complete, holding and failed synthetic walks partition counts without dropping inspection failures                  | Real walk errors and live root replacement                                                                             |
 | `installed_bound_properties`: `budget_threshold_and_time_origin_are_independent`                      | Nineteen-minute setup predicate is invariant under translated clock origins                                         | Start 1,000,000 to 2**32, elapsed and translation bounded; no process lifetime proof                                   |
 | `installed_bound_properties`: `valid_utf8_reassembles_across_generated_byte_boundaries`               | Actual incremental decoder reconstructs the independently encoded text                                              | Up to 32 characters and sixteen chunk offsets; finite streams only                                                     |
 | `installed_bound_properties`: `generated_stray_continuation_is_never_accepted`                        | Strict decoding rejects a stray continuation after valid text                                                       | One byte from 128 to 191; no arbitrary malformed-stream proof                                                          |

@@ -93,6 +93,10 @@ class DiscoveryScan:
         target was admitted by the fallback and stays subject to its vetoes.
     leftovers : tuple[pathlib.Path, ...]
         Holding directories of stopped removals, which the walk does not enter.
+    scanned_roots : int
+        Completed root walks, excluding holding directories left unentered.
+    failed_roots : int
+        In a combined scan, how many individual walks failed.
     """
 
     targets: tuple[Path, ...]
@@ -100,6 +104,8 @@ class DiscoveryScan:
     omissions: tuple[Omission, ...] = ()
     base_accepted: frozenset[Path] = frozenset()
     leftovers: tuple[Path, ...] = ()
+    failed_roots: int = 0
+    scanned_roots: int = 0
 
     @property
     def complete(self) -> bool:

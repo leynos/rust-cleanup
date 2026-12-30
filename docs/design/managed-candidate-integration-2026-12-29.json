@@ -1,0 +1,159 @@
+{
+  "additional_predecessor": {
+    "pr": 137,
+    "reason": "Existing root/coverage and baseline qualification ancestry remains an explicit prerequisite; the base PR144 alone does not contain those commits.",
+    "source": "9104affb76cd22fb404829be2597377175b285da"
+  },
+  "conflicts": {
+    "docs/verification-inventory.md": {
+      "added_keys": [
+        [
+          "baseline_share_properties",
+          "the_share_is_that_of_the_run_units"
+        ],
+        [
+          "cargo_removal_properties",
+          "removing_a_unit_takes_it_whole_and_nothing_else"
+        ],
+        [
+          "root_accounting",
+          "default_containment"
+        ],
+        [
+          "root_accounting",
+          "root_partition"
+        ],
+        [
+          "root_accounting",
+          "walk_partition"
+        ]
+      ],
+      "basis": "Incoming qualified table plus existing root property rows, followed by exact source recount."
+    },
+    "pyproject.toml": "Retain both independently justified allow-list arrays; no thresholds or dependencies changed.",
+    "tests/test_scan_root_properties.py": "Retain incoming atomic partition/label helpers and the existing explicit skipped-accounting assertion."
+  },
+  "focused": {
+    "passed": 80,
+    "seconds": 18.63,
+    "snapshots": 1
+  },
+  "full_gates": {
+    "explicit_optional_native_skips": 810,
+    "ordered": [
+      "fmt",
+      "check-fmt",
+      "typecheck",
+      "lint",
+      "test",
+      "audit",
+      "markdownlint",
+      "nixie"
+    ],
+    "passed": 4112,
+    "seconds": 130.42,
+    "snapshots": 13
+  },
+  "gated_tree": "fbad66a065068892d603515e143cfe933235b4b3",
+  "joined_runtime_before_gates": "05b0a4ef6abff49b833728ff6b93402a105cdc8f",
+  "limits": [
+    "Source integration only. No installed wheel or native managed acceptance transfers from either parent.",
+    "M1 host-free/capability/observation implementation remains open; M2 managed native execution remains blocked by8171409621.",
+    "The inherited isolated unmanaged installed-Cargo lane is an independent reference, not the new managed route."
+  ],
+  "parents": [
+    "f78137936237801c8ea0a03efeccb2cafe65cdf5",
+    "ab4b1c6a390bf8a90544476252335eb63cc439a5"
+  ],
+  "property_inventory_count": 123,
+  "runtime": "05b0a4ef6abff49b833728ff6b93402a105cdc8f",
+  "scope": "Existing root/coverage and baseline-property ancestry retained with incoming custody and installed qualification. Source integration unqualified until ordered gates; native acceptance blocked.",
+  "staged_tree_before_gates": "4749364e0ad0270d814e808956822830616020f9",
+  "unmanaged_installed_reference": {
+    "actions_job": 162207812026,
+    "actions_run": 52436211612,
+    "archive_sha256": "6b18c03b6778138dc66608aa720393009d78fd637f2a8d58987d1c979ae015c9",
+    "artifact": {
+      "archive_download_url": "https://api.github.com/repos/leynos/rust-cleanup/actions/artifacts/18109026784/zip",
+      "created_at": "2026-12-29T02:52:46Z",
+      "digest": "sha256:8c5b700bc06ea7503531a183c4a126f97211b6888c604c935d0ff305f7050004",
+      "expired": false,
+      "expires_at": "2027-01-12T02:52:44Z",
+      "id": 18109026784,
+      "name": "installed-cargo-52436211612-1",
+      "node_id": "MDg6QXJ0aWZhY3QxODEwOTAyNjc4NA==",
+      "size_in_bytes": 418235,
+      "updated_at": "2026-12-29T02:52:46Z",
+      "url": "https://api.github.com/repos/leynos/rust-cleanup/actions/artifacts/18109026784",
+      "workflow_run": {
+        "head_branch": "marathon-managed-native",
+        "head_repository_id": 1455263970,
+        "head_sha": "b4b877fe002cf19c48b91af6b3b7a317cd4a83a6",
+        "id": 52436211612,
+        "repository_id": 1455263970
+      }
+    },
+    "bundle_verified": true,
+    "cargo_commands": 160,
+    "controller_sha256": "dd14792b8e7bd5494aadc51593d028cac58ae243ac881f5ed360c5d5a99841b6",
+    "external_metadata_sha256": {
+      "artifacts.json": "580a0f427e3830194786ea95ecbcd4659e8911e1a469491f4743398cbffcfdbb",
+      "jobs.json": "cd42d1a75760705d19c9ac9402e023e3ef3b79bd89e774d7b2053a642fe7cc27",
+      "pr.json": "30cefe3898c194974b7beadccc4b7d60fed44685f6490a9df73d4b4ec08d5407",
+      "run.json": "5acdf785a91c694b681ea9cb91fe6a2ede82dc2306d7c02ef8059829738b6dee",
+      "workflow-commit.json": "d621b57d66391a9df996403784a70b74e45b23f425dc00a4b0238484754a8512",
+      "workflow-content.json": "040f08c0f8db1b348d67bba63e25db0d973fce83d99369d5358aeb0b8c255006"
+    },
+    "hosting": {
+      "attempt": "1",
+      "base": "ab4b1c6a390bf8a90544476252335eb63cc439a5",
+      "event": "pull_request",
+      "head": "b4b877fe002cf19c48b91af6b3b7a317cd4a83a6",
+      "repository": "leynos/rust-cleanup",
+      "run_id": "52436211612",
+      "workflow_ref": "leynos/rust-cleanup/.github/workflows/installed-cargo.yml@refs/pull/142/merge",
+      "workflow_sha": "d0ba5694cf9306ef77339cad7fcbaefd15e01024"
+    },
+    "independent_build_inputs": 726,
+    "job_seconds": 113.0,
+    "job_start_matches_api": true,
+    "limits": [
+      "Ordinary serial installed recovery on one hosted Linux runner.",
+      "No managed SDK, strict owner-loss, resource-scale, systemd, release or deployed-host qualification.",
+      "Recorded native input hashes are observations, not independent upstream commit allowlists."
+    ],
+    "observed_cases": 17,
+    "packet_manifest_sha256": "59ba8b73d64e88471114b65a53540d180468e50e81274dd62c0a109d6b4219fe",
+    "runtime": "05b0a4ef6abff49b833728ff6b93402a105cdc8f",
+    "semantic_controls": [
+      "test_an_incomplete_repeat_is_not_fresh",
+      "test_changed_executable_cannot_hide_behind_metadata",
+      "test_dep_info_is_tied_to_the_actual_profile_and_bytes",
+      "test_exact_deletion_includes_the_complement[excess]",
+      "test_exact_deletion_includes_the_complement[missed]",
+      "test_freshness_requires_the_actual_probe",
+      "test_recovery_needs_exact_effects_and_a_fresh_repeat"
+    ],
+    "source": "b4b877fe002cf19c48b91af6b3b7a317cd4a83a6",
+    "terminal_cases": [
+      "test_check_only_recovers_before_conditional_lock_creation[1.100.1]",
+      "test_check_only_recovers_before_conditional_lock_creation[1.99.1]",
+      "test_workspace_recovers[custom-1.100.1]",
+      "test_workspace_recovers[custom-1.96.0]",
+      "test_workspace_recovers[custom-1.97.1]",
+      "test_workspace_recovers[custom-1.98.1]",
+      "test_workspace_recovers[custom-1.99.1]",
+      "test_workspace_recovers[host-1.100.1]",
+      "test_workspace_recovers[host-1.96.0]",
+      "test_workspace_recovers[host-1.97.1]",
+      "test_workspace_recovers[host-1.98.1]",
+      "test_workspace_recovers[host-1.99.1]",
+      "test_workspace_recovers[triple-1.100.1]",
+      "test_workspace_recovers[triple-1.96.0]",
+      "test_workspace_recovers[triple-1.97.1]",
+      "test_workspace_recovers[triple-1.98.1]",
+      "test_workspace_recovers[triple-1.99.1]"
+    ],
+    "wheel_sha256": "a7f41a40817a55e8186222c94f28ab1d6efecb7b0d11878d588e43d46dae5b24"
+  }
+}

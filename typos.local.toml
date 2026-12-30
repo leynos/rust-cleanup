@@ -43,6 +43,13 @@ ignore = [
   '\b68afe55c9420\b',
   # Three exact Cargo unit identifiers in the installed recovery receipt.
   '(?m)^          "unit": "probe-(3a7653ba95fb89d6|6dffeb711c8ca8ba|ad4dbe33bd60204a)"$',
+  # The builder's cold fallback lacks the live dictionary's allowances for
+  # these GitHub Actions and Cargo identifiers and quoted publication titles.
+  # Remove once the pinned builder bundles them (see the spelling ExecPlan).
+  '\bartifact-name\b',
+  '"--color"',
+  'Azure\s+Architecture\s+Center\s*\|\s*Microsoft\s+Learn\b',
+  'GitHub\s+Flavored\s+Markdown\b(?:\s\(GFM\))?',
   # The vendored uv_gate.py lists uv's short flags (-U, -P, -n) as the string
   # "UPn"; the file is byte-for-byte canonical, so exempt that one line.
   '(?m)^FORBIDDEN_SHORT = "UPn"$',
@@ -57,6 +64,13 @@ ignore = [
   '\bCARGO_TERM_COLOR\b',
   # `statsd_exporter` mapping key, spelled as its published API requires.
   '\bhonor_labels\b',
+  # Exact independently downloaded Actions metadata filename and digest.
+  '(?m)^      "artifacts\.json": "580a0f427e3830194786ea95ecbcd4659e8911e1a469491f4743398cbffcfdbb",$',
+  # Exact GitHub event spellings are external API identifiers.
+  "(?m)^    types: \\[opened, synchronize, reopened, labeled\\]$",
+  "(?m)^    if: github\\.event\\.action != 'labeled' \\|\\| github\\.event\\.label\\.name == 'qualification:capability-only'$",
+  "(?m)^        \"github\\.event\\.action != 'labeled' \\|\\| \"$",
+  "(?m)^    assert \"labeled\" in triggers\\[\"pull_request\"\\]\\[\"types\"\\], \"label trigger lost\"$",
   # Exact reason emitted by Cargo in JSON build messages.
   '\bcompiler-artifact\b',
   # Cargo's own lock file name, quoted in the JSON contract cases.

@@ -1,0 +1,310 @@
+{
+  "additional_prerequisite": "9104affb76cd22fb404829be2597377175b285da",
+  "base": "ab4b1c6a390bf8a90544476252335eb63cc439a5",
+  "gate_tree": "c1658cafd0c3ef4eb7e123c583283784367e8755",
+  "gates": [
+    {
+      "command": [
+        "make",
+        "check-fmt"
+      ],
+      "gate": "check-fmt",
+      "seconds": 0.42,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "typecheck"
+      ],
+      "gate": "typecheck",
+      "seconds": 0.64,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "lint"
+      ],
+      "gate": "lint",
+      "seconds": 53.96,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "test",
+        "PYTEST_XDIST_WORKERS=2"
+      ],
+      "gate": "test",
+      "seconds": 134.35,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "audit"
+      ],
+      "gate": "audit",
+      "seconds": 1.11,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "markdownlint"
+      ],
+      "gate": "markdownlint",
+      "seconds": 7.9,
+      "status": 0
+    },
+    {
+      "command": [
+        "make",
+        "nixie"
+      ],
+      "gate": "nixie",
+      "seconds": 0.37,
+      "status": 0
+    },
+    {
+      "command": [
+        "cs",
+        "delta",
+        "--staged",
+        "--output-format",
+        "json"
+      ],
+      "gate": "codescene",
+      "seconds": 1.97,
+      "status": 0
+    }
+  ],
+  "historical_witness_logs": [
+    {
+      "base": "ab4b1c6a390bf8a90544476252335eb63cc439a5",
+      "checked_revision": "2c7a23d1e9445a10fb358d06b83e87aded2b5ee4",
+      "downloadable_artefacts": 0,
+      "evidence": "independently inspected job steps and downloaded log; not a closed qualification packet",
+      "job": 162285695816,
+      "log_bytes": 42381,
+      "log_sha256": "bc44bdb2f42250d06cdc8fabc388d677dc9275a615468d06a125ac13cf37b75c",
+      "passed": 16,
+      "run": 52459804152,
+      "source": "0978f9a173f47ba4a48ee84030b45767914a92b8"
+    },
+    {
+      "base": "ab4b1c6a390bf8a90544476252335eb63cc439a5",
+      "checked_revision": "2c7a23d1e9445a10fb358d06b83e87aded2b5ee4",
+      "downloadable_artefacts": 0,
+      "evidence": "independently inspected job steps and downloaded log; not a closed qualification packet",
+      "job": 162285696425,
+      "log_bytes": 57726,
+      "log_sha256": "85facf7a3ec422d24d522e6b7997206752fa3c16b3d7f74018622018ac3a42a1",
+      "passed": 46,
+      "run": 52459804407,
+      "source": "0978f9a173f47ba4a48ee84030b45767914a92b8"
+    }
+  ],
+  "independent_design_responses": [
+    8176100910,
+    8176831907
+  ],
+  "limits": [
+    "Source controls only; fresh exact-source hosted acceptance remains required.",
+    "The two historical capability probes failed with unknown creation and no ownership grant.",
+    "No current managed Cargo, owner-loss, scale, installed cleaner service, release or deployment qualification.",
+    "No privileged local command after containment; no account removal or home deletion.",
+    "Native optional lanes did not execute in the local pytest run."
+  ],
+  "local_incident": {
+    "adopted": false,
+    "cleanup": "awaiting explicit owner approval; no cleanup claimed",
+    "created_accounts": 1,
+    "fixture_manager_started": false,
+    "fixture_service_started": false,
+    "reused": false
+  },
+  "mutations": {
+    "base_head": "c3f13e8e25e4f6f98419174f9006d0079264d1ac",
+    "controls": [
+      {
+        "after": "3 passed, 25 deselected in 0.15s",
+        "before": "3 passed, 25 deselected in 0.14s",
+        "mutant": "3 failed, 25 deselected in 0.32s",
+        "name": "default-denial",
+        "tests": [
+          "tests/test_capability_host_isolation.py",
+          "-k",
+          "requires_hosted_authority or stale_old_execution_mock"
+        ]
+      },
+      {
+        "after": "9 passed, 19 deselected in 0.17s",
+        "before": "9 passed, 19 deselected in 0.17s",
+        "mutant": "2 failed, 7 passed, 19 deselected in 0.21s",
+        "name": "revocation",
+        "tests": [
+          "tests/test_capability_host_isolation.py",
+          "-k",
+          "driver_grants_only"
+        ]
+      },
+      {
+        "after": "1 passed, 13 deselected in 0.14s",
+        "before": "1 passed, 13 deselected in 0.13s",
+        "mutant": "1 failed, 13 deselected in 0.18s",
+        "name": "late-event",
+        "tests": [
+          "tests/test_managed_creation_diagnostic.py",
+          "-k",
+          "unrelated_pid_stays_unknown"
+        ]
+      },
+      {
+        "after": "1 passed, 13 deselected in 0.23s",
+        "before": "1 passed, 13 deselected in 0.22s",
+        "mutant": "1 failed, 13 deselected in 0.26s",
+        "name": "late-deadline",
+        "tests": [
+          "tests/test_managed_creation_diagnostic.py",
+          "-k",
+          "real_no_output_observer"
+        ]
+      },
+      {
+        "after": "2 passed, 12 deselected in 1.15s",
+        "before": "2 passed, 12 deselected in 1.16s",
+        "mutant": "2 failed, 12 deselected in 1.20s",
+        "name": "deadline-sample",
+        "tests": [
+          "tests/test_managed_creation_diagnostic.py",
+          "-k",
+          "deadline_observation_precedes"
+        ]
+      }
+    ],
+    "original_sha256": {
+      "tests/checked_run.py": "36f99cd2f8c399a6e41770b746dc8d4f6a498ecfb9e67b1f6d6e170f21da1f29",
+      "tests/managed_capability.py": "7f314938233244533d1842eabebb43513545fca3a3e32cdfa1bdbe3406572951",
+      "tests/managed_capability_commands.py": "56e7c9ee7fffa2e8e09d70e263bc1dd5fc5a4232e035e39a1f6c802f45a11a1a",
+      "tests/managed_creation_diagnostic.py": "18400921d02da8fcb610b89ed5219abf1e40804b6d19f8260788a91067d840a0"
+    },
+    "restored_sha256": {
+      "tests/checked_run.py": "36f99cd2f8c399a6e41770b746dc8d4f6a498ecfb9e67b1f6d6e170f21da1f29",
+      "tests/managed_capability.py": "7f314938233244533d1842eabebb43513545fca3a3e32cdfa1bdbe3406572951",
+      "tests/managed_capability_commands.py": "56e7c9ee7fffa2e8e09d70e263bc1dd5fc5a4232e035e39a1f6c802f45a11a1a",
+      "tests/managed_creation_diagnostic.py": "18400921d02da8fcb610b89ed5219abf1e40804b6d19f8260788a91067d840a0"
+    }
+  },
+  "previous_source": "c3f13e8e25e4f6f98419174f9006d0079264d1ac",
+  "pytest": {
+    "passed": 4300,
+    "seconds": 132.96,
+    "skipped": 810,
+    "snapshots": 13,
+    "workers": 2
+  },
+  "runtime": "05b0a4ef6abff49b833728ff6b93402a105cdc8f",
+  "source_files": {
+    "pyproject.toml": {
+      "lines": 933,
+      "sha256": "5d8e42435f0d2ef9b2aa473d7be9811bfe87bfcfc18f18940e0e9b8e17ea96bf"
+    },
+    "tests/capability_command_support.py": {
+      "lines": 103,
+      "sha256": "c46c3925a3ce4d8261570b091a77620e3d3eb37270aa519b93db9d8a39dc98ac"
+    },
+    "tests/checked_run.py": {
+      "lines": 215,
+      "sha256": "36f99cd2f8c399a6e41770b746dc8d4f6a498ecfb9e67b1f6d6e170f21da1f29"
+    },
+    "tests/installed_capture.py": {
+      "lines": 115,
+      "sha256": "188fe04b9891c1181cdfd34d0f1b0eaf275aeca90635fd4e97260f1d340b4ae4"
+    },
+    "tests/installed_qualification.py": {
+      "lines": 66,
+      "sha256": "9da8de7a3661003551ccb35fcb2008b987feb1fe8b4f3872eee80151dde05944"
+    },
+    "tests/installed_stubs.py": {
+      "lines": 56,
+      "sha256": "64f6091b5720f9bc3e36433e37dcb707b2cc4e1f0968e0b1eebb614c5b5d78a6"
+    },
+    "tests/isolation_support.py": {
+      "lines": 168,
+      "sha256": "40f6eea9a325824a5712a96323361a997e34db02ab393a37a1ac2d99d71bce22"
+    },
+    "tests/managed_capability.py": {
+      "lines": 132,
+      "sha256": "7f314938233244533d1842eabebb43513545fca3a3e32cdfa1bdbe3406572951"
+    },
+    "tests/managed_capability_budget.py": {
+      "lines": 192,
+      "sha256": "09ba494b347704b5e5f5e95c151a5efa4ac37075e222e1d443ea2a415ad138c3"
+    },
+    "tests/managed_capability_commands.py": {
+      "lines": 248,
+      "sha256": "56e7c9ee7fffa2e8e09d70e263bc1dd5fc5a4232e035e39a1f6c802f45a11a1a"
+    },
+    "tests/managed_capability_contract.py": {
+      "lines": 368,
+      "sha256": "a51054970e056ffca2722f2b730ceb0c9dfcac2ac8996e0df151fe6266506b22"
+    },
+    "tests/managed_capability_fixture.py": {
+      "lines": 349,
+      "sha256": "85b47fc1c072de7d8abf85770fb45fd64a562eafe4e93a6844e2587dbd2ea50c"
+    },
+    "tests/managed_capability_identity.py": {
+      "lines": 165,
+      "sha256": "ecf701bcf63452ba25e03e76b47fef967ec37fe1d14a083f4343030b7c2f3745"
+    },
+    "tests/managed_capability_lifetime.py": {
+      "lines": 149,
+      "sha256": "16d82b369112a4c93e8f4eff652d7ab193c751f40d6d5a752908e3da4819ab25"
+    },
+    "tests/managed_capability_packet.py": {
+      "lines": 227,
+      "sha256": "a36375147fc794a18d16e49aa996e9a36719b921a697e66be72bfdb42e754780"
+    },
+    "tests/managed_creation_diagnostic.py": {
+      "lines": 212,
+      "sha256": "18400921d02da8fcb610b89ed5219abf1e40804b6d19f8260788a91067d840a0"
+    },
+    "tests/test_capability_host_isolation.py": {
+      "lines": 366,
+      "sha256": "9322dc1ebb48674a821f0c4abf31bf158fc4642e4ff22198c6c9af76ab68f68b"
+    },
+    "tests/test_installed_discard.py": {
+      "lines": 111,
+      "sha256": "c91110bb3f024dc7f73be65fa69c1343125a98dc77643648b2e680e0c93a6a42"
+    },
+    "tests/test_managed_capability_budget.py": {
+      "lines": 172,
+      "sha256": "a25a215c26deb0c71f4ca5fce32850bc328b2a792f27fdca1b51f17bf2b027e8"
+    },
+    "tests/test_managed_capability_fixture.py": {
+      "lines": 380,
+      "sha256": "57d1f9076a865650b09a7676762ea5a68f8792cfd4d78ee077afaf49dc7b0c22"
+    },
+    "tests/test_managed_capability_identity.py": {
+      "lines": 356,
+      "sha256": "2dcc6ad175ead1c2effafb7850c7d2bd1ed19ddb8f809320aa481a3964e25df7"
+    },
+    "tests/test_managed_capability_packet.py": {
+      "lines": 198,
+      "sha256": "f7813db46ea1a0da425835beceee63873f54b735fc13184c10f7263065f4f12c"
+    },
+    "tests/test_managed_creation_diagnostic.py": {
+      "lines": 350,
+      "sha256": "3dd6231744f6bd6cfecc7c78d6160319fc9038102aae81271738d33ecd77a9ab"
+    }
+  },
+  "source_scope": {
+    "changed_python_files": 22,
+    "maximum_changed_python_file_lines": 380,
+    "net_python_lines": 4208,
+    "new_modules": 17
+  },
+  "version": 1
+}

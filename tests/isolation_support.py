@@ -16,6 +16,9 @@ variables that name Cargo's build directories, so that a caller who sets them
 does not change what an in-process launcher leases.
 """
 
+import contextlib
+import os
+import stat
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - stands in for exec.
 import sys
 import typing as typ
@@ -38,6 +41,71 @@ if str(_REPOSITORY_ROOT) not in sys.path:
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+
+
+def _validate_capability_task(private: Path) -> None:
+    """Refuse a non-private or substituted disabled-launcher task.
+
+    Raises
+    ------
+    ValueError
+        If its identity, ownership, mode or supposedly absent launcher is unsafe.
+    """
+    info = private.lstat()
+    if private.resolve() != private:
+        message = "unsafe disabled capability launcher path"
+        raise ValueError(message)
+    identity = (stat.S_IFMT(info.st_mode), info.st_uid, stat.S_IMODE(info.st_mode))
+    if identity != (stat.S_IFDIR, os.getuid(), stat.S_IRWXU):
+        message = "unsafe disabled capability task identity"
+        raise ValueError(message)
+    if os.path.lexists(private / "missing-env"):
+        message = "disabled capability launcher already exists"
+        raise ValueError(message)
+
+
+@contextlib.contextmanager
+def _capability_launcher_binding(private: Path) -> cabc.Generator[None]:
+    """Make a forgotten capability-command mock fail before any host programme runs.
+
+    Real hosted qualification uses the separate Cyclopts driver, outside
+    pytest. CmdMox tests explicitly replace this missing launcher with their
+    intercepted programme. No test inherits the actual privileged adapter.
+
+    Yields
+    ------
+    None
+        While every test has the disabled default capability launcher.
+    """
+    import managed_capability_commands as capability
+    from cuprum import Program, ProgramCatalogue, ProjectSettings
+
+    _validate_capability_task(private)
+    missing = private / "missing-env"
+    programme = Program(str(missing))
+    catalogue = ProgramCatalogue(
+        projects=[ProjectSettings("disabled-capability", (programme,), (), ())]
+    )
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(capability, "ENV", programme)
+        patch.setattr(capability, "CATALOGUE", catalogue)
+        yield
+
+
+@pytest.fixture(scope="session", autouse=True)
+def _disable_privileged_capability_launcher(
+    tmp_path_factory: pytest.TempPathFactory,
+) -> cabc.Generator[None]:
+    """Disable only the capability launcher in every pytest worker.
+
+    Yields
+    ------
+    None
+        While the validated private binding is installed for this session.
+    """
+    private = tmp_path_factory.mktemp("forbidden-capability")
+    with _capability_launcher_binding(private):
+        yield
 
 
 @pytest.fixture(autouse=True)

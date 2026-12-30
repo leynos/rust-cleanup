@@ -24,7 +24,10 @@ ALLOWANCE = 2 * _LET_GO_AFTER
 
 
 async def _within(
-    running: cabc.Coroutine[typ.Any, typ.Any, CommandResult], limit: float | None
+    running: cabc.Coroutine[typ.Any, typ.Any, CommandResult],
+    limit: float | None,
+    *,
+    before_timeout: cabc.Callable[[], None] | None = None,
 ) -> CommandResult:
     """Await a command's run, and stop waiting for it past ``limit`` seconds.
 
@@ -46,6 +49,11 @@ async def _within(
         done, _ = await asyncio.wait({task}, timeout=limit)
         if done:
             return task.result()
+        if before_timeout is not None:
+            # Observation is best-effort, never an alternative to the deadline.
+            # The qualification caller uses only non-blocking kernel operations.
+            with contextlib.suppress(Exception):
+                before_timeout()
         raise TimeoutError
     finally:
         # Past the deadline, or cancelled from outside, which ``wait`` does not
@@ -147,6 +155,31 @@ def run_within(
     """
     running = command.run(capture=not echo, echo=echo, context=context)
     return _run_loop(_within(running, timeout))
+
+
+def run_without_output(
+    command: SafeCmd,
+    *,
+    timeout: float | None = None,
+    context: ExecutionContext | None = None,
+    before_timeout: cabc.Callable[[], None] | None = None,
+) -> CommandResult:
+    """Discard both streams and wait under the existing command deadline.
+
+    Use only when output supplies no evidence. For example, an exit-only
+    operation can finish while a descendant still owns its inherited output.
+    Completion establishes the direct command's exit, not descendant retirement.
+    ``before_timeout`` is a diagnostic-only non-blocking observation before
+    cancellation; for example, it can poll an already held pidfd without waiting.
+    An observation error cannot prevent timeout or command cancellation.
+
+    Returns
+    -------
+    CommandResult
+        The actual status and PID; output was deliberately not captured.
+    """
+    running = command.run(capture=False, echo=False, context=context)
+    return _run_loop(_within(running, timeout, before_timeout=before_timeout))
 
 
 def run_checked(

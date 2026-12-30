@@ -1,0 +1,611 @@
+{
+  "account": {
+    "gid": 50001,
+    "home": "/home/rccap63b2f3a939d48b68",
+    "home_identity": {
+      "device": 1,
+      "gid": 50001,
+      "inode": 42,
+      "mode": 493,
+      "uid": 50001,
+      "skeleton": {
+        "directory": {
+          "device": 1,
+          "inode": 42,
+          "uid": 50001,
+          "gid": 50001,
+          "mode": 493,
+          "kind": 16384,
+          "links": 2,
+          "size": 4096,
+          "ctime_ns": 1,
+          "mtime_ns": 1
+        },
+        "members": [
+          ".rust-cleanup-capability"
+        ],
+        "marker": {
+          "device": 1,
+          "inode": 142,
+          "uid": 50001,
+          "gid": 50001,
+          "mode": 420,
+          "kind": 32768,
+          "links": 1,
+          "size": 35,
+          "ctime_ns": 1,
+          "mtime_ns": 1,
+          "name": ".rust-cleanup-capability",
+          "sha256": "0d1066c27033c62b65c25bc6fda8670db2a3789f5e1bfa2c8d2da45448c47278"
+        },
+        "attributes": "absent"
+      }
+    },
+    "name": "rccap63b2f3a939d48b68",
+    "uid": 50001
+  },
+  "commands": [
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/sbin/useradd",
+        "--create-home",
+        "--skel",
+        "/home/runner/work/rust-cleanup/rust-cleanup/tests/fixtures/managed-capability/home-skeleton",
+        "--home-dir",
+        "/home/rccap63b2f3a939d48b68",
+        "--user-group",
+        "--shell",
+        "/usr/sbin/nologin",
+        "rccap63b2f3a939d48b68"
+      ],
+      "output": "discarded",
+      "status": 0,
+      "stderr": null,
+      "stdout": null,
+      "preconditions": {
+        "version": 1,
+        "loop": "asyncio.unix_events._UnixSelectorEventLoop",
+        "watcher": "asyncio.unix_events._PidfdChildWatcher"
+      }
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/loginctl",
+        "enable-linger",
+        "rccap63b2f3a939d48b68"
+      ],
+      "output": "discarded",
+      "status": 0,
+      "stderr": null,
+      "stdout": null
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/systemctl",
+        "start",
+        "user@50001.service"
+      ],
+      "output": "discarded",
+      "status": 0,
+      "stderr": null,
+      "stdout": null
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/systemctl",
+        "show",
+        "--property=MainPID,InvocationID,ControlGroup,ActiveState",
+        "user@50001.service"
+      ],
+      "output": "captured",
+      "status": 0,
+      "stderr": "",
+      "stdout": "MainPID=101\nInvocationID=11111111111111111111111111111111\nControlGroup=/user.slice/user-50001.slice/user@50001.service\nActiveState=active\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "rccap63b2f3a939d48b68",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C.UTF-8",
+        "HOME=/home/rccap63b2f3a939d48b68",
+        "XDG_RUNTIME_DIR=/run/user/50001",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/50001/bus",
+        "/usr/bin/systemd-run",
+        "--user",
+        "--unit=rccap63b2f3a939d48b68.service",
+        "--slice=rccap63b2f3a939d48b68.slice",
+        "--property=Type=exec",
+        "--property=RuntimeMaxSec=60",
+        "--property=TimeoutStopSec=5",
+        "/usr/bin/sleep",
+        "45"
+      ],
+      "output": "discarded",
+      "status": 0,
+      "stderr": null,
+      "stdout": null
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "rccap63b2f3a939d48b68",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C.UTF-8",
+        "HOME=/home/rccap63b2f3a939d48b68",
+        "XDG_RUNTIME_DIR=/run/user/50001",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/50001/bus",
+        "/usr/bin/systemctl",
+        "--user",
+        "show",
+        "--property=MainPID,InvocationID,ControlGroup,ActiveState",
+        "rccap63b2f3a939d48b68.service"
+      ],
+      "output": "captured",
+      "status": 0,
+      "stderr": "",
+      "stdout": "MainPID=102\nInvocationID=22222222222222222222222222222222\nControlGroup=/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service\nActiveState=active\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "rccap63b2f3a939d48b68",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C.UTF-8",
+        "HOME=/home/rccap63b2f3a939d48b68",
+        "XDG_RUNTIME_DIR=/run/user/50001",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/50001/bus",
+        "/usr/bin/systemctl",
+        "--user",
+        "show",
+        "--property=MainPID,InvocationID,ControlGroup,ActiveState",
+        "rccap63b2f3a939d48b68.service"
+      ],
+      "output": "captured",
+      "status": 0,
+      "stderr": "",
+      "stdout": "MainPID=102\nInvocationID=22222222222222222222222222222222\nControlGroup=/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service\nActiveState=active\n"
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "rccap63b2f3a939d48b68",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C.UTF-8",
+        "HOME=/home/rccap63b2f3a939d48b68",
+        "XDG_RUNTIME_DIR=/run/user/50001",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/50001/bus",
+        "/usr/bin/systemctl",
+        "--user",
+        "stop",
+        "rccap63b2f3a939d48b68.service"
+      ],
+      "output": "discarded",
+      "status": 0,
+      "stderr": null,
+      "stdout": null
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "-u",
+        "rccap63b2f3a939d48b68",
+        "--",
+        "/usr/bin/env",
+        "-i",
+        "PATH=/usr/bin:/bin",
+        "LANG=C.UTF-8",
+        "HOME=/home/rccap63b2f3a939d48b68",
+        "XDG_RUNTIME_DIR=/run/user/50001",
+        "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/50001/bus",
+        "/usr/bin/systemctl",
+        "--user",
+        "stop",
+        "rccap63b2f3a939d48b68.slice"
+      ],
+      "output": "discarded",
+      "status": 0,
+      "stderr": null,
+      "stdout": null
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/systemctl",
+        "stop",
+        "user@50001.service"
+      ],
+      "output": "discarded",
+      "status": 0,
+      "stderr": null,
+      "stdout": null
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/loginctl",
+        "disable-linger",
+        "rccap63b2f3a939d48b68"
+      ],
+      "output": "discarded",
+      "status": 0,
+      "stderr": null,
+      "stdout": null
+    },
+    {
+      "argv": [
+        "/usr/bin/env",
+        "-i",
+        "LANG=C.UTF-8",
+        "PATH=/usr/bin:/bin",
+        "/usr/bin/sudo",
+        "-n",
+        "--",
+        "/usr/bin/systemctl",
+        "show",
+        "--property=MainPID,InvocationID,ControlGroup,ActiveState",
+        "user@50001.service"
+      ],
+      "output": "captured",
+      "status": 0,
+      "stderr": "",
+      "stdout": "MainPID=0\nInvocationID=\nControlGroup=\nActiveState=inactive\n"
+    }
+  ],
+  "context": {
+    "hosting": {
+      "attempt": "1",
+      "base": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "event": "pull_request",
+      "head": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "repository": "leynos/rust-cleanup",
+      "run_id": "123",
+      "workflow_ref": "leynos/rust-cleanup/.github/workflows/installed-cargo.yml@refs/pull/142/merge",
+      "workflow_sha": "cccccccccccccccccccccccccccccccccccccccc"
+    },
+    "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  "controller_cgroup": "0::/runner.slice\n",
+  "controller_uid": 1001,
+  "job": {
+    "job": 456,
+    "mode": "capability",
+    "runner": "GitHub Actions synthetic"
+  },
+  "manager": {
+    "cgroup": "/user.slice/user-50001.slice/user@50001.service",
+    "pid": 101,
+    "pidfd_checks": [
+      {
+        "events": [],
+        "milliseconds": 0
+      },
+      {
+        "events": [
+          1
+        ],
+        "milliseconds": 1000
+      }
+    ],
+    "raw_cgroup": [
+      "0::/user.slice/user-50001.slice/user@50001.service"
+    ],
+    "raw_stat": "101 (synthetic) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 12345\n",
+    "raw_status": "Uid:\t50001\t50001\t50001\t50001\n",
+    "start_ticks": "12345",
+    "uid": 50001,
+    "unit": {
+      "ActiveState": "active",
+      "ControlGroup": "/user.slice/user-50001.slice/user@50001.service",
+      "InvocationID": "11111111111111111111111111111111",
+      "MainPID": "101"
+    }
+  },
+  "mode": "capability",
+  "resources": {
+    "home": {
+      "ancestors": [],
+      "facts": {
+        "cpus": 2,
+        "free": 53687091200,
+        "memory_available": 4294967296,
+        "total": 107374182400,
+        "used": 53687091200
+      }
+    },
+    "task": {
+      "ancestors": [],
+      "facts": {
+        "cpus": 2,
+        "free": 53687091200,
+        "memory_available": 4294967296,
+        "total": 107374182400,
+        "used": 53687091200
+      }
+    }
+  },
+  "retirement": {
+    "linger_absent": true,
+    "manager": true,
+    "rechecked": true,
+    "service": true,
+    "slice": true
+  },
+  "runtime": "dddddddddddddddddddddddddddddddddddddddd",
+  "scopes": [
+    {
+      "checks": [
+        {
+          "population": "populated",
+          "raw": "populated 1\nfrozen 0\n"
+        },
+        {
+          "errno": 19,
+          "population": "empty"
+        },
+        {
+          "errno": 19,
+          "population": "empty"
+        }
+      ],
+      "device": 1,
+      "inode": 1,
+      "name_checks": [
+        {
+          "device": 1,
+          "directory": true,
+          "inode": 1
+        },
+        {
+          "absent": true
+        },
+        {
+          "absent": true
+        }
+      ],
+      "path": "/sys/fs/cgroup/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service"
+    },
+    {
+      "checks": [
+        {
+          "population": "populated",
+          "raw": "populated 1\nfrozen 0\n"
+        },
+        {
+          "errno": 19,
+          "population": "empty"
+        },
+        {
+          "errno": 19,
+          "population": "empty"
+        }
+      ],
+      "device": 1,
+      "inode": 2,
+      "name_checks": [
+        {
+          "device": 1,
+          "directory": true,
+          "inode": 2
+        },
+        {
+          "absent": true
+        },
+        {
+          "absent": true
+        }
+      ],
+      "path": "/sys/fs/cgroup/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice"
+    },
+    {
+      "checks": [
+        {
+          "population": "populated",
+          "raw": "populated 1\nfrozen 0\n"
+        },
+        {
+          "errno": 19,
+          "population": "empty"
+        }
+      ],
+      "device": 1,
+      "inode": 3,
+      "name_checks": [
+        {
+          "device": 1,
+          "directory": true,
+          "inode": 3
+        },
+        {
+          "absent": true
+        }
+      ],
+      "path": "/sys/fs/cgroup/user.slice/user-50001.slice/user@50001.service"
+    }
+  ],
+  "service": {
+    "cgroup": "/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service",
+    "pid": 102,
+    "pidfd_checks": [
+      {
+        "events": [],
+        "milliseconds": 0
+      },
+      {
+        "events": [
+          1
+        ],
+        "milliseconds": 1000
+      }
+    ],
+    "raw_cgroup": [
+      "0::/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service"
+    ],
+    "raw_stat": "102 (synthetic) S 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 12345\n",
+    "raw_status": "Uid:\t50001\t50001\t50001\t50001\n",
+    "start_ticks": "12345",
+    "uid": 50001,
+    "unit": {
+      "ActiveState": "active",
+      "ControlGroup": "/user.slice/user-50001.slice/user@50001.service/rccap63b2f3a939d48b68.slice/rccap63b2f3a939d48b68.service",
+      "InvocationID": "22222222222222222222222222222222",
+      "MainPID": "102"
+    }
+  },
+  "service_start_attempted": true,
+  "status": "passed-local",
+  "version": 3,
+  "fixture": {
+    "source": {
+      "checkout": "/home/runner/work/rust-cleanup/rust-cleanup",
+      "skeleton": "/home/runner/work/rust-cleanup/rust-cleanup/tests/fixtures/managed-capability/home-skeleton",
+      "source": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "identity": {
+        "directory": {
+          "device": 1,
+          "inode": 201,
+          "uid": 1001,
+          "gid": 1001,
+          "mode": 493,
+          "kind": 16384,
+          "links": 2,
+          "size": 4096,
+          "ctime_ns": 1,
+          "mtime_ns": 1
+        },
+        "members": [
+          ".rust-cleanup-capability"
+        ],
+        "marker": {
+          "device": 1,
+          "inode": 301,
+          "uid": 1001,
+          "gid": 1001,
+          "mode": 420,
+          "kind": 32768,
+          "links": 1,
+          "size": 35,
+          "ctime_ns": 1,
+          "mtime_ns": 1,
+          "name": ".rust-cleanup-capability",
+          "sha256": "0d1066c27033c62b65c25bc6fda8670db2a3789f5e1bfa2c8d2da45448c47278"
+        },
+        "attributes": "absent"
+      }
+    },
+    "audit": {
+      "package": "1:4.13+dfsg1-4ubuntu3.2",
+      "binary_sha256": "eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "configuration": {
+        "/etc/default/useradd": "CREATE_MAIL_SPOOL=no\n",
+        "/etc/login.defs": "MAIL_DIR /var/mail\n"
+      },
+      "hooks": {
+        "/etc/shadow-maint/useradd-pre.d": "absent",
+        "/etc/shadow-maint/useradd-post.d": "empty"
+      },
+      "boundary": "admitted disposable VM only"
+    },
+    "controller_checks": [
+      {
+        "pid": 42,
+        "python_threads": 1,
+        "tasks": [
+          42
+        ],
+        "children": [],
+        "sigchld": 0
+      },
+      {
+        "pid": 42,
+        "python_threads": 1,
+        "tasks": [
+          42
+        ],
+        "children": [],
+        "sigchld": 0
+      }
+    ]
+  }
+}
