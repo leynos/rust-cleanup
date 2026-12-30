@@ -29,7 +29,15 @@ class DescriptorQueries:
 
 @dc.dataclass(frozen=True, slots=True)
 class CustodyEnvironment(DescriptorQueries):
-    """Add durable fence operations to the descriptor query port."""
+    """Compose fence persistence and waiting for one custodian transaction.
+
+    Fence writes and polling share the original descriptor identities throughout
+    arm, acknowledgement and completion. The process composition supplies this
+    immutable bundle once. Read-only helpers accept DescriptorQueries instead,
+    so they expose no persistence or scheduling operations. Keeping the command
+    operations together avoids separate adapters with independent identity or
+    timing state during the same custody lifetime.
+    """
 
     token: cabc.Callable[[], str]
     link: cabc.Callable[[Path, Path], None]

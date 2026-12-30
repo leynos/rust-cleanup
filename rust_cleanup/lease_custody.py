@@ -12,14 +12,14 @@ import typing as typ
 
 from rust_cleanup.custody_arm import receive_scope_or_close_rights
 from rust_cleanup.custody_fences import _fence, _remove_fences
+from rust_cleanup.custody_policy import OfferKind, offer_is_locally_valid
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
-from rust_cleanup.custody_protocol import offer_is_locally_valid
 from rust_cleanup.custody_scope import _wait_for_empty
 
 if typ.TYPE_CHECKING:
-    import collections.abc as cabc
     import socket
     from pathlib import Path
+
 
 _FIRST_FD = 3
 
@@ -31,6 +31,15 @@ def _watch(
     process: CustodyProcess = PROCESS,
 ) -> bool:
     """Hold until the original scope empties, failing closed on ambiguity.
+
+    One state machine owns the received scope handle and the prepared fences
+    across acknowledgement and waiting. Its ordered arm, fence and wait helpers
+    each implement a bounded step. Keeping their sequencing here makes the
+    acknowledgement point and the failure rule visible together: a failure
+    after publication never removes the protection before verified emptiness.
+    Splitting that orchestration would distribute ownership of the same handle
+    and pending links across commands without an additional lifecycle boundary.
+
 
     Returns
     -------
@@ -157,7 +166,7 @@ def _open_custodian(
 
 
 def start_custodian(
-    environment: cabc.Mapping[str, str],
+    kind: OfferKind,
     directory: Path,
     locks: tuple[int, ...],
     *,
@@ -165,7 +174,8 @@ def start_custodian(
 ) -> CustodianStart:
     """Fork a custodian and return its adapter endpoint before workload exec.
 
-    Validate the offer once, then create the socket and child process.
+    Accept a classified kind, e.g. ABSENT starts a fresh strict offer.
+    Create the socket and child process after descriptor validation.
     Persistent links are created only after the supervisor supplies its scope.
 
     Returns
@@ -173,6 +183,6 @@ def start_custodian(
     CustodianStart
         The control endpoint or a bounded refusal category.
     """
-    if not offer_is_locally_valid(environment, locks):
+    if not offer_is_locally_valid(kind, locks, strict=True) or min(locks) < _FIRST_FD:
         return CustodianStart(None, "invalid-offer")
     return _open_custodian(directory, locks, process=process)

@@ -10,7 +10,7 @@ import pytest
 import pytest_bdd
 from attempt_support import ORDER, failing
 from matrix_attempts import adapt
-from profile_guard_support import CONDITIONAL, states
+from profile_guard_support import CONDITIONAL, EVERY_LOCK, states
 from pytest_bdd import parsers
 from relisting_support import HASH
 from test_combined_sequence_support import (
@@ -315,7 +315,10 @@ def test_changed_evidence_under_both_guards(
 @pytest.mark.parametrize("layout", list(GroupLayout))
 @pytest.mark.parametrize("edge", ["before", "after", "next"])
 def test_interrupt_inside_remover(
-    unit: tuple[Lab, Path], layout: GroupLayout, edge: str
+    unit: tuple[Lab, Path],
+    layout: GroupLayout,
+    edge: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Preserve the exact confirmed prefix, propagate cancellation and unlock."""
     lab, target = unit
@@ -353,15 +356,39 @@ def test_interrupt_inside_remover(
 
         return dataclasses.replace(actual, record=record, remove=remove)
 
+    usage = History.usage
+    observed = []
+
+    def measure(history: History, mount: Path) -> float:
+        """Sample both claims when the interrupted attempt consumes its reading.
+
+        Returns
+        -------
+        float
+            The original scripted reading, including the initial observation.
+        """
+        if history.reads:
+            status, lease = LeaseRegistry(lab.home / "leases").acquire_shared(
+                target, wait=False
+            )
+            if lease:
+                lease.release()
+            observed.append((len(records), status, states(target / "debug")))
+        return usage(history, mount)
+
+    monkeypatch.setattr(History, "usage", measure)
     with pytest.raises(KeyboardInterrupt) as caught:
         run_observed(lab, bind, (82, 75))
+    # Recording failures are secondary to cancellation. Assert after unwinding.
+    free = dict.fromkeys(EVERY_LOCK, "free")
+    assert observed == [(1, LeaseStatus.BUSY, free)], observed
     assert caught.value is interrupted, "cancellation replaced"
     (record,) = records
-    index = int(edge != "before")
+    confirmed = ORDER[layout][: int(edge == "next")]
     assert record.reason == "cancelled", record
-    assert tuple(map(str, record.completed_members)) == ORDER[layout][:index], record
-    assert record.state == ("failed" if index else "preserved"), record
-    for name in ORDER[layout][:index]:
+    assert tuple(map(str, record.completed_members)) == confirmed, record
+    assert record.state == "failed", record
+    for name in ORDER[layout][: int(edge != "before")]:
         del before[name]
     assert _everything(target) == before, record
     released_guards(lab.home, target)

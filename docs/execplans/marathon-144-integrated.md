@@ -40,3 +40,52 @@ locally or change any policy.
   timeout, missing receipt or incomplete cleanup blocks qualification. Recheck
   saved reviews, required checks and ancestry before any merge. Keep actual
   concurrent admission, release, service and rollout decisions separate.
+
+## Review 8212613993
+
+Bind the joined commit and both parents. Record the Git runtime tree, workflow
+and lockfile blobs. Compare the installed harness and job with PR144 and the
+runtime with PR136. Inspect the automatic developers' guide merge. The earlier
+runtime `c46dbe31dc1ea936073149fb3f6f111f47eb071f` differs from
+`1366df2d914ccc867d1533427921a9fac0f8e7ab` on the new parent. Derive pins anew
+from authenticated Git data, never from the packet under examination.
+
+The shared witness now prepares the session before launch, fixes one build job
+and reuses the process teardown helpers. Removal diagnostics now identify the
+unit by name and report missing required outputs. Recheck their callers and
+teardown controls as well as exact deletion, retained outputs and ordinary
+fresh rebuilds. Require the seven semantic cases, individual source, runtime
+and wheel refusals and rejection after dropping an actual terminal. For each
+applicable planted fault require passing siblings, the intended failure and
+exact restoration. Discard stale expectations when targets change.
+
+Verify the authenticated hosted run and workflow against both refs. Read back
+the closed packet and compare the wheel independently with a fresh Git export.
+Check the terminal names, ordered commands, provenance, completion markers and
+actual teardown. A missing upload leaves that evidence unavailable. Retain the
+primary error on secondary reporting failure. Distinguish absent, present and
+unknown stage state even after a late behavioural failure. A timeout alone
+cannot confirm descendant exit. Uncertain retirement, identity or ownership
+blocks the lane.
+
+The PR136 maintainers retain matrix, symbolic verification and custody
+obligations. The seventeen serial cases cannot qualify managed admission, owner
+loss, throughput, native mount coverage, service or rollout.
+
+## Joined source controls
+
+The merged inventory has 119 generated functions. Discovery passed. Keep both
+index entries and the separate import allowances. The developers' guide adds
+unsupported fingerprint handling without dropping the installed instructions.
+The lockfile check passed. The workflow and installed harness files match the
+first parent. The runtime matches the second. The staged comparison raised two
+inherited findings in group attempt and mixed histories. Both files match the
+second parent. The actual predecessor comparison checked 38 files and raised no
+findings.
+
+All 21 distinct applicable planted faults from the earlier control sets failed
+at their intended diagnostic between passing original and restored runs. The
+controller restored every source byte. These private trials did not invoke
+Cargo. The first full run passed 4306 tests with 815 skips and twelve
+snapshots. Spelling rejected an abbreviated runtime hash. Use both full tree
+identities above and repeat the gates. Hosted readback remains outstanding.

@@ -448,7 +448,12 @@ Tests script the ports instead of patching module attributes.
   supplies the port above them. The tests in `tests/attempt_world.py` script
   that port. Adapter tests inject faults at the system calls and their thin
   wrappers by patching `os` and `fcntl`, and supply a mount table by path.
-
+  `fcntl`. An optional `mount_source` callable supplies fresh mountinfo bytes
+  per guard acquisition; the default reads the live kernel table. This adapter
+  evidence seam is not a user option. The pure `profile_guard_mounts` decision
+  reuses the shared parser and unchanged accepted-type policy, including
+  duplicate accepted matching entries. It belongs only to profile locking; the
+  stricter atime policy remains separate.
 - `UsageGetter`, `IdentityGetter`, `DirectoryDeleter`, and `LeftoverDeleter`
   (`filesystem.py`) measure used capacity, identify a backing mount, remove one
   tree, and finish a stopped removal. `filesystem.py` implements the first two;
@@ -497,6 +502,21 @@ Tests script the ports instead of patching module attributes.
   lies below a directory, under ADR 001 A6. Only the group attempt calls it;
   `tests/test_unreached_modules.py` follows the imports of every console entry
   point. Only the cleaner may reach the guarded group path.
+- Use `group_attempt._guarded` only around the profile guard. On a failed
+  operation its exit stack delivers the original exception to the guard once. A
+  secondary release error must leave that exception and its reason intact. This
+  does not guarantee release through repeated asynchronous interruption.
+- Use `group_attempt.preserve_primary` only for group recording, warning and
+  lease release during unwinding. Without a primary exception the error must
+  propagate. Otherwise keep the original exception and attach only the
+  operation and secondary exception type. Never put paths or exception text in
+  the note.
+- The group callback consumes one observation per remover entry, including
+  a refused first call. Use `refresh_usage(after_group=True)` after profile
+  release, while the outer hold clock still runs. Buffer warnings until both
+  guards have unwound. The normal plan has no recovery watermark. Failure to
+  measure stops further mutation on this filesystem and withholds its mode
+  write. A pre-entry refusal or a copied reason consumes no observation.
 - `GroupExecution` partitions the final selection by filesystem once.
   `run_batch` claims the planned unit and checks the handle and every live
   target mapping. A mismatched lease preserves the batch. Only the record
@@ -766,9 +786,13 @@ Use `artefact_reporting.project` for completed selections. The library, command
 and telemetry share the same group accounting. A dry run passes only its
 preview. A real run supplies terminal dispositions and an explicit count of
 positions on filesystems outside the supported modes. Never infer that count
-from missing records. `group_execution.group_results` supplies only these
-optional outcome fields and does no filesystem work. Stop before projection if
-an interruption leaves only a prefix.
+from missing records. Only `GroupExecution._verify_stage` has the executable
+partition and the returned dispositions together after guard release. Compare
+each returned group with its frozen position there. A mismatch stops projection
+and permits the warning to count only the preceding matched prefix.
+`group_execution.group_results` supplies only these optional outcome fields and
+does no filesystem work. Stop before projection if an interruption leaves only
+a prefix.
 
 Use `group_execution.freeze_groups` to run the shared inventory exactly once.
 Its callback keeps the walk within the inventory span. Use
@@ -783,7 +807,10 @@ independent vocabulary checks and StatsD exporter mappings together.
 the length of a `with` block, and yields `acquired`, `busy`, `unsupported`, or
 `unknown` with the reason to keep. The batch enters it through `attempt_group`.
 Design §11.6 describes which Cargo operations can proceed without these locks
-and what else the guard cannot see.
+and what else the guard cannot see. Its `current()` maps `FileNotFoundError` and
+`NotADirectoryError` from either the path walk or the post-listing lock stat
+to false. Permission failures and other read errors remain errors. A missing
+original path cannot establish a current identity.
 
 The order of locks is the build-tree lease, then the guard. A build takes its
 lease and then Cargo's locks, and may wait for either; the cleaner waits for
@@ -801,9 +828,13 @@ checks no owner or permission: a private per-user directory stays with
 `private_directory.open_private_directory`. The single-level `dir_fd` opens of
 the lease and provenance modules need none of this.
 
-Use `anchored.entry_gone` only to reconcile a removal interrupted after the
-last name was recorded. It owns its descriptor list and closes it before
-returning. Uncertain absence never establishes a completed removal.
+Only `attempt_group` uses the private `_Progress` record. It keeps the member
+list and remembers entry into removal through guard release. On unexpected
+exit, discard the last remaining name. The original parent handles have closed
+and a lookup by name could see a replacement. If a failed operation already
+popped its name, this rule can omit an earlier successful removal. Use the
+failed disposition to trigger a usage reread even when both the confirmed
+member count and affected retained-target count are zero.
 
 `lease_lock.close_all(descriptors)` closes each number once with
 `os.closerange`, ignoring errors, and empties the caller's list, all in one
@@ -960,10 +991,20 @@ guard stops Cargo, not what Cargo started. The same program with nothing
 removed is the control. It also shows that the build detector reports a target
 active while a build waits for held locks.
 
-`tests/test_cargo_witness_attempt.py` attempts every unit that planning selects
-with the production group attempt, refuses its n-th removal for every n, and
-runs the command again. `tests/test_group_attempt_failures.py` fails the same
-steps over built units in the default suite.
+`tests/test_cargo_witness_attempt.py` finds the fixed fixture's eligible,
+output-bearing units in the plan. It attempts each with the production guard,
+refuses its n-th removal for every n, and runs the command again.
+`tests/test_group_attempt_failures.py` fails the same steps over built units in
+the default suite. The shared injection hook records the operation, parent
+device and inode, and leaf name including the refusal. Each restore must match
+the saved tree's content, link groups, modification times and regular file
+access times before the copy. The witness independently enumerates fixture
+files and owned directories before the attempt, groups hard links, and compares
+the entire surviving target with the expected prefix removed. A successful
+command must restore every required name except the explicit matrix omissions.
+The synthetic controls in `tests/test_attempt_recovery_contract.py` exercise
+the oracle independently of the hosted Cargo run. They do not establish native
+recovery.
 
 `tests/test_cargo_witness_config.py` compares the directories the launcher
 resolves from `--config` with what `cargo metadata` reports, under the same
@@ -1352,6 +1393,12 @@ outer guard and descriptor cleanup.
 
 ## Recording an interrupted sweep
 
+Use the existing `test_normal_group_interrupt._inject` fixture for both
+measurement and reporting tests with distinct unit hashes. Select the second
+unlink by its opened metadata parent as well as the leaf. A different target
+can contain the same metadata name. Keep disk loss and the confirmed prefix as
+independent expectations.
+
 The sweep constructs its reclaimer after the planner so both use the same
 probe, registry and evidence sources. Keep the two reclaim calls inside
 `_reclaim_with_receipts`. Its finalizer records decisions even when an attempt
@@ -1399,12 +1446,91 @@ flags private to `atime_mounts._corroborate`. The caller still rejects
 malformed tables, absent or duplicate mount IDs and overlay mounts first. Reuse
 `classify_sources` for classification so a caller cannot omit those checks.
 
+The guard mount-policy and race suites retain explicit calls to the existing
+`profile_guard_support.make_profile` helper. The exact two-file duplication
+exception covers their import block and that shared helper call, reported
+without unit names. It does not exempt duplicated policy or a new fixture
+implementation; the import-facade follow-up remains applicable.
+
+Cargo witness fixtures use one compiler job and one owned process group per
+Cargo invocation. The fixture-only `cargo_witness_process` helper resets
+SIGCHLD only under the controlled default disposition, observes the exclusive
+child without reaping during lock snapshots, and signals a group only while
+that original child's ID is reserved. An interrupt-reaped child or unavailable
+own-child evidence refuses a late signal. Bounded communication and reaping
+failures, including unexpected errors and interruptions, remain visible with
+the original failure; failing crate trees are retained. No arbitrary descendant
+containment is claimed. Real process controls run in isolated subreaper
+workers, reap their fixed orphan explicitly, and use original pidfds for final
+fixture recovery. They are separate from real Cargo and from
+Buildlimits-managed concurrent acceptance.
+
+The unlocked-build gate in `held_process` retains each session leader until the
+single group stop. Its private reader drains the merged stream while the gate
+is held and retains at most 4096 bytes. Nested clean and build commands reuse
+the crate launch environment, check the existing signal disposition, and refuse
+truncated output. Each owns a separate group. A successful exit and a closed
+pipe cannot establish descendant retirement. The isolated driver checks a
+nested descendant that closes its pipe before teardown.
+
+The waiting-build caller owns teardown from process creation through lock
+release and communication. Its private `cargo_witness_waiting_cases` adapter
+reuses the existing group driver while substituting only launch/observation
+ports. The same driver also exercises the nested command. Its real harmless
+pipe holders must be killed and the leader reaped before the driver's separate
+original-pidfd fallback runs. A missing retirement receipt fails the witness;
+outer worker reaping alone proves no nested retirement. Real Cargo remains a
+separate hosted witness.
+
+The fixed descriptor and Cargo-group OS witnesses share `bounded_worker` for
+the outer multiprocessing deadline, pipe ownership and direct-child reaping. A
+repository sweep found no equivalent existing helper. This test-only helper
+accepts only the two trusted in-repository worker functions; those targets own
+nested children and their original-handle recovery. It is not a product
+supervisor or an arbitrary-descendant containment claim. Exact duplication
+exceptions cover the process suites' import block and repeated calls to the
+already shared stop helper, not repeated lifecycle implementations.
+
+The exact `bounded_worker`/`cargo_witness_group_cases` duplication exception is
+one syntactically identical close call on different owned types: a process
+handle and an IPC connection. Their lifetimes remain explicit. A shared close
+wrapper would not share a lifecycle contract or improve either guarantee.
+
+### Unsupported fingerprint children during revalidation
+
+A directory can appear directly inside a fingerprint after planning. Relisting
+records that unsupported child without enumerating it, preserving its judged
+access time. Its unknown descendants are omitted from this refused listing; the
+recorded direct child guarantees a unit-kind veto and cannot produce a
+CheckedGroup. Root, digest, last-use and eligibility comparisons retain their
+precedence, so an actual changed plan can report revalidation-changed first.
+Supported groups retain complete manifests. No unseen nested link or marker is
+reported as detected.
+
+The private `relisting_support.fingerprint_child` fixture writes exactly one
+unsupported direct fingerprint-child directory and returns its old atime.
+Relisting and normal removal hand-off tests share this arrangement; their
+independent assertions remain local. No existing fixture provided this exact
+shape. Keep this helper scoped to those refusal tests rather than introducing a
+general filesystem fixture or a product adapter.
+
+The private `_Confinement` fixture in the generated removal property observes
+actual unlink parent descriptor identities and names. It creates same-basename
+unlisted sentinels after the checked listing and compares their identities and
+bytes independently of reported completion. Its outside-target files stay
+inside the disposable fixture root. Intentional intruders touch listed members
+only; directory-move and mount schedules remain directed tests with A3's stated
+limits. This observation helper is scoped to that property and its positive
+regressions; it is not a new product port or a second remover.
+
 ## Qualifying the installed command
 
 The [installed recovery record](design/installed-cargo-2026-12-28.md) pins a
 normal-mode run on XFS with relatime. Recheck the runtime and test trees before
 carrying evidence across a merge. A changed guard, dispatcher or command
-harness requires another installed run.
+harness requires another installed run. The
+[joined recovery record](design/installed-cargo-2026-12-30.md) covers the
+subsequent mixed-mode candidate on both supported layouts.
 
 The installed acceptance tests use a private directory named
 `build/installed-acceptance.*` inside a clean worktree. Build one wheel in its
@@ -1505,6 +1631,14 @@ the existing lease acquisition path.
 
 ### Custody implementation boundaries
 
+Custody start-up classifies the inherited offer at the launcher boundary and
+passes that classification through preflight and custody creation. Direct
+callers of `start_custodian` supply an already parsed `OfferKind`. The adapter
+validates descriptor numbers before process creation. Pure custody policy
+decides provenance, cardinality and uniqueness. Descriptor inheritance uses
+explicit legacy-all and strict-distinct policies. The strict start helper
+releases leases and reports refusal before diagnostics.
+
 The ratified contained, uncached v1 path separates offer compatibility in
 `custody_policy.py` from environment translation in `custody_protocol.py`. The
 launcher composes an offer before replacing itself. Only the custodian uses
@@ -1518,22 +1652,24 @@ descriptor closed. On success it returns the open events handle to the
 custodian. `lease_custody.py` owns process supervision. `custody_scope.py`
 validates and polls the original events handle, and `custody_fences.py` creates
 persistent links before the `armed` acknowledgement. `custody_environment.py`
-supplies kernel operations for deterministic tests. `custody_process.py` groups
-the injectable fork, session, descriptor-discovery and diagnostic operations
-used by the supervisor.
+supplies kernel operations for deterministic tests. `custody_diagnostics.py`
+defines the bounded diagnostic vocabulary and selects journal priority.
+`custody_process.py` groups the injectable fork, session, descriptor-discovery
+and diagnostic operations used by the supervisor.
 
-Pass a `CustodyProcess` to `lease_launcher.main` to replace the reporter once.
-The launcher reports a failed custody start only after releasing the leases and
-writing the requested refusal marker. The custodian passes the same reporter
-into scope waiting and fence preparation cleanup. Kernel operations have no
-separate diagnostic sink. `CustodyProcess.notice` is the custodian-local safe
-reporting boundary: an `OSError` from its reporter cannot strand verified
-empty-scope fences or replace an original persistence error. It delegates to
-the same injected reporter, without swallowing programmer errors or process
-interruption. Reuse this boundary for custody lifecycle notices; do not create
-another logging port. The receiver-local `_close_rights` helper aggregates
-close attempts separately from primary validation errors; the existing fence
-cleanup helper aggregates path removals and does not own received rights.
+Pass a `CustodyProcess` through `LaunchDependencies` to `lease_launcher.main`
+to replace the reporter once. The launcher reports a failed custody start only
+after releasing the leases and writing the requested refusal marker. The
+custodian passes the same reporter into scope waiting and fence preparation
+cleanup. Kernel operations have no separate diagnostic sink.
+`CustodyProcess.notice` is the custodian-local safe reporting boundary: an
+`OSError` from its reporter cannot strand verified empty-scope fences or
+replace an original persistence error. It delegates to the same injected
+reporter, without swallowing programmer errors or process interruption. Reuse
+this boundary for custody lifecycle notices; do not create another logging
+port. The receiver-local `_close_rights` helper aggregates close attempts
+separately from primary validation errors; the existing fence cleanup helper
+aggregates path removals and does not own received rights.
 
 The supervisor owns placement and launch gating. The custodian owns registry
 locks and fences. An uncertain read or failed acknowledgement never authorizes
@@ -1620,15 +1756,18 @@ assertion or qualify native Cargo, detached work or the combined successor.
 Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
 `prepare_inherited_descriptors`. Both names identify changes to descriptor
 inheritability. The existing `inherited_descriptors` name remains available for
-legacy callers and also changes inheritance flags. Each preparation function
-fixes its policy, so a caller cannot override the selected mode through a
-keyword argument. `start_custodian` validates once and reports a
-`CustodianStart` endpoint or bounded failure. Protocol constants and envelope
-translation belong to `custody_protocol`. `lease_batch.acquire_all` returns an
-`Acquisition` with one stored `AcquisitionOutcome` for success and refusal. Its
-legacy `status` and three-value unpacking view derive from that outcome without
-storing a second collision flag. `lease_batch.release_all` releases held leases
-in reverse acquisition order, including partial batches unwound after refusal.
+legacy callers and also changes inheritance flags. The two named preparation
+functions supply selection callbacks to the shared rollback transaction. Strict
+preparation owns a fresh device/inode identity set for each offer. Its callback
+selects only the first descriptor per identity. Legacy preparation selects
+every descriptor without allocating that set or querying file identity.
+`start_custodian` validates once and reports a `CustodianStart` endpoint or
+bounded failure. Protocol constants and envelope translation belong to
+`custody_protocol`. `lease_batch.acquire_all` returns an `Acquisition` with one
+stored `AcquisitionOutcome` for success and refusal. Its caller reads `outcome`
+and `leases` directly, without storing a second collision flag.
+`lease_batch.release_all` releases held leases in reverse acquisition order,
+including partial batches unwound after refusal.
 
 `DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
 operations extend that port with persistence and waiting. Tests use the shared
@@ -1648,12 +1787,66 @@ Failed cleanup leaves its remaining pending links visible to the cleaner's
 
 `lease_preflight.inspect_preflight` returns a read-only refusal decision.
 `lease_launcher.main` owns marker reporting. Embedded callers and tests can
-pass an explicit environment and a `CustodyProcess` through the `process`
-parameter. The launcher binds that process to `lease_custody.start_custodian`
-with `functools.partial`. The execution record carries the resulting callable
-into the strict path and uses `process.report` for diagnostics. `_run_strict`
-and `_run_legacy` own their separate startup responsibilities. Unknown scope
-state continues to retain custody until emptiness can be established.
+pass an explicit environment and `LaunchDependencies` through the
+`dependencies` parameter. This composes independent custody supervision and
+workload execution callbacks. Both strict and legacy modes use that workload.
+The launcher records the classified `OfferKind` in its execution record and
+binds the process into its starter. The starter consumes that kind, the
+directory and lock descriptors. `lease_custody.start_custodian` accepts only an
+`OfferKind`; callers decode environment fields at the protocol boundary.
+
+`lease_strict_start.start_strict` receives `StartPorts` and returns a
+`StartOutcome` containing either a channel or a refusal status. It completes
+refusal and lease release before attempting diagnostic delivery. Its
+`run_strict` executes only with a channel. `bind_starter` binds process effects
+without importing the launcher at runtime. The launcher supplies its refusal
+callback and workload starter at composition. `run_strict` receives command,
+environment and marker descriptor in `StrictWorkload`, with held locks supplied
+explicitly, without depending on the launcher's private execution record.
+`StartPorts.workload` executes only after custody accepts the channel. The
+embedding `main(dependencies=...)` workload port allows a caller to inspect
+that boundary without replacing a module global. Fence preparation, removal and
+scope waiting require explicit kernel and reporting dependencies.
+
+`CustodyProcess` remains the composition bundle for custody process launch,
+descriptor discovery and reporting. It carries no workload starter.
+`CustodyEnvironment` already separates descriptor queries through
+`DescriptorQueries` and adds durable fence operations. These bundles supply the
+custodian transaction together. The fence and scope helpers receive only the
+bundle and reporter they use, so another split would add wiring without
+changing their ownership or lifecycle. `_run_legacy` retains its
+inherited-descriptor startup. Unknown scope state retains custody until
+emptiness is established.
+
+`reclaim.lease_protection_reason` maps refused or missing leases to stable
+receipt reasons for planning, reclamation and leftover cleanup. Each workflow
+retains its own successful acquisition check and reporting effects. Planning
+accepts an ACQUIRED observation; deletion also requires a holder before it can
+proceed. An ACQUIRED status with a missing holder remains protected as unknown.
+
+`lease_launcher` owns argument handling and preflight. `lease_launch_state`
+owns resolved invocation data. `lease_launch_execution` sequences acquisition,
+revalidation and release. `lease_launch_refusal` owns lease release before
+refusal reporting and fallback. `lease_strict_start` and `lease_legacy_start`
+own their respective handoffs. `lease_launch_dependencies` composes their
+independent execution and supervision effects.
+
+`DescriptorQueries` is the accepted port for scope identity, population and arm
+validation. These queries neither publish fences nor schedule polling.
+`CustodyEnvironment` composes writes and waiting for the command lifetime,
+sharing the same original descriptor identities. `_watch` owns the received
+scope handle and pending links through arm, durable publication,
+acknowledgement and verified emptiness. Its helpers separate each step while
+the orchestrator keeps the acknowledgement and failure ordering in one place.
+
+The default installed console-registration test exercises a real custody fork,
+rights transfer and acknowledgement with a synthetic scope identity and an
+injected workload. The opt-in companion test exercises the installed launcher
+script, real Buildlimits scope and real cleaner against equally stale writer
+and control trees. It confirms writer exit before manual fence recovery and
+checks that the kernel lock is free before removing persistent protection. The
+companion checkout is supplied externally, so no reverse dependency pin is
+introduced.
 
 `lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
 interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`

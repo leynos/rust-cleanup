@@ -5,7 +5,10 @@ engineering references.
 
 ## Project guides
 
-- [Combined policy evidence](design/combined-matrix-2026-12-28.md) records
+- [Pending custody evidence](design/combined-custody-2026-12-30.md) records
+  the joined matrix and the new installed recovery trials.
+
+- [Combined policy evidence](design/combined-matrix-2026-12-30.md) records
   reachable pairs and the limits of the serial qualification.
 
 - [Unreleased changes](release-notes.md) describe the opt-in candidate.
@@ -63,6 +66,8 @@ engineering references.
   evidence.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
+- [Joined Cargo recovery](design/installed-cargo-2026-12-30.md) records the
+  repeated installed trials after the mixed-mode integration.
 
 - [Combined producer companion custody](design/combined-current-producer-custody-2026-12-28.md)
 - [Repaired producer companion custody](design/repaired-producer-custody-2026-12-28.md)
@@ -96,3 +101,6 @@ records the source-only replay after the repaired producer carry.
   records the source-only protocol, capture and pinned pytest repair, with
   actual child-process controls and eight restored faults. Native qualification
   remains a separate exact-candidate receipt.
+
+- [Strict lease migration](users-guide.md#trial-supervised-leases) describes
+  cleaner-first rollout, matched adapters and rollback after custody drains.

@@ -98,7 +98,7 @@ def test_an_owned_lease_collision_is_refused_before_a_refusal_is_reported(
         ),
     )
     monkeypatch.setattr(
-        "rust_cleanup.lease_launcher.environment_changed",
+        "rust_cleanup.lease_launch_execution.environment_changed",
         lambda *_arguments, **_keywords: _ChangedOutput(),
     )
     try:

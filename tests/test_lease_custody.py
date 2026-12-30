@@ -9,7 +9,9 @@ delegation. Separate rejection cases exercise the real scope validator.
 import dataclasses as dc
 import os
 import socket
+import typing as typ
 from pathlib import Path
+from unittest import mock
 
 import hypothesis as hyp
 import pytest
@@ -21,10 +23,15 @@ from test_lease_workflow_support import launcher_environment, wait_for
 
 from rust_cleanup import custody_protocol, lease_custody, lease_refusal
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
+from rust_cleanup.custody_policy import OfferKind, refuses_offer
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
+from rust_cleanup.lease_launch_dependencies import LaunchDependencies
 from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 
 @pytest.mark.parametrize("offer", ["v1:3", "v1:1", "v1:03", "v1:9,9", "v2:7", ""])
@@ -40,8 +47,12 @@ def test_nested_offers_refused(offer: str) -> None:
 def test_legacy_is_never_translated(raw: str) -> None:
     """No number list alone establishes the v1 custody agreement."""
     environment = {"RUST_CLEANUP_LEASE_FDS": raw}
-    assert custody_protocol.incompatible(environment, strict=True), "mixed protocol"
-    assert not custody_protocol.incompatible(environment, strict=False), "legacy"
+    assert refuses_offer(custody_protocol.offer_kind(environment), strict=True), (
+        "mixed protocol"
+    )
+    assert not refuses_offer(custody_protocol.offer_kind(environment), strict=False), (
+        "legacy"
+    )
 
 
 def _offer_peer(
@@ -58,7 +69,7 @@ def _offer_peer(
     assert held is not None, "producer needs a lease"
     with held:
         peer = lease_custody.start_custodian(
-            {}, registry.directory, held.descriptors, process=process
+            OfferKind.ABSENT, registry.directory, held.descriptors, process=process
         ).channel
         assert peer is not None, "control socket required"
         peer.settimeout(10)
@@ -152,7 +163,7 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.chdir(workspace)
     registry = LeaseRegistry(tmp_path / "registry")
 
-    def inspect(_command: object, child: dict[str, str]) -> int:
+    def inspect(_command: object, child: cabc.Mapping[str, str]) -> int:
         """Check the inheritance set at the exec boundary.
 
         Returns
@@ -178,11 +189,11 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         assert inherited == set(offered), "no unlisted lease may survive exec"
         return 17
 
-    monkeypatch.setattr("rust_cleanup.lease_launcher.start_workload", inspect)
     status = main(
         ["--lease-handoff", "v1", "--", "cargo", "build"],
         lease_registry=registry,
         environment=env,
+        dependencies=LaunchDependencies(workload=inspect),
     )
     assert status == 17, "nested output must reach the adapter"
 
@@ -269,7 +280,9 @@ def test_failed_offer_releases_before_reporting(
             ],
             lease_registry=registry,
             environment=env,
-            process=dc.replace(PROCESS, socketpair=fail_with_os_error("private")),
+            dependencies=LaunchDependencies(
+                process=dc.replace(PROCESS, socketpair=fail_with_os_error("private"))
+            ),
         )
     assert status == EXIT_REFUSED, "a failed offer cannot start the workload"
     assert notifications == ["marker", "diagnostic"], notifications
@@ -331,6 +344,8 @@ def test_failed_fork_preserves_marker_and_releases_leases(
 
     from rust_cleanup.lease_refusal import RefusalClass, marker_line
 
+    classify = mock.Mock(wraps=custody_protocol.offer_kind)
+    monkeypatch.setattr(custody_protocol, "offer_kind", classify)
     workspace = make_workspace(tmp_path / "ws")
     monkeypatch.chdir(workspace)
     registry = LeaseRegistry(tmp_path / "registry")
@@ -361,7 +376,7 @@ def test_failed_fork_preserves_marker_and_releases_leases(
             ],
             lease_registry=registry,
             environment=launcher_environment(tmp_path, workspace),
-            process=process,
+            dependencies=LaunchDependencies(process=process),
         )
         try:
             assert reporting.wait(5), "the fork failure must reach the reporter"
@@ -376,3 +391,5 @@ def test_failed_fork_preserves_marker_and_releases_leases(
         assert marker.read_bytes() == marker_line(RefusalClass.DESCRIPTOR_HANDOFF), (
             "announce exactly once"
         )
+
+    assert classify.call_count == 1, "classify once before custody startup"

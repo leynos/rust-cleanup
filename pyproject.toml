@@ -330,8 +330,6 @@ exclude = [".venv", ".uv-cache", ".uv-tools", ".tools", ".git"]
 [tool.skylos.gate]
 strict = true
 
-
-
 [tool.skylos.whitelist.documented]
 _fields_ = "ctypes reads _fields_ from the class body to define the struct layout; it is the definition, not an unused variable."
 
@@ -396,7 +394,6 @@ markers = [
 
 [tool.uv]
 package = true
-
 
 [[tool.duplication_gate.allow]]
 members = ["tests/test_baseline_record.py", "tests/test_preview_baseline.py"]
@@ -826,8 +823,8 @@ members = ["tests/test_group_removal.py", "tests/test_proc_exit_retry.py"]
 reason = "One call of a parametrized arrangement, in unrelated tests."
 
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/group_batch.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py"]
-reason = "These type-only imports name the ports for each caller. Moving them into a shared module would couple telemetry to guarded removal. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_batch.py", "rust_cleanup/group_execution.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "tests/attempt_support.py", "tests/test_normal_group_interrupt.py"]
+reason = "The eight TYPE_CHECKING blocks declare separate caller dependencies. Moving imports to a shared module would couple runtime telemetry and guarded removal to pytest fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/artefact_manifest.py", "tests/attempt_support.py"]
@@ -854,7 +851,7 @@ members = ["rust_cleanup/diagnostics.py", "rust_cleanup/artefact_reporting.py", 
 reason = "Only type-checking imports match. A shared module would couple independent production ports and test fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
-members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_execution.py", "tests/matrix_trace.py", "rust_cleanup/group_batch.py", "tests/matrix_attempts.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "rust_cleanup/planning.py", "tests/test_combined_sequences.py", "tests/test_reclamation_support.py", "tests/test_custody_sequences.py"]
+members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_execution.py", "tests/matrix_trace.py", "rust_cleanup/group_batch.py", "tests/matrix_attempts.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "rust_cleanup/planning.py", "tests/test_combined_sequences.py", "tests/test_reclamation_support.py", "tests/test_custody_sequences.py", "tests/attempt_support.py", "tests/test_combined_sequence_support.py", "tests/test_combined_limits.py", "tests/test_lease_workflow_support.py", "tests/test_normal_group_interrupt.py"]
 reason = "Only imports match. Separate test observers and production ports need their own dependencies. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
@@ -920,3 +917,33 @@ reason = "The same three managed-helper names are deliberately refused before fi
 [[tool.duplication_gate.allow]]
 members = ["tests/test_installed_dependencies.py::test_programme_validation_does_not_import_the_execution_test", "tests/test_installed_dependencies.py::test_base_wheel_command_does_not_import_qualification_modules", "tests/test_installed_dependencies.py::test_subject_import_does_not_resolve_uv"]
 reason = "The three fresh-interpreter command invocations independently observe reversed wheel imports, validator imports and early programme resolution. Each retains its own executable script and distinct assertion; an invocation-only wrapper would hide the boundary without sharing policy. Scope: docs/developers-guide.md#isolated-installed-cargo-qualification."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_profile_guard_mount_policy.py", "tests/test_profile_guard_races.py"]
+reason = "The new mount-policy suite shares only an import block and calls to the existing make_profile fixture helper with the race suite. Nose reports the one-line calls without unit names, requiring exact file selectors. Runtime decisions and assertions remain distinct; no threshold changes. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/cargo_witness_process.py", "tests/test_proc_exit_processes.py"]
+reason = "These exact files share a standard-library import block for owned-process OS witnesses, with no duplicated lifecycle logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+unit = "tests/test_cargo_witness_teardown.py"
+reason = "Nose reports three unnamed one-line calls to the existing shared stop helper in separate failure-contract tests. The implementation is already shared; assertions and histories differ. This exact file selector reflects the detector's unnamed locations, not a threshold change. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/bounded_worker.py", "tests/cargo_witness_group_cases.py"]
+reason = "Nose matches one unnamed close() call across unrelated owned objects: a multiprocessing process handle and an IPC connection. No lifecycle logic is duplicated, and a generic close wrapper would obscure their distinct owners. Exact file selectors are required for these unnamed locations; no threshold changes."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_normal_group_usage.py", "tests/test_group_interruptions.py"]
+reason = "Only imports of the same profile, target and lease fixtures match. Keep observation and reporting tests independent. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_group_interruptions.py", "tests/test_group_refresh.py"]
+reason = "The shared lines import guard and event fixtures, type Path and request isolate_xdg. The interruption and clock assertions differ. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_group_pressure_faults.py", "tests/test_normal_group_usage.py"]
+reason = "Both matches contain only imports and the Path type guard. Keep the pressure and normal usage oracles independent. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_group_recovery.py", "tests/test_mixed_ttl.py"]
+reason = "Only Path, pytest and Hypothesis imports match. Keep the two different property oracles independent. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
