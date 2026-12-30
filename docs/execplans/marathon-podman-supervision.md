@@ -115,3 +115,43 @@ was checked only at entry. Require a nonempty boundary set before inspection
 and check cancellation again after the final live poll. Only the controller may
 release the worker. This test does not close races with an external change
 after the last observation.
+
+## Supervision supplement after review 8210281086
+
+The owner authorized plan revision within the original decision. Keep the
+existing delivery split. The preceding six modules consume almost all of the
+1400-line allowance. Add up to 260 further code lines including one test module
+for this review response. Keep each module within 400 lines. No engine,
+service, account or product behaviour change. Retain the closed command.
+
+- [ ] EP-S4. Verify resource floors through the worker's actual parent chain
+  using the existing budget readers. Check effective affinity on the held live
+  process, require the reviewed hard limits separately, and refuse a sibling
+  hierarchy with insufficient ancestor capacity. Do not demand the outer
+  admission margin inside the deliberately smaller worker limit. Test absent
+  counters and exact floors on the worker side with an unconstrained controller.
+- [ ] EP-S5. Capture the complete original boundary set during binding. A
+  nonempty subset cannot establish retirement. Retain each initially populated
+  events descriptor and compare its original directory before checking
+  emptiness. Require a supervised phase to consume a fresh admission and retire
+  the observed worker. A plain digest can advance only a metadata test chain.
+  Never authorize physical inspection from that chain. Exercise swallowed
+  admission failures, a missing boundary among two, and callback-only success.
+- [ ] EP-S6. Distinguish EOF, duplicate endpoint timeout and loss of the
+  controller after a complete release. The ready packet never authorizes work.
+  Once release is delivered a lost response cannot establish that the worker
+  did nothing. Treat it as pending. Endpoints are private to cooperating peers.
+  Close-on-exec does not exclude a copy retained across fork. Check the
+  resulting observable outcomes with real local process and socket controls.
+
+Seed each omitted check between passing controls. Run the seven gates and
+staged CodeScene again. Keep original process and boundary evidence separate
+from simulated observations. No unobserved handover and no new authority to
+recover pending work.
+
+Challenge 8210348877 identifies nested membership as a distinct case. The fixed
+pilot authorizes only the main process directly in its service group. Refuse a
+worker below that boundary even if its parent looks sufficient. Exercise the
+rejection with a real ready peer and a synthetic changed membership. A test
+must observe non-delivery before receipt rejection. Keep nested helper and
+engine qualification in the next layer.
