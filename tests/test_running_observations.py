@@ -52,3 +52,39 @@ def test_first_decisive_observation(
         table / "1",
         table / "2",
     }, tmp_path
+
+
+@pytest.mark.parametrize(
+    ("location", "expected"),
+    [
+        ("loop", Observation.UNKNOWN),
+        ("debug/loop", Observation.MATCH),
+        ("missing", Observation.NO_MATCH),
+    ],
+)
+def test_refused_link_resolution(
+    tmp_path: Path, location: str, expected: Observation
+) -> None:
+    """Exercise the real argument read and resolver without rewriting the fixture."""
+    target = tmp_path / "debug"
+    target.mkdir()
+    program = target / "program"
+    program.write_bytes(b"retained")
+    table = tmp_path / "proc"
+    entry = table / "1"
+    entry.mkdir(parents=True)
+    link = tmp_path / location
+    if location != "missing":
+        link.symlink_to(link)
+    arguments = bytes(link / "tool") + b"\0--option\0"
+    (entry / "cmdline").write_bytes(arguments)
+    reader = KERNEL._replace(read_link=mock.Mock(side_effect=PermissionError))
+    directories = (tmp_path, target, table, entry)
+    times = [path.stat().st_mtime_ns for path in directories]
+    names = set(tmp_path.rglob("*"))
+
+    assert runs_within(target, table, reader) is expected, location
+    assert [path.stat().st_mtime_ns for path in directories] == times, location
+    assert set(tmp_path.rglob("*")) == names, location
+    assert program.read_bytes() == b"retained", program
+    assert (entry / "cmdline").read_bytes() == arguments, entry

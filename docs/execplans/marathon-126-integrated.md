@@ -485,3 +485,12 @@ CodeScene reports mean cyclomatic complexity of 4.71 in group_attempt over
 seven functions. The pre-join mean was 5.33. This remains above four. Keep the
 projection at the attempt port and reserve any decomposition of the attempt for
 a separate refactor with its original fault controls.
+
+### EP-A6 resolution follow-up
+
+Checkpoint fb533e51 passed all seven local gates with 3,274 passes, 728 skips
+and six snapshots. Join PR123 at cb57b19f. Retain its query and filesystem
+controls byte for byte. Retain this branch's local Boolean projection. The
+combined focused run passed 245 cases. Four independent omissions or changes to
+enum truthiness, uncertainty, strict resolution and literal matching each
+failed one of three controls between passes. No new command route is added.

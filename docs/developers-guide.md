@@ -496,12 +496,13 @@ Tests script the ports instead of patching module attributes.
 - `runs_within` (`running_programs.py`) says whether a process's executable
   lies below a directory, under ADR 001 A6. Only the group attempt calls it.
   Its private default adapter compares the returned `Observation` explicitly.
-  Both `MATCH` and `UNKNOWN` preserve the target. Only `NO_MATCH` permits
-  further checks. All three enum members are truthy. This query supplies no
-  lock. Keep the Boolean projection local to the attempt port.
-  `tests/test_unreached_modules.py` follows the imports of every console entry
-  point and fails if one reaches it. Name there each module built ahead of its
-  first caller.
+  Test the absolute argument before resolving aliases. Only a missing name
+  permits incomplete resolution. Other errors yield `UNKNOWN`. Both `MATCH` and
+  `UNKNOWN` preserve the target. Only `NO_MATCH` permits further checks. All
+  three enum members are truthy. This query supplies no lock. Keep the Boolean
+  projection local to the attempt port. `tests/test_unreached_modules.py`
+  follows the imports of every console entry point and fails if one reaches it.
+  Name there each module built ahead of its first caller.
 - `attempt_group` (`group_attempt.py`) attempts one planned group and says what
   its outcome stops: nothing, the profile, or the target, by Table 2 of the
   3.1.2 plan. Its `AttemptPorts` default to the production guard, second

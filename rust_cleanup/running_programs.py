@@ -118,5 +118,9 @@ def _named_below(
     first = Path(os.fsdecode(arguments.split(b"\0", 1)[0]))
     if not first.is_absolute():
         return False
-    spellings = (first, Path(os.path.realpath(first)))
-    return any(s.is_relative_to(d) for s in spellings for d in directories)
+    if any(first.is_relative_to(directory) for directory in directories):
+        return True
+    # Deleted executables can still be named. Other resolution errors must
+    # reach the query boundary instead of silently returning a partial path.
+    resolved = Path(os.path.realpath(first, strict=os.path.ALLOW_MISSING))
+    return any(resolved.is_relative_to(directory) for directory in directories)

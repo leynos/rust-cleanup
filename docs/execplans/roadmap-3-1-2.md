@@ -328,11 +328,11 @@ case.
 **Step 7.** The attempt asks it of the target, so that a long-running program
 from any profile keeps every profile (2026-12-27; it keeps more, and that is
 accepted). `runs_within(directory, proc_root)` takes a directory and no
-artefact type, so that whole-target removal can use it later. It is true when a
-process's executable lies below the directory, compared by whole path
-components, so `debug-old` is not below `debug`. After an unlink the link reads
-`… (deleted)`; only its last component changes, so it still counts. It is true
-also when `proc_root` itself cannot be listed.
+artefact type, so that whole-target removal can use it later. It returns
+`MATCH` when a process's executable lies below the directory, compared by whole
+path components, so `debug-old` is not below `debug`. After an unlink the link
+reads `… (deleted)`; only its last component changes, so it still counts. It
+returns `UNKNOWN` when `proc_root` itself cannot be listed. Both veto removal.
 
 A process that has exited is passed over. A link the kernel refuses (`EACCES`),
 which is every other user's and our own processes that are not dumpable: the
@@ -1061,18 +1061,19 @@ layer owns conservative interruption accounting and its full own acceptance.
 ### EP-M2 part 1. Component spelling property
 
 Review 8135719335 requests generated coverage and an explicit failure contract.
-Response 8215302524 found no need for a third verdict. Retain the Boolean query
-and its documented refusal semantics pending reconciliation. No change to
-runtime, process access or Cargo fixtures. Charge the property to EP-M2 part 1
-and keep the existing test module below 400 lines.
+Response 8215302524 found no need for a third verdict. The initial property
+checkpoint retained the Boolean query. The later explicit A6 contract below
+supersedes that result type. No change to runtime, process access or Cargo
+fixtures. Charge the property to EP-M2 part 1 and keep the existing test module
+below 400 lines.
 
-- [ ] Generate private table entries, a symlinked directory alias, a sibling
+- [x] Generate private table entries, a symlinked directory alias, a sibling
   with a shared prefix, doubled separators, parent components and a deleted
   suffix. Compare link text by whole components against the resolved directory.
   For refused links compare both absolute argument spellings with both
   directory spellings. Derive expected locations from fixture geometry.
   Relative arguments alone give no location. Retain the named regressions.
-- [ ] Update the inventory. Run the focused suite and inventory test. In
+- [x] Update the inventory. Run the focused suite and inventory test. In
   leased copies substitute a text prefix and omit argument resolution. Each
   must fail between passes. Repeat CodeScene, seven gates and hosted checks.
   Keep the prior receipt if the cases disagree with the accepted contract.
@@ -1094,12 +1095,12 @@ including when reversing the observations would change the diagnostic. Only
 exhaustion permits the next independent check. A negative answer cannot certify
 writer absence. The process table can change during inspection.
 
-- [ ] In PR123 return MATCH, NO_MATCH or UNKNOWN. Keep short-circuiting over
+- [x] In PR123 return MATCH, NO_MATCH or UNKNOWN. Keep short-circuiting over
   Boolean comparisons. Catch unexpected operating system errors at the query
   boundary. Retain local exit and refusal cases. Check exact answers for
   missing roots, read failures, refused arguments and departed processes.
   Direct two synthetic reads in each order and verify no fixture was modified.
-- [ ] Add fixed alias and second-process controls to the generated property.
+- [x] Add fixed alias and second-process controls to the generated property.
   Keep its change within 60 test lines. In separate copies omit directory
   resolution, omit argument resolution and substitute a string prefix. Require
   the fixed cases to reject each fault. Replace UNKNOWN with NO_MATCH and
@@ -1118,3 +1119,35 @@ enum. The corrected query passed all 67 focused cases. Mapping a failed read to
 NO_MATCH, ignoring directory resolution, comparing a text prefix and omitting
 argument resolution each failed a directed case between passes. PR126 has the
 corresponding adapter plan at 39da20a2.
+
+### EP-M2 part 1. Keep failed argument resolution distinct from absence
+
+Review 8219506397 found that the default realpath mode can discard read errors.
+At d911a692 the seven gates passed with 3,087 tests, 693 skips and six
+snapshots. That receipt precedes this correction. Preserve the A6 literal match
+even when resolution would fail. If neither literal matches, only a missing
+path is ordinary negative evidence. Other resolution errors veto removal. Use
+the existing query boundary and
+[Python 3.14 realpath](https://docs.python.org/3.14/library/os.path.html#os.path.realpath)
+with `ALLOW_MISSING`. Keep departed and doubly refused processes unchanged.
+
+- [ ] Build a private directory loop and a missing component. Require UNKNOWN
+  for a loop outside the directory, MATCH for an already matching argument, and
+  NO_MATCH for the unrelated missing name. Establish the failure before repair.
+  Exercise a refused link and the real argument file. Check that directory
+  modification times, target contents and table entries do not change. Access
+  times are outside this fixture assertion.
+- [ ] Remove the stricter comparison and the early literal answer separately
+  between passing controls. Repeat the focused and ordered gates. Reconcile the
+  saved check and carry the repair into PR126 before any merge. Keep the
+  previous pair if the A6 refusal rules change. Limit this follow-up to 65
+  changed Python lines. No lease or lock authority follows.
+
+The real loop outside the selected directory previously yielded NO_MATCH
+instead of UNKNOWN. The other five ordered and filesystem controls passed.
+After repair all 70 focused checks passed. Reinstating default realpath mode
+failed only the outside loop. Dropping the literal comparison failed only the
+inside loop. Both restorations passed all three filesystem controls, including
+the unrelated missing path. The reader left the four directory modification
+times, paths, program and command bytes unchanged. The two Python files changed
+by 45 lines including the controls.
