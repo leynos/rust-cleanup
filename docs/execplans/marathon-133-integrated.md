@@ -1,0 +1,46 @@
+# Reconcile mixed histories with normal group measurement
+
+Roadmap 4.1.2, PR133. Supplement [the original plan](marathon-4-1-2.md) under
+standing owner authorization. Adopt e8a61414d3ff147c5a056e00472e6e7ffe8be2b7
+over 44129e2462eb481dd09f15d4dc34a214f8e6adf6. Target PR132 and integrate once
+it includes the qualified PR131 reporting partition and PR130 measurement
+callback. Keep design sections 5, 6 and 11, ADR001 as amended and ADR002. No
+new threshold, state format, production helper or release change.
+
+## Proof and review
+
+The mode for a volume depends only on its prior accepted initial observations
+and current initial observation under fixed thresholds. A preview, unavailable
+baseline or missing follow-up cannot append a committed value. A successful
+save after recovery appends the initial reading. The final measurement does not
+retrospectively select a different mode. Keep other volumes independent.
+Changing a whole-target lifetime leaves group age unchanged given fixed unit
+eligibility and budget.
+
+Normal whole removal consumes no reread. Each normal group remover entry
+requires exactly one, without a recovery threshold. Consequently two readings
+can mean an attempted normal group or a stopped pressure prefix. Never infer
+group execution or unresolved pressure solely from stream length or the last
+number. Include a normal group ending at 75 or 90 and a lost normal reread.
+Check the previous key separately from unresolved status and actual deletion.
+Keep the pressure and critical equality cases. Use the existing Lab, Volume,
+Step and History fixtures. Keep changes within 80 additional test lines and 400
+per module. Review any expansion.
+
+## Milestones
+
+- [ ] EP-H1. Compare the original plan to the live merge base, challenge
+  the model and preserve the original branches. Confirm the earlier normal
+  oracle fails with the new measurements before changing it.
+- [ ] EP-H2. Integrate PR132 once. Check true consent, rollback and preview,
+  TTL independence, exact getter and lease histories, saved keys, warning,
+  status and sibling effects. Repeat the original four seeded faults and omit a
+  normal group observation in private copies with passing controls. Use fresh
+  temporary fixtures and scripted usage only. On failure preserve the seed and
+  retire only owned fixtures after workers stop.
+- [ ] EP-H3. Run make fmt, inspect staged CodeScene and run make check-fmt,
+  typecheck, lint, test with two workers under the shared lock, audit,
+  markdownlint and nixie. Repeat make verify-contracts within the original
+  limits. Record bounded results, hosted checks and review against the exact
+  candidate. Test the installed matrix separately in PR134. Keep the slow group
+  decision and managed writer acceptance open.
