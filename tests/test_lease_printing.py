@@ -362,3 +362,29 @@ def test_print_units_with_no_standard_output_says_nothing(tmp_path: Path) -> Non
     done = _launch(tmp_path, "--print-units", "--", "cargo", "build", under=under)
 
     assert done.returncode == 0, done.stderr
+
+
+def test_non_inheritable_stdout_at_handover(tmp_path: Path) -> None:
+    """Repair a present stream that would close, retaining the real stderr."""
+    prepare = """
+import io, os, runpy, sys
+assert sys.__stdout__ is not None
+os.set_inheritable(1, False)
+sys.stderr = io.StringIO()
+sys.argv = sys.argv[1:]
+runpy.run_path(sys.argv[0], run_name="__main__")
+"""
+    done = _launch(
+        tmp_path,
+        "--",
+        "cargo",
+        "build",
+        under=(sys.executable, "-I", "-c", prepare),
+        streams=_Streams(probe=True),
+    )
+    assert done.returncode == 0, done.stderr
+    assert done.stdout == b"", "redirected output escaped"
+    assert b"workload-error\n" in done.stderr, "caller lost standard error"
+    links = (tmp_path / "bin/cargo.links").read_text().splitlines()
+    assert links[1] == "/dev/null", links
+    assert (tmp_path / "state/seen").read_text() == "BUSY", "not leased"
