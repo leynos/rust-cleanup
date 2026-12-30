@@ -284,13 +284,13 @@ def test_only_a_planned_group_is_attempted(
 
 
 # Names listed by the remover, those really gone, and what may be recorded: a
-# record with members is ``failed``, one without is ``preserved``.
+# record after entry is failed even if no member can be confirmed.
 INTERRUPTED = [
     ((), (), ()),
     ((FIRST,), (), ()),
-    ((FIRST,), (FIRST,), (FIRST,)),
+    ((FIRST,), (FIRST,), ()),
     ((FIRST, SECOND), (FIRST,), (FIRST,)),
-    ((FIRST, SECOND), (FIRST, SECOND), (FIRST, SECOND)),
+    ((FIRST, SECOND), (FIRST, SECOND), (FIRST,)),
 ]
 
 
@@ -307,7 +307,7 @@ def test_an_exception_is_recorded_and_goes_on(
 ) -> None:
     """No member still on disk is called removed."""
     (listed, gone, members), (error, reason) = row, raised
-    state = State.FAILED if members else State.PRESERVED
+    state = State.FAILED
     (tmp_path / "debug/deps").mkdir(parents=True)
     for name in {FIRST, SECOND}.difference(gone):
         (tmp_path / name).touch()
@@ -321,7 +321,7 @@ def test_an_exception_is_recorded_and_goes_on(
         state,
         reason,
         members,
-    ), "the record does not match what is on disk"
+    ), "the confirmed prefix is wrong"
     assert world.calls[-1] == "release", "the guard was not let go"
 
 
@@ -366,7 +366,7 @@ def test_a_later_attempt_counts_only_what_it_removed(tmp_path: Path) -> None:
 def test_an_entry_that_cannot_be_told_is_not_called_gone(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """An interrupt is followed by a look at the last name that fails."""
+    """The exception path never reopens an uncertain name."""
     world = World(tmp_path, ending=KeyboardInterrupt())
 
     failing = mock.Mock(side_effect=OSError(errno.EIO, "input/output error"))
@@ -377,3 +377,4 @@ def test_an_entry_that_cannot_be_told_is_not_called_gone(
 
     [record] = world.records
     assert record.completed_members == (FIRST,), "called gone without knowing"
+    failing.assert_not_called()

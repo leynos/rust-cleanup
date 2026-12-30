@@ -3,8 +3,10 @@
 import collections.abc as cabc
 import dataclasses
 from pathlib import Path
+from unittest import mock
 
 import pytest
+from attempt_support import stub
 from hypothesis import example, given
 from hypothesis import strategies as st
 from test_combined_properties import _group, _record
@@ -15,6 +17,8 @@ from rust_cleanup.artefact_reporting import project
 from rust_cleanup.artefact_vocabulary import GroupLayout
 from rust_cleanup.artefact_vocabulary import GroupState as State
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
+from rust_cleanup.group_execution import GroupExecution
+from rust_cleanup.pressure import Mode
 
 
 def _plan(*records: GroupDisposition) -> ArtefactPreview:
@@ -209,3 +213,66 @@ def test_preview_keeps_every_mode() -> None:
     slot = _record(_group("/a"), State.PLANNED)
     with pytest.raises(ValueError, match="outside mode"):
         project(_plan(slot), outside_mode=1)
+
+
+@pytest.mark.parametrize("change", ["intact", "substitute", "swap", "omit", "extra"])
+def test_only_executable_positions_reach_the_terminal_report(change: str) -> None:
+    """Equal hashes cannot substitute a profile, target or other device."""
+    current = stub(
+        diagnostics=stub(identity="here", selected_mode=Mode.NORMAL),
+        usage_failed=False,
+        watermark=None,
+    )
+    other = stub(
+        diagnostics=stub(identity="there", selected_mode=Mode.CRITICAL, usage_after=95),
+        usage_failed=False,
+        watermark=90,
+    )
+    first = _record(_group("/one"), State.COMPLETED, 1)
+    second = _record(_group("/one", profile="release"), State.FAILED, 1)
+    third = _record(_group("/two"), State.PRESERVED)
+    outside = _record(_group("/other"), State.COMPLETED, 1)
+    fixed = stub(
+        filesystems=(current, other),
+        preview=_plan(first, outside, second, third),
+        targets={
+            Path("/one"): stub(filesystem="here"),
+            Path("/two"): stub(filesystem="here"),
+            Path("/other"): stub(filesystem="there"),
+        },
+    )
+    execution = GroupExecution(fixed, mock.Mock(), mock.Mock())
+    stream = {
+        "intact": (first, second, third),
+        "substitute": (outside, second, third),
+        "swap": (second, first, third),
+        "omit": (first, second),
+        "extra": (first, second, third, outside),
+    }[change]
+
+    def dispatch(_plan: object, positions: cabc.Sequence[GroupDisposition]) -> None:
+        """Supply a controlled terminal stream after checking the partition."""
+        assert [p.group for p in positions] == [
+            first.group,
+            second.group,
+            third.group,
+        ], "wrong partition"
+        execution.records.extend(stream)
+
+    with mock.patch.object(execution, "_dispatch", dispatch):
+        if change != "intact":
+            with pytest.raises(ValueError, match="terminal position"):
+                execution.reclaim_groups(current)
+            return
+        execution.reclaim_groups(current)
+
+    def finish(_plan: object, positions: cabc.Sequence[GroupDisposition]) -> None:
+        """Dispatch the other partition independently."""
+        assert [p.group for p in positions] == [outside.group], "wrong second partition"
+        execution.records.append(outside)
+
+    with mock.patch.object(execution, "_dispatch", finish):
+        execution.reclaim_groups(other)
+    result = execution.terminal_projection()
+    assert result["group_records"] == (*stream, outside), "changed stream"
+    assert result["artefact_report"].outside_mode == 0, "excluded pressure"

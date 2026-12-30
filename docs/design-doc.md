@@ -1024,7 +1024,7 @@ flowchart TD
     Guard -->|Yes| Mutation[Remove allowed outputs then fingerprint metadata]
     Guard -->|No| Preserve[Record preservation and advance]
     Preserve --> Groups
-    Mutation --> Measure[Remeasure after a mutating attempt in pressure mode]
+    Mutation --> Measure[Remeasure after every group removal attempt]
     Measure --> Next{Recovery established or usage failed?}
     Next -->|Yes| Report
     Next -->|No| Groups
@@ -1194,8 +1194,10 @@ Limits of the guard found in review (2026-12-26):
   them on files with no name. A guard taken afterwards locks the new files,
   reports itself current, and that Cargo still writes into the profile. No lock
   can show it; only process inspection can.
-- A lock file with a second hard link is one lock under two names, so the guard
-  answers `busy` for that profile for ever and its groups are kept.
+- Two certified lock names in the same profile that are hard links to one
+  inode make the guard contend with its own separately opened lock and answer
+  `busy`. An external hard link absent from the profile listing does not by
+  itself cause this outcome. An unknown profile lock name is unsupported.
 - Where `release/deps` is a link to `debug/deps`, a release build writes there
   while the guard holds the `debug` locks.
 - A process forked while the guard is held, without an exec, keeps the locks
@@ -1215,8 +1217,11 @@ writes through its upper directory, where the two sides lock different inodes.
 Both are limits.
 
 The mount table is asked when a group is listed again, not between that and its
-unlinks. The remover asks again for the locks, links, other devices, and marks,
-but a bind mount of the same file system made in between is not seen.
+unlinks. The remover rechecks locks, links, other devices and target markers
+above the group roots. Inside those roots it uses the earlier member listing: a
+`.rustc_info.json` added after revalidation is not rediscovered, so listed
+files may still be removed while the new marker remains. A bind mount of the
+same file system made in between is not seen.
 
 The locks are asked again before the group and before each link group of its
 fingerprint. A loss still visible then keeps what has not gone, the fingerprint
@@ -1286,9 +1291,12 @@ The opt-in sweep calls `attempt_group` for each admitted group under its unit
 lease. It asks the target's identity, scope, evidence and mount, and the
 access-time class, before the guard; under it a fresh process inspection, the
 running programs of the target, the second listing and the time spent; then it
-removes. A removal stopped part way is reported `failed` with what went.
-Stopped before any removal of any unit that planning selects, ordinary commands
-succeed on every certified row (`tests/test_cargo_witness_attempt.py`).
+removes. A removal stopped part way is reported `failed` with the confirmed
+prefix. An interrupted call can leave one more name missing. The recovery
+witness in `tests/test_cargo_witness_attempt.py` requires an ordinary command
+to succeed after each refusal or completed removal in its fixed build, check
+and documentation corpus. An incomplete matrix does not qualify the integrated
+candidate.
 
 The stated consequences are these. A `rust-cleanup-lease --no-wait` workload
 that shares the unit is refused while a batch holds it. A waiting launcher's
@@ -1503,6 +1511,14 @@ Add separately named planned, completed, failed, and preserved group counts,
 completed member-path counts, and affected retained-target counts. Logical byte
 estimates must be labelled estimates rather than bytes freed, and partial
 failure must not increment a completed-group count.
+
+If an exception escapes after entry into the remover, including during guard
+release, record failure even with no confirmed paths. The final listed path may
+be provisional. Omit it even when an earlier error already popped another path.
+This lower bound can undercount removed members and affected targets. Take a
+fresh measurement after every remover entry, even on refusal. An exception
+before entry preserves the group. Returned refusals keep their ordinary
+semantics.
 
 On a real run, `artefact_inventory` brackets the shared planning pass. It
 counts executable groups, eligible positions outside the supported modes,
