@@ -43,7 +43,8 @@ class Input:
         if preview or self.initial is None:
             return (self.initial,)
         if mode is Mode.NORMAL:
-            return (self.initial,)
+            final = {"early": 75, "equal": 90, "late": 82}
+            return self.initial, final.get(self.ending)
         limit = 75 if mode is Mode.PRESSURE else 90
         tail = {
             "early": (limit - 1,),
@@ -82,7 +83,9 @@ class Volume:
         mode = self.saved or Mode.NORMAL
         if entry.initial is not None:
             mode = latched_mode([*self.committed, entry.initial], DEFAULT_CONFIG)
-        return Step(self, whole, retained, mode, entry.readings(mode, preview=preview))
+        return Step(
+            self, whole, retained, mode, entry, entry.readings(mode, preview=preview)
+        )
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -93,6 +96,7 @@ class Step:
     whole: Path
     retained: Path
     expected: Mode
+    entry: Input
     readings: Readings
 
     @property
@@ -103,9 +107,11 @@ class Step:
     @property
     def unresolved(self) -> bool:
         """Distinguish an unobserved baseline from unresolved pressure."""
-        if len(self.readings) == 1:
-            return False
-        return self.readings[-1] in {None, 75, 90}
+        return (
+            self.expected is not Mode.NORMAL
+            and self.entry.initial is not None
+            and self.entry.ending in {"lost", "lost-late", "equal"}
+        )
 
     def check(
         self, outcome: CleanupOutcome, history: History, *, preview: bool
@@ -115,18 +121,20 @@ class Step:
         (diag,) = (d for d in outcome.filesystems if d.identity.mount_point == mount)
         assert diag.previous_mode == self.volume.saved, diag
         assert diag.selected_mode == self.expected, diag
-        assert diag.exit_reached != self.unresolved, diag
+        assert diag.exit_reached == (preview or not self.unresolved), diag
         initial = self.readings[0]
         assert diag.recovery_unavailable == (initial is None), diag
         mutated = not preview and initial is not None
         assert self.whole.exists() != mutated, diag
-        group_attempted = mutated and len(self.readings) != 2
+        group_attempted = mutated and (
+            self.expected is Mode.NORMAL or self.entry.ending not in {"early", "lost"}
+        )
         assert _output(self.retained, "a").exists() != group_attempted, diag
         records = [r for r in outcome.group_records if r.group.target == self.retained]
         assert len(records) == int(mutated), records
         if records:
             assert (records[0].state == "completed") == group_attempted, records
-        if mutated and self.readings[-1] is not None:
+        if mutated and self.entry.ending not in {"lost", "lost-late"}:
             assert initial is not None, self.readings
             self.volume.committed.append(initial)
         assert history.saved(mount) == self.volume.saved, history
@@ -166,7 +174,9 @@ def _turn(turn: Turn, volumes: tuple[Volume, Volume], index: int) -> None:
     )
     result = cleanup_scan_roots(tuple(s.scope for s in steps), run)
     assert len(result.filesystems) == 2, result
-    assert result.unresolved_pressure == any(s.unresolved for s in steps), result
+    assert result.unresolved_pressure == (
+        not preview and any(s.unresolved for s in steps)
+    ), result
     assert not any(history.streams.values()), history
     if preview:
         assert stamp(path) == before, path
@@ -176,6 +186,10 @@ def _turn(turn: Turn, volumes: tuple[Volume, Volume], index: int) -> None:
 
 @settings(max_examples=12, deadline=None)
 @given(st.lists(st.tuples(st.booleans(), _WORLD, _WORLD), max_size=4))
+@example([
+    (False, Input(50, "early"), Input(50, "equal")),
+    (False, Input(50, "lost"), Input(50, "late")),
+])
 @example([
     (False, Input(97, "late"), Input(80, "equal")),
     (True, Input(74, "late"), Input(97, "early")),

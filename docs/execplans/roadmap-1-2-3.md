@@ -106,7 +106,7 @@ Found by reading every `open`, `read_prefix` and `opened_regular` in
 | `cargo_artefacts._holds_fingerprint_record` | fingerprint `.json`                      | `O_NOATIME`, refusal noted       | none                                   |
 | `cargo_artefacts.has_rustc_output`          | `deps/*.rmeta`, then `deps/*.d`          | plain read                       | `O_NOATIME`, refusal noted             |
 | `cargo_artefacts._holds_session`            | incremental `dep-graph.bin`, query cache | plain read                       | `O_NOATIME`, refusal noted             |
-| `holding.is_holding`                        | our own marker in a holding directory    | plain `Path.open`                | `O_NOATIME`; refusal noted by survey   |
+| `holding.is_holding`                        | the tool's marker in a holding directory | plain `Path.open`                | `O_NOATIME`; refusal noted by survey   |
 | `cargo_locks._lock_state`                   | `.cargo-lock`, `.cargo-build-lock`       | `os.open`, `flock`, nothing read | none: no read, so no access time moves |
 | `durability` (real runs)                    | writes the holding marker; syncs         | write and directory descriptors  | none: nothing read                     |
 | `atime_mounts`                              | the target's mount identity              | directory descriptor             | none: nothing read                     |
@@ -343,3 +343,66 @@ The survey and the marker read renew no file's access time, and real Cargo
 output shows it. The witness that existed had compared fingerprint files only;
 comparing every file found the fault. The first account of its harm was wrong,
 and a test of the consequence showed it.
+
+## Review return: mount preconditions and wording, 29 December 2026
+
+Formal review of `ebc5a56cb306a945cdd01dbc507c8045d5964b36` against
+`9b77cdb568d374c3fb83c19420084f0ee8fa0716` identifies two bounded repairs. The
+marker documentation should say the tool's marker. The real atime witness
+checks moving file time but also requires moving directory time later; on a
+nodiratime mount that missing precondition fails the witness instead of
+skipping when optional. Check a separately owned directory's access time before
+building Cargo. A non-moving directory skips in optional mode and fails with a
+named directory-time diagnostic in required mode. Keep the existing file-time
+probe.
+
+Use deterministic injected lstat observations over private control paths to
+model moving file time with stationary directory time. Both optional and
+required cases must fail against the old helper before repair, then reach the
+correct skip/fail outcome after it. A positive supports both observations.
+These unit controls do not qualify an actual nodiratime mount. The required
+real-Cargo workflow must still execute on a natively witnessed supported mount.
+No local or shared-host native compiler is authorized by this repair.
+
+The source sweep finds the existing _require_moving_times helper owns the
+precondition and mode policy; extend it rather than add a generic filesystem
+port. There is no production runtime or predicate change. Keep file sizes
+below400lines and this repair below100net test lines across two modules and
+100documentation lines across the two existing plans. Commit this reviewed
+checkpoint first, implement the specific regressions, then run all ordered
+local gates and applicable hosted Cargo witnesses before publishing the final
+repair. Preserve original refs and the immediate predecessor; do not restack
+descendants while this review round is active.
+
+The separate Domain Architecture warning requests a broad reader refactor.
+Disposition request RC116-DOMAIN-DISPOSITION-20261229 explains why the named
+Path-based functions already are filesystem evidence adapters and the byte
+predicates remain pure. Await a specific causal defect or a corrected
+disposition; do not silently remove required renewal notices or alter accepted
+A2 failure semantics to satisfy that generic structural request. Current formal
+review, affected assessments and pre-merge rows must clear before merge.
+
+The old helper fails both new stationary-directory controls: optional and
+required each return without observing the directory. The repaired helper
+probes both owned paths and applies the existing skip/fail mode policy with a
+directory-specific diagnostic. Both negative and both moving-time positive
+controls pass, and type checking passes. These four deterministic unit cases
+simulate observations; they do not claim native nodiratime qualification. The
+original real-Cargo witness remains mandatory on a supported mount.
+
+The final repair passes all eight ordered local gates at tree
+`81d3a11c86dd727c2be7257c6c89e0cc33184421`:2,663 tests,562 explicit
+optional/native skips and six snapshots. The four precondition unit cases pass;
+the two stationary-directory cases fail against the original helper before
+repair. Red log SHA-256 is
+`6116407a3ea6206ad93f09863b437eacb833ae4e1b2a62283760442222f370eb`. Production
+modules remain byte-for-byte unchanged from the reviewed ebc5a56c source. Only
+the owned witness precondition and marker wording change.
+
+Response8169430010 withdraws the Domain Architecture warning and broad reader
+rewrite after checking the existing filesystem-adapter boundary. Preserve the
+explicit notices and marker-error contracts. The response does not itself
+update the saved row or formal approval state; reconcile both after publishing
+the actual inline repairs. Required hosted Cargo witnesses, affected current
+assessments and formal re-review remain pending before merge. Do not claim the
+deterministic mount model as native nodiratime qualification.

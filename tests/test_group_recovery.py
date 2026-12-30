@@ -322,3 +322,13 @@ def _exercise(script: Script, size: int) -> list[int]:
 def test_sizes_cannot_change_the_measured_prefix(script: Script) -> None:
     """Relabel output sizes across independent trees with identical readings."""
     assert _exercise(script, 9) == _exercise(script, 8192), script
+
+
+def test_partial_failure_then_equality_still_reaches_another_unit() -> None:
+    """Rising usage allows the next profile and equality permits the next lease."""
+    script = Script(
+        82,
+        None,
+        (("partial", 84), ("complete", 75), ("complete", 74), ("complete", 70)),
+    )
+    assert _exercise(script, 9) == [1, 2, 3], script
