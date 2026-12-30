@@ -170,3 +170,12 @@ production guard and relisting, and the two meanings of the captured list. Do
 not change the shared test API. Reconcile the PR126 exception wording at the
 same time. Compare executable statements and run the focused histories and
 property tests before repeating all seven local gates and hosted review.
+
+### EP-M3 and EP-A4 integration
+
+PR126 at d81a7153 adds one generated interruption property to the shared
+inventory. Retain its zero through eight prefix and suffix range together with
+the survival property here. Only the inventory conflicted. Check the
+enumeration against the collected functions. Repeat the attempt histories and
+survival cases alongside the seven gates. No runtime file changed in the
+incoming dependency since 0276b011. The EP-M4 rebuild receipt remains separate.

@@ -5,11 +5,14 @@ import dataclasses
 import os
 import typing as typ
 from pathlib import Path, PurePosixPath
+from tempfile import TemporaryDirectory
 from unittest import mock
 
 import group_removal_support as units
 import pytest
 from attempt_world import IDENTITY, World
+from hypothesis import example, given
+from hypothesis import strategies as st
 from profile_guard_support import REQUIRED, before_call, held_guard, states
 
 from rust_cleanup import group_removal, lease_lock
@@ -44,8 +47,15 @@ def _interrupt(profile: Path, stage: str, error: BaseException) -> typ.Never:
 
 def _disturb(
     patch: pytest.MonkeyPatch, profile: Path, stage: str, error: BaseException
-) -> None:
-    """Intercept only the named member, leaving earlier operations real."""
+) -> list[str]:
+    """Intercept only the named member, leaving earlier operations real.
+
+    Returns
+    -------
+    list[str]
+        Attempted names in order, including the interrupted call.
+    """
+    calls: list[str] = []
     name = "rmdir" if stage.startswith("directory") else "unlink"
     real = getattr(os, name)
     chosen = "unit" if name == "rmdir" else "output"
@@ -58,6 +68,7 @@ def _disturb(
         OSError
             Force the remover to pop the provisional member before cleanup.
         """
+        calls.append(entry)
         if entry != chosen:
             real(entry, dir_fd=dir_fd)
             return
@@ -77,6 +88,7 @@ def _disturb(
         _interrupt(profile, stage, error)
 
     patch.setattr(os, name, syscall)
+    return calls
 
 
 @pytest.mark.parametrize("earlier", [False, True])
@@ -155,11 +167,6 @@ def _check_record(
     world: World, stage: str, exception: type[BaseException], *, earlier: bool
 ) -> None:
     """Assert the handwritten lower bound and both compatible counts."""
-    [record] = world.records
-    reason = (
-        Reason.CANCELLED if exception is KeyboardInterrupt else Reason.REMOVAL_FAILED
-    )
-    assert (record.state, record.reason) == (GroupState.FAILED, reason), "failure lost"
     prefix = (EARLY,) if earlier else ()
     match stage:
         case "entry" | "append" | "pop":
@@ -168,6 +175,18 @@ def _check_record(
             expected = (*prefix, OUTPUT)
         case _:
             expected = prefix
+    _check_failure(world, exception, expected)
+
+
+def _check_failure(
+    world: World, exception: type[BaseException], expected: tuple[PurePosixPath, ...]
+) -> None:
+    """Compare the only disposition and aggregate counts with a known prefix."""
+    [record] = world.records
+    reason = (
+        Reason.CANCELLED if exception is KeyboardInterrupt else Reason.REMOVAL_FAILED
+    )
+    assert (record.state, record.reason) == (GroupState.FAILED, reason), "failure lost"
     assert record.completed_members == expected, "uncertain or missing member"
     counted = GroupCounts.from_dispositions(world.records)
     assert counted == GroupCounts(0, 0, 1, 0, len(expected), int(bool(expected))), (
@@ -194,3 +213,58 @@ def _check_disk(profile: Path, stage: str, *, earlier: bool) -> None:
             assert unit.readlink() == original, "link changed"
         case "move":
             assert not unit.exists(), "old path still present"
+
+
+@pytest.mark.parametrize("stage", ["before", "after", "pop"])
+@pytest.mark.parametrize("exception", [KeyboardInterrupt, RuntimeError])
+@given(earlier=st.integers(0, 8), later=st.integers(0, 8))
+@example(earlier=0, later=0)
+@example(earlier=0, later=2)
+@example(earlier=1, later=0)
+@example(earlier=1, later=2)
+@example(earlier=3, later=0)
+@example(earlier=3, later=2)
+def test_interrupted_file_prefix(
+    stage: str, exception: type[BaseException], earlier: int, later: int
+) -> None:
+    """An interrupted unlink cannot certify the last provisional name."""
+    prefix = tuple(OUTPUT.with_name(f"a{i}") for i in range(earlier))
+    suffix = tuple(OUTPUT.with_name(f"z{i}") for i in range(later))
+    with TemporaryDirectory() as root:
+        target = Path(root)
+        profile = units.make_unit(target)
+        for member in (*prefix, *suffix):
+            (target / member).write_text(member.name, encoding="utf-8")
+        with held_guard(target) as held:
+            planned = GroupDisposition(units.listed(held).group, GroupState.PLANNED)
+        world = World(target)
+        ports = dataclasses.replace(
+            world.ports(),
+            guard=profile_guard,
+            revalidate=lambda current, _group, _invocation: units.listed(current),
+            remove=group_removal.remove_group,
+        )
+        error = exception("injected")
+        with pytest.MonkeyPatch.context() as patch:
+            calls = _disturb(patch, profile, stage, error)
+            with pytest.raises(exception, match="injected") as caught:
+                attempt_group(planned, IDENTITY, ports)
+        assert caught.value is error, "exception replaced"
+        assert calls == [p.name for p in (*prefix, OUTPUT)], "wrong injection point"
+        assert states(profile) == dict.fromkeys(REQUIRED, "free"), "guard leaked"
+        _check_survivors(profile, suffix, stage)
+        confirmed = prefix[:-1] if stage == "pop" else prefix
+        _check_failure(world, exception, confirmed)
+
+
+def _check_survivors(
+    profile: Path, suffix: tuple[PurePosixPath, ...], stage: str
+) -> None:
+    """Check surviving names and contents independently of the disposition."""
+    survivors = {p.name: p.name for p in suffix}
+    if stage != "after":
+        survivors["output"] = "built"
+    unit = profile / "unit"
+    assert {p.name: p.read_text("utf-8") for p in unit.iterdir()} == survivors, (
+        "unexpected survivors"
+    )
