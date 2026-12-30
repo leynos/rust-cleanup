@@ -20,9 +20,12 @@ confined to one target.
 - [x] Reconcile the existing listing probe, planning property and both callers.
 - [x] Commit planning checkpoint `9a5a164a` before implementation.
 - [x] M1a. Implement and qualify the per-target planning observer, `27f62306`.
-- [x] 28 December 2026: repair counter qualification at `8d773db6`; all eight
+- [x] 28 December 2026: repair counter qualification at `8d773db6`; all seven
   local gates pass with 3,851 tests, 810 explicit skips and eleven snapshots.
-- [ ] Reconcile the exact final head, applicable assessments and formal review.
+- [x] On 30 December the joined source 1c64a2c3 and receipt 0ae61ff4
+  passed the seven checks after formatting. See the
+  [integrated evidence](marathon-138-integrated.md#joined-gate-results).
+- [ ] Reconcile the final documentation head and formal review.
 
 The initial source is #137 `e7ff40db`, runtime
 `c3e80c3deea72f5a286e995a85b523b28b5657ba`. Its verifier and receipt carry
@@ -79,16 +82,16 @@ The first new fixture failed before the planning boundary because its state
 directory was absent. Create its owned state directories; keep the boundary
 assertion. The focused repeat passed four cases, including both duplicate-walk
 controls and the existing generated planning property. The implementation then
-passed all eight local gates: 3,851 tests, 810 skips and eleven snapshots. The
+passed all seven local gates: 3,851 tests, 810 skips and eleven snapshots. The
 two required hosted checks passed at `27f62306`. Native skips are blocked
 qualification and are not counted as passes.
 
-After the plan clarification and receipt carry, repeat the full local gates in
-order: formatting, check-fmt, typecheck, lint, test with two workers, audit,
-markdownlint/spelling and Nixie. Check CodeScene on the staged diff. A
-milestone push omits the CI marker; checkpoints retain it. Recheck the exact
-hosted head before readiness or merge. Keep this PR targeted at #137 until it
-merges.
+After the plan clarification and receipt carry, formatting preceded the seven
+local gates on the joined subject. The generated selection property, absolute
+admission controls and both duplicate-walk checks passed. CI and Act passed on
+0ae61ff4. The implementation and bounded proof assessments were 8212953532 and
+8212995854. Recheck any subsequent documentation head and keep this PR targeted
+at #137 until it merges.
 
 ## Recovery and remaining obligations
 
@@ -117,8 +120,8 @@ control incorrectly passed both layouts. The corrected wrapper control failed
 both, exposing the broken counter. Restoring the reviewed source passed all
 four focused cases, including the generated selection property. Record the
 control distinction explicitly; the earlier spurious green is not evidence of
-correct counting. At `8d773db6`, all eight local gates passed in order:
-formatting, check-fmt, typecheck, lint, tests, audit, Markdown/spelling and
-Nixie. Both hosted CI and Act checks passed. Native skips remain unqualified.
-The two candidate-bound assessments cleared this repaired observation at scope
-revision 3; formal review remains outstanding.
+correct counting. At `8d773db6`, all seven local gates passed after formatting:
+check-fmt, typecheck, lint, tests, audit, Markdown/spelling and Nixie. Both
+hosted CI and Act checks passed. Native skips remain unqualified. The two
+candidate-bound assessments cleared this repaired observation at scope revision
+3; formal review remains outstanding.

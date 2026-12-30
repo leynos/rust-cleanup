@@ -32,7 +32,7 @@ selection, observation and actual mutation claims separate.
   missing physical walk independently in private leased copies. Require each
   defect to fail its intended oracle between passing controls. Reject any
   unexpected pass, skip, timeout, source mismatch or second normal traversal.
-- [ ] EP-O3. Use make fmt, staged CodeScene, make check-fmt, typecheck, lint,
+- [x] EP-O3. Use make fmt, staged CodeScene, make check-fmt, typecheck, lint,
   test with two workers under the shared lock, audit, markdownlint and nixie.
   Record revisions, test identities, counts, failures, teardown and hosted
   checks. Retain all originals and stop the affected lane on a changed pin. Use
@@ -102,5 +102,23 @@ The [joined observation record](../design/planning-observer-2026-12-30.md)
 covers the independent replays on 1c64a2c3 after the PR137 review supplement.
 No production files changed. The second join contained only the predecessor's
 plan and busy registry tests. The first spelling run on the earlier join
-rejected a shortened revision. The full inline revision passed. Leave EP-O3
-open for hosted checks and current review.
+rejected a shortened revision. The full inline revision passed. Hosted results
+follow below.
+
+## Joined gate results
+
+At 1c64a2c3 and 0ae61ff4 all seven checks passed in order. These were
+`make check-fmt`, `make typecheck`, `make lint`, `make test`, `make audit`,
+`make markdownlint` including spelling and `make nixie`. Formatting with
+`make fmt` is preparation. The source and receipt runs each reported 4149
+passes, 815 skips and eleven snapshots with two workers under the shared lock.
+Staged CodeScene on the second join was clear. The final comparison from
+23fc0463 to 0ae61ff4 checked both eligible files and reported no issues.
+
+All private replay children exited. The five restored files matched byte for
+byte and the exports stayed under their scratch lease. Hosted
+[CI](https://github.com/leynos/rust-cleanup/actions/runs/52698002702) and
+[Act](https://github.com/leynos/rust-cleanup/actions/runs/52698002711) passed
+at 0ae61ff4. The assessments confirmed the bounded implementation and proof.
+Formal review and the checks for this subsequent clarification remain separate.
+Roadmap 4.2.2 remains open.
