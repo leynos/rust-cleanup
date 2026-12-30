@@ -32,12 +32,13 @@ class Interrupted(typ.NamedTuple):
     point: str
     confirmed: int
     absent: int
+    fail_release: bool = False
 
 
 def _observe(
     ports: AttemptPorts,
     records: list[GroupDisposition],
-    point: str,
+    trial: Interrupted,
     stop: BaseException,
 ) -> AttemptPorts:
     """Observe actual callback input and interrupt selected guard boundaries.
@@ -61,10 +62,20 @@ def _observe(
         ------
         GuardOutcome
             The production guard outcome.
+
+        Raises
+        ------
+        RuntimeError
+            After the real guard unwinds an interrupted attempt.
         """
-        with ports.guard(target, profile) as held:
-            yield held
-        if point == "release":
+        try:
+            with ports.guard(target, profile) as held:
+                yield held
+        except BaseException as original:
+            if trial.fail_release:
+                raise RuntimeError from original
+            raise
+        if trial.point == "release":
             raise stop
 
     return dataclasses.replace(ports, record=record, guard=guard)
@@ -109,11 +120,11 @@ def _inject(
         Interrupted("release", 3, 4),
     ],
 )
-@pytest.mark.parametrize("secondary", ["none", "refresh", "outer"])
+@pytest.mark.parametrize("secondary", ["none", "refresh", "outer", "inner"])
 def test_interrupted_measurement(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trial: Interrupted, secondary: str
 ) -> None:
-    """Neither refresh nor outer release can replace the original interruption."""
+    """Neither refresh nor release can replace the original interruption."""
     target = _target(tmp_path, "kept")
     unit = make_group(target)
     stop = KeyboardInterrupt()
@@ -128,7 +139,10 @@ def test_interrupted_measurement(
             group_execution,
             "AttemptPorts",
             lambda *args, **kwargs: _observe(
-                AttemptPorts(*args, **kwargs), records, trial.point, stop
+                AttemptPorts(*args, **kwargs),
+                records,
+                trial._replace(fail_release=secondary == "inner"),
+                stop,
             ),
         )
         _inject(patch, trial, stop, unit)
@@ -145,7 +159,8 @@ def test_interrupted_measurement(
             )
     assert raised.value is stop, "lost primary"
     assert readings.call_count == 2, "lost or repeated refresh"
-    assert bool(getattr(stop, "__notes__", [])) == (secondary != "none"), secondary
+    expected = secondary != "none" and (secondary, trial.point) != ("inner", "release")
+    assert bool(getattr(stop, "__notes__", [])) == expected, secondary
     _check(target, registry, records, trial)
 
 
