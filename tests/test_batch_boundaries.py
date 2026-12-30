@@ -10,6 +10,7 @@ from attempt_support import stub
 from attempt_world import World
 from test_group_batch import UNIT, A, B, _batch, _leases, _unit
 
+from rust_cleanup.artefact_vocabulary import GroupState
 from rust_cleanup.artefact_vocabulary import GuardResult as Guard
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_batch import run_batch
@@ -147,3 +148,32 @@ def test_active_build_reason_survives_a_later_mapping_change() -> None:
     assert [r.reason for r in world.records] == [Reason.ACTIVE_BUILD] * 3, world.records
     assert world.calls.count("guard") == 1, "revived a stopped target"
     assert "remove" not in world.calls, "removed from an active target"
+
+
+@pytest.mark.parametrize("interrupted", [True, False])
+def test_recording_failure(*, interrupted: bool) -> None:
+    """A reporting failure escapes alone but cannot replace cancellation."""
+    world = World(A)
+    stop = KeyboardInterrupt()
+    fault = RuntimeError("private diagnostic")
+    record_attempt = mock.Mock(side_effect=fault)
+    running = mock.Mock(side_effect=stop) if interrupted else lambda _: False
+    ports = dataclasses.replace(world.ports(), running=running, record=record_attempt)
+    expected = stop if interrupted else fault
+    with pytest.raises(type(expected)) as raised:
+        run_batch(_batch([(A, "debug")]), _leases(world), ports, resolve=_unit)
+    assert raised.value is expected, "lost primary"
+    record_attempt.assert_called_once()
+    record = record_attempt.call_args.args[0]
+    assert world.calls.count("release") == 1, world.calls
+    assert world.calls.count("outer-release") == 1, world.calls
+    assert world.calls.count("remove") == int(not interrupted), world.calls
+    if interrupted:
+        assert record.state is GroupState.PRESERVED, record
+        assert record.reason is Reason.CANCELLED, record
+        assert not record.completed_members, record
+        assert stop.__notes__ == ["Group recording also failed (RuntimeError)"], stop
+    else:
+        assert record.state is GroupState.COMPLETED, record
+        assert record.reason is None, record
+        assert record.completed_members == world.removes, record
