@@ -2,12 +2,15 @@
 
 Nothing here runs a process. :mod:`scripts.verify_contracts` does that, hands
 each report here, and takes anything this module cannot recognize as not
-verified. No function here reads a file. The listing, reports and verdict use
-the same line numbers from ``scripts.contract_source.read_harness``.
+verified. The spread runner shares the report reader and version line.
+No function here reads a file. The listing, reports and verdict use the
+same line numbers from ``scripts.contract_source.read_harness``.
 """
 
 import enum
 import re
+import sys
+from importlib import metadata
 from pathlib import Path
 
 from scripts.contract_source import Expect, ParsedHarness, UnverifiedError
@@ -171,3 +174,17 @@ def describe(
             if verdict is Verdict.REFUTED:
                 lines.append(f"    {said}")
     return lines, status_of(claims)
+
+
+def versions() -> str:
+    """Name what a verdict depends on: the interpreter and the two tools.
+
+    Returns
+    -------
+    str
+        One line of versions.
+    """
+    tools = " ".join(
+        f"{name} {metadata.version(name)}" for name in ("crosshair-tool", "z3-solver")
+    )
+    return f"Python {sys.version.split()[0]} {tools}"
