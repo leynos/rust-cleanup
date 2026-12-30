@@ -119,3 +119,15 @@ stability through confirmation. The journal lock covers cooperating controllers
 only. Missing evidence or a lost owner leaves responsibility pending. Test an
 exhausted earlier generation and failure after durable creation before
 accepting any later transition.
+
+## First source contrast
+
+The new tests initially failed collection because the comparison module was
+absent. The 31 source cases now pass. Use exact canonical agreement for the
+single synthetic absence response. A strict expected packet avoids parsing any
+fields supplied by the reporter. Reuse the worker peer and packet checks,
+journal generation count and contract identity checks. The 1024-byte packet
+limit is tighter than the receipt file bound. The positive control is a real
+same-process local socket pair with independent fixture data. It exercises
+neither a released worker nor a manager. Keep EP-I1 open for the remaining
+phase facts and transport challenges.

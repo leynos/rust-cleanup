@@ -2137,3 +2137,10 @@ restart. Losing a marker cannot establish first use. Check every historical
 retirement budget again immediately before recording an intent, even when the
 controller is still held. An orphan retirement is invalid evidence and cannot
 turn into a confirmation.
+
+The pilot inspection test compares a bounded packet with the exact bytes
+derived from independent inputs. Only the synthetic 5.8.9 absence response has
+a fixed shape. This permits byte comparison without parsing untrusted fields or
+accepting alternate JSON representations. Use this comparison only on the
+dedicated local test channel. It returns no authority and cannot establish
+either an actual engine observation or worker retirement.
