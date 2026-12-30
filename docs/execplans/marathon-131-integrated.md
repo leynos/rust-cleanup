@@ -57,3 +57,23 @@ lines. Reserve up to 100 more test lines for the two interruption boundaries
 and identity controls, retaining the original production estimate and the
 400-line module limit. Review further scope before expanding. Preserve both
 original refs and record exact results in the leased execution ledger.
+
+## Review 8207557641
+
+The projection receives only the outside-mode count. Check ordered full group
+correspondence where each filesystem still owns its executable positions, after
+dispatch has released both guards. Use the existing records and offsets without
+an additional retained index. Do not assert an unvisited tail on exception.
+Reject a same-count substitution from a pressure-only filesystem, reordering,
+extra and missing records. Test the pure projection separately. Compare the
+full preview event stream, stage pairs for one and 512 real positions, bounded
+fields and exact exporter labels. A bulk refusal cannot establish that normal
+dispatch was reached.
+
+Supersede the original M2 interruption wording. Before remover entry a refusal
+needs no usage read. Once entered, interrupt the first unlink before it acts
+and again after it acts. Both fail with zero confirmed members, with different
+disk results. Interrupt the next call after the first returned for a one-member
+prefix. These three composed controls, the actual guards, usage loss and
+membership receipts await the integrated predecessor. Independent source
+controls may use deterministic dispatch and synthetic records only.
