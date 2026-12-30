@@ -1,0 +1,59 @@
+# Reconcile reporting with confirmed removal prefixes
+
+Roadmap 3.2.2, PR131. Supplement the [existing plan](marathon-3-2-2.md) under
+the owner's standing execution authorization. Preserve the original head
+3c074b78ac913c4ed85cf0d026732777aa7cbdd5 and its inherited PR130 base
+04f0d607249573b5fe8c75d9ed05d357350b16c9. Work in a separate linked checkout.
+Require the integrated PR130 for the final source receipt. Keep the unresolved
+slow-group decision visible through 3.2.1 and do not change policy here.
+
+## Proof obligations
+
+The original reporting projection partitions a bounded plan into executable and
+outside-mode positions. On normal return, terminal identities must match the
+executable population exactly. Compare full identities against an independent
+fixture, including equal hashes in different targets and profiles. An equal
+number of records alone cannot establish correspondence. Check the projection
+and its caller separately. Preserve target counts, unpacking, the single
+invocation lock, state, disabled operation and preview event silence. An
+interrupted span describes only its filesystem's observed prefix.
+
+A call can remove a path and then raise before reporting completion. A record
+for that interruption is failed even with zero confirmed members. The current
+second-filesystem fixture expects one member after the first unlink raises.
+Distinguish this case from interruption after one returned unlink. Assert disk
+state and confirmed count independently, untouched followers, released guards,
+the original exception, bounded warning and span, including a failing sink.
+Never reconstruct a confirmed count from the disk. Failed and preserved
+positions cannot earn group completion or a byte credit.
+
+Design sections 6, 11.5 and 11.8 supersede the inherited deferral of normal
+usage observations. Preserve the PR130 getter after a potentially mutating
+attempt without a normal watermark. Test unreadable usage, mode persistence,
+another filesystem's progress and the interrupted span. Scope warnings and
+summary events outside the guards. Reuse the existing projection, event, lease,
+fixture and command seams. No new instrumentation or runtime dependency.
+
+## Execution and recovery
+
+- [ ] EP-T1. Challenge this supplement and compare the original M1–M3
+  receipts with the current source. Check integration assumptions, cap,
+  pressure exclusion, mapping and independently counted outcomes. Advance
+  independent test controls while the predecessor is qualifying.
+- [ ] EP-T2. Adopt PR130 once its source is qualified. Verify ancestry and
+  conflict resolutions. Run the real interruption, usage and membership
+  controls. Kill wrong-count, false-completion, wrong-filesystem, missing
+  warning and unconfirmed-member mutations in private copies with green
+  controls. Compare generated histories and focused snapshots. Review the guide
+  and event mappings. Restore only owned fixtures on failure.
+- [ ] EP-T3. Run make fmt and inspect CodeScene, then make check-fmt,
+  typecheck, lint, test with two workers under the shared lock, audit,
+  markdownlint and nixie. Inspect exact hosted results and independent source
+  review. Do not claim installed rebuild, default operation or deployment.
+
+Inherited net change is 373 production lines, 988 test lines including
+snapshots, 67 configuration and mapping lines and 71 non-plan documentation
+lines. Reserve up to 100 more test lines for the two interruption boundaries
+and identity controls, retaining the original production estimate and the
+400-line module limit. Review further scope before expanding. Preserve both
+original refs and record exact results in the leased execution ledger.
