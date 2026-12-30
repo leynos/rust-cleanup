@@ -1,8 +1,9 @@
 # Qualify retired capability CLI under coverage Python
 
 Roadmap 3.2.3 qualification repair. The original PR142 comparison base was
-b1b0f7e8a72b52982159a0450d92219443812330. The current parent is
-a3208dee54403044ad563bdd49b4ddb16503625a. Preserve prior evidence against its
+b1b0f7e8a72b52982159a0450d92219443812330. The intermediate parent was
+a3208dee54403044ad563bdd49b4ddb16503625a. The EP-J4 comparison uses
+f0c99d95ed2409cf867c7559ce579b0aa71fc1ff. Preserve earlier evidence against its
 own inputs.
 
 ## Purpose and context
@@ -83,7 +84,7 @@ for child processes merely because the parent runs under a coverage Python.
 - [x] EP-C1 independent challenge 8191372655 reconciled before implementation.
 - [x] EP-C2 local repair and bounded negative controls.
 - [x] EP-C2 prior candidate 249 hosted checks pass, with the limitations below.
-- [x] EP-C2 final candidate-bound assessment and review reconciliation.
+- [x] EP-C2 assessment 8192975667 of ca1e6276.
 
 ## Surprises & discoveries
 
@@ -97,7 +98,10 @@ admission unchanged and label private-root evidence as synthetic.
 
 ## Outcomes & retrospective
 
-Pending execution and hosted qualification.
+The CLI coverage repair passed locally and under hosted coverage at
+153e4c017bf6d0889f1ec125f6abc07cbb78feb2. Review 8219786765 found no
+implementation defect. The requested formal review remains separate. Neither
+physical Podman acceptance nor pytest branch instrumentation is established.
 
 Revision 2026-12-29: record the actual hosted failure and bounded repair before
 implementation.
@@ -131,14 +135,15 @@ production source and interpreter admission remain unchanged.
 
 ## Local execution receipt
 
-All seven local gates pass on Python 3.14.10: 4,375 tests, 810 optional skips,
-16 snapshots, formatting, types, lint and audit. The last Markdown failure was
-caused by the separately created alternate environment beneath build/, whose
-third-party README files were included by the broad glob. After checking that
-no process used that owned environment, preserve it intact under .tools as an
-archived prior location and create a fresh .tools/coverage-python environment.
-The existing .tools exclusion applies; no linter setting changes. Rerun the
-failed Markdown gate and Nixie successfully. Keep every earlier failed log.
+At 249cc8fe all seven local gates passed on Python 3.14.10 with 4,375 tests,
+810 optional skips, 16 snapshots, formatting, types, lint and audit. The last
+Markdown failure was caused by the separately created alternate environment
+beneath build/, whose third-party README files were included by the broad glob.
+After checking that no process used that owned environment, preserve it intact
+under .tools as an archived prior location and create a fresh
+.tools/coverage-python environment. The existing .tools exclusion applies; no
+linter setting changes. Rerun the failed Markdown gate and Nixie successfully.
+Keep every earlier failed log.
 
 The actual pre-repair alternate-prefix run failed all three intended cases at
 the earlier interpreter guard. Repaired normal focused tests pass 26 cases, and
@@ -197,12 +202,12 @@ credited as the post-repair head.
 Revision 2026-12-29: reconcile the three assessment findings before changing
 the prefix oracle. Whole-plan clearance remains pending the repaired candidate.
 
-The exact-prefix repair passes all seven local gates on Python 3.14.10: 4,375
-tests, 810 optional skips and 16 snapshots. The distinct alternate prefix
-passes all four CLI partitions and the same three focused snapshots. Five
-actual seeded faults each fail one intended assertion, with restored positive
-runs and exact bytes: the original four plus an extended child prefix, which
-the complete-line equality rejects. Final receipt:
+At ca1e6276 the exact-prefix repair passed all seven gates with 4,375 tests,
+810 optional skips and 16 snapshots. The distinct alternate prefix passes all
+four CLI partitions and the same three focused snapshots. Five actual seeded
+faults each fail one intended assertion, with restored positive runs and exact
+bytes: the original four plus an extended child prefix, which the complete-line
+equality rejects. Final receipt:
 guard-review-dec29/capability-coverage-controls/combined-cases/snapshots/
 exact-prefix/receipt.json. CodeScene reports no introduced finding.
 
@@ -214,7 +219,7 @@ prior 249 hosted record remains separate, including its unavailable branch
 instrumentation warning. No physical/native/installed qualification follows.
 
 Revision 2026-12-29: record exact-prefix implementation and repeated controls;
-final whole-plan assessment and review reconciliation remain open.
+the subsequent whole-plan assessment 8192975667 covered ca1e6276.
 
 ## Repeat coverage after the custody and installed harness joins
 
@@ -274,3 +279,19 @@ cases and three snapshots passed in both the project and alternate
 environments. No runtime or workflow file differs from PR142. Verify hosted
 coverage and installed recovery on the new subject before acceptance. No
 account or service operation is permitted.
+
+### EP-J4 results after the merge
+
+At 153e4c01 all four CLI partitions and three snapshots passed under each
+prefix. The five earlier seeded omissions and substitutions belong to the
+exact-prefix repair above. They were not repeated on this merge. The seven
+local gates and hosted CI 52741832853 passed with 4,675 passes, 786 skips and
+16 snapshots. The hosted log confirms that SlipCover could not activate pytest
+branch coverage. Act 52741832921 passed.
+
+Independent verification of installed recovery 52741832840 covered 810 Git
+inputs, 17 native cases, seven semantic controls and 160 Cargo commands. The
+job took 120 seconds on ext4 with coalesced access times. The wheel SHA-256 was
+`4d6d84a7254fc57fa68d030b34153ce3961b234cbb67a630f684b99187b3bbd7`. This
+separate installed run does not turn the synthetic command checks into a
+managed service receipt. Keep roadmap 3.2.3 open.
