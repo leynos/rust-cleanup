@@ -28,7 +28,7 @@ def private_candidate(
     """
     stage = private_stage(tmp_path, monkeypatch)
     return support.Candidate(
-        stage, "uninstalled", "no-wheel", support._stage(stage), ()
+        stage, "uninstalled", "no-wheel", "no-tree", support._stage(stage), ()
     )
 
 
