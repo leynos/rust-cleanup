@@ -96,7 +96,7 @@ standing owner authorization.
 - [x] 2026-12-29: EP-J1 checkpoints and challenge 8189567204 reconciled.
 - [x] 2026-12-29: EP-J2 controls implemented; five fault/restoration histories
   match final bytes and all seven integrated local gates pass.
-- [ ] Inspect current integrated hosted checks and whole-plan assessment.
+- [x] Inspect current integrated hosted checks and whole-plan assessment.
 
 ## Risks
 
@@ -258,3 +258,24 @@ that comparison. CodeScene and exact-head hosted results are checked separately
 at publication. The source and control records live in the leased
 marathon-qualified-dec29 evidence area, with original receipts preserved in
 guard-review-dec29.
+
+## EP-J3. Requalify the journal tests after coverage integration
+
+At b0955d4e4844cdeb9ebde76071866bb135a84095 on PR146 revision 63de0827, CI
+52580230546, Act 52580230538 and installed recovery 52580230682 passed.
+Assessment 8195135155 identified no further EP-J1 or EP-J2 gap. It did not
+independently repeat the mutations. The requested pre-merge checks were
+unavailable in 8195305781. Preserve the previous authority boundary.
+
+- [ ] Join the published PR146 successor containing PR149 at 7f5f9088.
+  Compare both owned test modules byte for byte with b0955d4e. Compare journal,
+  contract and serializer with the parent and with 63de0827. Reconsider the
+  failure schedule if any executable input differs. Preserve the predecessor's
+  generated inventory and interpreter repair.
+- [ ] Run the journal and recovery cases, refusal CLI and inventory check.
+  Retain the five private controls as historical observations only. Require the
+  original refusal on simulated failed synchronization, including the cached
+  restart, plus the successful confirmation control. Repeat CodeScene, the
+  ordered seven local gates, hosted checks and whole-plan assessment. Keep the
+  shared lock for full tests. No command here may create accounts, control
+  services or touch a shared engine. Leave PR147 separate.
