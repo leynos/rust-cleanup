@@ -116,3 +116,22 @@ Testing findings in 8217889388 and hosted checks are reconciled.
   tests, inventory, CodeScene, seven gates and review. Discard a control if it
   relies on a different malformed field or changed transport. No native Podman
   or service qualification follows.
+
+### EP-P6. Independent peer comparison
+
+At c93a5f33 the 162 focused tests and all seven gates passed with 4,758 passes,
+781 skips and 16 snapshots. Nine omissions failed individually. Assessment
+8221585281 found no packet defect. The updated Testing check in 8217889388
+identified an independent missing input. Both comparisons must verify the
+connected endpoint even when all packet fields agree.
+
+- [ ] In the packet limits module use the existing private socket fixture.
+  Exercise Query and Phase with the actual peer, zero and an adjacent
+  identifier. Construct each packet for the supplied identifier. Require exact
+  peer refusal before payload comparison for both unequal values.
+- [ ] Remove the shared peer comparison in a private export. Require all
+  four mismatches to be detected by the new tests, with both positive cases
+  passing before, during and after the change. Keep the test addition under 45
+  lines. Repeat packet tests, CodeScene, seven gates and review. Keep the
+  existing comparison if the fixture cannot isolate the field. No engine,
+  service or live workload is involved.
