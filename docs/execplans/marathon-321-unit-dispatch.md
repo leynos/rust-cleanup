@@ -162,3 +162,23 @@ separate from these results.
   raised case to fail between passes. Repeat focused checks, CodeScene, seven
   gates and review. Keep EP-U5 separately reproducible if the fixture cannot
   distinguish these exits.
+
+### EP-U7. Check time spent resolving and target stop histories
+
+The updated Testing rows in 8217398852 distinguish the two clock reads in
+_held. An expired lookup consumes the current position as well as the suffix.
+For each target the earliest target refusal in a prefix determines all later
+results, independently of profile order. A busy profile cannot hide the first
+changed mapping. Retain EP-U6 and use the same gate run for this milestone.
+
+- [ ] Advance time only inside the resolver. Contrast a lookup just below the
+  deadline with one exactly at it. At expiry require no profile guard, one
+  lookup and both positions preserved after the outer release.
+- [ ] Generate up to 24 positions with interleaved targets and profiles under
+  free, busy-profile or active-target conditions. Vary the mapping per row
+  among stable, moved and unreadable. Derive expected outcomes from each
+  target's prefix, check exact order and guard counts and update the inventory.
+  Use existing World and batch helpers. Bound both additions to 90 test lines.
+- [ ] Omit the second clock check, then overwrite the first target cause, in
+  separate copies. Require each control to fail between passes. Repeat gates
+  and review. No new runtime policy or measured host timing follows.
