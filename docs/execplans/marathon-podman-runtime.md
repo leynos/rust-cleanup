@@ -846,3 +846,17 @@ seven local gates passed with 4475 tests, 810 skips and 16 snapshots. CodeScene
 reported no new staged issues. Total code delta against PR148 is 1094 net
 lines. The trusted issuer is still a fixture in these tests. The supervision
 successor must bind the real administrative source before use.
+
+## Generation continuity review 8207203636
+
+Retain the inventory of expected journal writes in the original live case
+alongside its controller lock pin. Include each intended name before the write,
+so failed synchronization cannot recycle a generation. Verify observed attempt
+names and record names against this inventory on every opening, read and
+confirmation. Refuse lost evidence including the final retirement, all
+retirements, or a whole historical attempt. A new context inherits only the
+expected inventory. It never inherits the old confirmation. An independent
+low-level journal used outside the pilot can check only its own live history.
+Keep cold admission closed and the eight-generation ceiling unchanged. Test
+first, middle and eighth slots in one and multiple controller contexts,
+including a failed synchronization. Missing records block further work.
