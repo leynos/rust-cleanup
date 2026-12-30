@@ -81,6 +81,8 @@ class Member:
 
     Everything but ``atime_ns`` is its identity, to be compared again before it
     is removed. The access time is evidence of use, which a read moves.
+    ``nlink`` counts the names of the inode; 0, the default, is not known, and
+    keeps a group as a second name would.
     """
 
     relative_path: str
@@ -91,6 +93,7 @@ class Member:
     mtime_ns: int
     ctime_ns: int
     atime_ns: int = 0
+    nlink: int = 0
 
     def __post_init__(self) -> None:
         """Refuse a path that leaves the target, as :meth:`check_path` does."""
@@ -179,6 +182,25 @@ class ArtefactGroup:
                 raise ValueError(msg)
 
 
+def order_key(
+    group: ArtefactGroup,
+) -> tuple[float, Path, PurePosixPath, str, str]:
+    """Give the key of the planning order: oldest first, then where it is.
+
+    Parameters
+    ----------
+    group : ArtefactGroup
+        A candidate group.
+
+    Returns
+    -------
+    tuple[float, pathlib.Path, pathlib.PurePosixPath, str, str]
+        Last use, target, profile, and hash; the layout settles a tie. Paths
+        compare component by component.
+    """
+    return (group.last_used, group.target, group.profile, group.hash, group.layout)
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class PreservedEntry:
     """A profile or entry that yields no group, and why."""
@@ -194,7 +216,10 @@ class TargetInventory:
 
     ``newest_mtime`` is ``None`` when activity could not be established and
     negative infinity for an empty target. ``groups`` holds candidates only:
-    ``preserved_groups`` counts the others by reason, their records dropped.
+    ``preserved_groups`` counts by reason only those that age selects and
+    something keeps, their records dropped: a recent group is kept too, and is
+    not counted. ``preserved`` lists some of the entries that yield no group, and
+    ``preserved_entries`` counts all of them by reason.
     ``unusable_mounts`` names each mount whose access times kept a group, for a
     person to act on; it must not reach structured events.
     """
@@ -206,6 +231,7 @@ class TargetInventory:
     unavailable: PreservationReason | None = None
     preserved_groups: tuple[tuple[PreservationReason, int], ...] = ()
     unusable_mounts: tuple[tuple[Path, PreservationReason], ...] = ()
+    preserved_entries: tuple[tuple[PreservationReason, int], ...] = ()
 
     def __post_init__(self) -> None:
         """Refuse candidates from an inventory that says it has no evidence.

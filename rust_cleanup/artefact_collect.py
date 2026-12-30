@@ -115,5 +115,6 @@ class ArtefactCollector:
                         status.st_mtime_ns,
                         status.st_ctime_ns,
                         status.st_atime_ns,
+                        status.st_nlink,
                     )
                 )
