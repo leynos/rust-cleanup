@@ -22,7 +22,7 @@ observation for removal or a completed group. Preserve earlier process and
 guard checks, including the live registry name after acquisition, and the
 original interruption on secondary failure.
 
-- [ ] EP-C1. Challenge the seven trial conflicts in the two guides, launcher,
+- [x] EP-C1. Challenge the seven trial conflicts in the two guides, launcher,
   handoff, events and two custody suites. Reconcile PR114 by forward merge,
   retaining PR125 repeated-right handling and PR103 startup guarantees. Inspect
   the automatically merged planning, reclamation and registry calls. Check
@@ -81,3 +81,20 @@ The producer checkpoint bfc7b28f passed all seven local gates with 3893 tests,
 810 skips and ten snapshots. Its 239 deprecation warnings concern fork in
 multithreaded test processes. The two companion scenarios were skipped. Do not
 infer transport safety from this source test.
+
+## Integrated matrix rehearsal
+
+Review 8209738216 accepted the additional post-writer protection check at
+b9705c55. On the joined tree the former matrix pins failed before collection
+could earn credit. Deriving the new plan independently gave 330 reduced
+reachable pairs, 101 rows, 656 setup pairs and 1054 reachable pairs out of
+1311. An incorrect property count failed separately even when every row was
+present. The inventory enumerates 110 generated functions. Check the actual
+receipt and all terminal phases again on the committed candidate.
+
+The join exposed a 401-line batch suite and a second copy of the custody status
+mapping. Keep the successful bound-unit check before delegating all refusals to
+the existing lease protection reason. The shared mapping gives unknown for an
+acquired status with a missing or wrong holder. Retain the dedicated fenced,
+busy, unknown and both invalid acquisition tests. A named expected order keeps
+the full ordering assertion within the module limit.

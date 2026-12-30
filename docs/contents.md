@@ -5,7 +5,7 @@ engineering references.
 
 ## Project guides
 
-- [Combined policy evidence](design/combined-matrix-2026-12-28.md) records
+- [Combined policy evidence](design/combined-matrix-2026-12-30.md) records
   reachable pairs and the limits of the serial qualification.
 
 - [Unreleased changes](release-notes.md) describe the opt-in candidate.
@@ -54,6 +54,8 @@ engineering references.
   TTL, timestamp, name, planning, and recovery witnesses for implementation.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
+- [Joined Cargo recovery](design/installed-cargo-2026-12-30.md) records the
+  repeated installed trials after the mixed-mode integration.
 
 - [Combined producer companion custody](design/combined-current-producer-custody-2026-12-28.md)
 - [Repaired producer companion custody](design/repaired-producer-custody-2026-12-28.md)

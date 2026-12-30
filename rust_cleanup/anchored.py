@@ -14,8 +14,6 @@ import errno
 import os
 import typing as typ
 
-from rust_cleanup import lease_lock
-
 if typ.TYPE_CHECKING:
     from pathlib import Path, PurePosixPath
 
@@ -119,25 +117,3 @@ def stat_at(directory: int, name: str) -> os.stat_result:
         What the name is now.
     """
     return os.stat(name, dir_fd=directory, follow_symlinks=False)
-
-
-def entry_gone(target: Path, entry: PurePosixPath) -> bool:
-    """Say whether an entry is certainly no longer there, following no link.
-
-    Returns
-    -------
-    bool
-        ``False`` when it is there or cannot be told.
-    """
-    opened: list[int] = []
-    try:
-        root = open_directory(target, opened)
-        parent = open_below(root, entry.parent, opened)
-        os.stat(entry.name, dir_fd=parent, follow_symlinks=False)
-    except FileNotFoundError:
-        return True
-    except OSError:
-        return False
-    finally:
-        lease_lock.close_all(opened)
-    return False
