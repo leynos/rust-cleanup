@@ -696,3 +696,36 @@ gated tree through the receipt-only update. Publish after renewed documentation
 gates and CodeScene, then reconcile current hosted checks and
 whole-plan/proof/ten-row assessments. No native, managed-admission or cost
 claim follows.
+
+## Revision 9. Reconcile traversal evidence with joined process observations
+
+Roadmap 4.2.2 M1d. Continue under the standing owner authorization. The
+predecessor has moved through ecec2547 and is correcting the absolute M1c
+listing prediction after CI 52704124515 and Act 52704124466. Preserve that
+change. The process fixture uses native generation-bearing identity where
+available. This traversal fixture deliberately supplies deterministic
+identities or their absence. Its two verification counts must still distinguish
+the cases independently. No production or policy change.
+
+- [ ] EP-T1. Challenge the actual join with the settled PR143 revision.
+  The rehearsal against d4c09f4a conflicted in the developers' guide, generated
+  inventory and spelling inputs. Retain both sections, count properties from
+  discovery, preserve exact local spelling patterns and regenerate the shared
+  file. Compare runtime and predecessor tests byte for byte. Record both
+  parents. Do not adopt stale pre-integration source digests.
+- [ ] EP-T2. Check all traversal cases in the joined tree with the same
+  physical schedules, original signatures and keyword identity. Reconcile
+  changes in the producer before updating any measurement. Replay the omission,
+  misplacement, restoration, duplicate walk and forwarding controls in leased
+  private exports. Require the intended failure between successful original and
+  restored cases. Keep isolation, event bounds and the two independent identity
+  schedules. Never count an unplaced event as evidence.
+- [ ] EP-T3. Run formatting, CodeScene on both differences, make check-fmt,
+  typecheck, lint, test with two workers under shared admission, audit,
+  markdownlint and nixie. Record exact gates, skips, hosted outcomes and review
+  separately. Preserve failures and stop the affected lane on lost ownership or
+  capacity. Retain prior reports for their own revisions only.
+
+Use the existing test helpers. The private fixtures cannot establish managed
+admission, host performance or service qualification. M1d cannot close the
+wider programme. No release, engine or deployment is part of this join.
