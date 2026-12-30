@@ -31,6 +31,7 @@ if typ.TYPE_CHECKING:
     from managed_podman_session import _Case
 
 _MAX_PACKET = 1024
+_TURN_SIZE = 16
 _PEER = struct.Struct("iII")
 _TIMEOUT = 5.0
 
