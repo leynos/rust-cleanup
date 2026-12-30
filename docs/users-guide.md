@@ -855,8 +855,11 @@ process a caller started is then the workload: a signal sent to it stops the
 build, death by signal is reported as such, and the exit status, terminal, and
 open descriptors are the ones the workload would have had if started directly,
 except that the launcher reserves `/dev/null` for each standard stream absent
-when Python initializes its streams. Lease locks use other descriptors. An
-executable that cannot be found or run is reported as 127 or 126.
+when Python initializes its streams. It also substitutes `/dev/null` for a
+standard descriptor marked close-on-exec at handover. For example, if standard
+output becomes non-inheritable, the workload can still write to it but the
+caller receives no output. Lease locks use other descriptors. An executable
+that cannot be found or run is reported as 127 or 126.
 
 The default waits for a cleaner's exclusive lease. `--no-wait` refuses instead.
 Both behaviours are deliberate: a managed builder must not touch the tree until

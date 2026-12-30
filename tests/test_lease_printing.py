@@ -59,6 +59,7 @@ Path({state!r}, "seen").write_text(tried[0].name)
 # Keep the caller's actual streams as the expected values for every other slot.
 _OCCUPY = """
 import json, os, runpy, sys
+from unittest import mock
 
 missing = json.loads(sys.argv[1])
 original = [
@@ -81,11 +82,13 @@ handover = lease_workload.keep_standard_descriptors_open
 def checked_handover():
     check_slots()
     handover()
-lease_workload.keep_standard_descriptors_open = checked_handover
 with open(sys.argv[2], "w", encoding="utf-8") as stream:
     json.dump(original, stream)
 sys.argv = sys.argv[3:]
-runpy.run_path(sys.argv[0], run_name="__main__")
+with mock.patch.object(
+    lease_workload, "keep_standard_descriptors_open", checked_handover
+):
+    runpy.run_path(sys.argv[0], run_name="__main__")
 """
 
 

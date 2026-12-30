@@ -47,19 +47,16 @@ tests without the wrapper as separate witnesses.
 
 ## Review 8215049406 and boundary evidence
 
-The
-[CPython startup sequence](https://github.com/python/cpython/blob/v3.14.7/Python/pylifecycle.c)
-can initialize profiling before standard streams. The
-[JIT profiler](https://github.com/python/cpython/blob/v3.14.7/Python/perf_jit_trampoline.c)
-can open a dump file then. A Python entry point cannot distinguish that case
-from a caller supplying the same file. Do not guess from a filename or replace
-a working caller stream. The post-initialization fix covers #152's import case.
-The earlier profiling case remains unqualified. Its native test would write a
-process dump outside the owned fixture. No such host experiment was run. A
-pre-interpreter wrapper would change the supported installation boundary and
-needs an owner decision. Recommend retaining the existing console entry point
-and documenting explicit redirection for profiling callers while that decision
-is open.
+The CPython startup sequence[^startup] can initialize profiling before standard
+streams. The JIT profiler[^profiler] can open a dump file then. A Python entry
+point cannot distinguish that case from a caller supplying the same file. Do
+not guess from a filename or replace a working caller stream. The
+post-initialization fix covers #152's import case. The earlier profiling case
+remains unqualified. Its native test would write a process dump outside the
+owned fixture. No such host experiment was run. A pre-interpreter wrapper would
+change the supported installation boundary and needs an owner decision.
+Recommend retaining the existing console entry point and documenting explicit
+redirection for profiling callers while that decision is open.
 
 - On CPython 3.14.10 all fourteen forced cases failed on the
   original code. The other eighteen cases passed. The repaired 32 cases pass
@@ -81,15 +78,13 @@ destination before redirecting the log passed all 16 under both shells. Only
 the forced cases use the shell and byte witness. All 32 cases run the Python
 workload.
 
-The
-[consumer trial](https://github.com/leynos/rust-cleanup/pull/153#issuecomment-8215601338)
-combined this revision with PR114 at 596d268c. The locally computed merge tree
-matches 5dd532c36cf91f9b3cecf72ff103195a8b7085c7. The contributor reported 48
-of 48 passes with a direct shebang and 46 of 48 with a generated shell wrapper.
-The two closed standard error cases failed before the Python boundary. Keep
-wrapper qualification open. Do not discard supplied read-only streams based on
-mode or path. Repeat local gates and hosted Act for the witness correction
-before closing EP-D3.
+The consumer trial[^trial] combined this revision with PR114 at 596d268c. The
+locally computed merge tree matches 5dd532c36cf91f9b3cecf72ff103195a8b7085c7.
+The contributor reported 48 of 48 passes with a direct shebang and 46 of 48
+with a generated shell wrapper. The two closed standard error cases failed
+before the Python boundary. Keep wrapper qualification open. Do not discard
+supplied read-only streams based on mode or path. Repeat local gates and hosted
+Act for the witness correction before closing EP-D3.
 
 ### EP-D3 receipt and branch coverage
 
@@ -131,3 +126,19 @@ confirm CI 52719480975 and Act 52719481074 on 1c02f42b. Both passed. At
 0ab21cf6 CI 52732782070 and Act 52732782100 passed. Issue 152 stays separate
 from the custody change. PR114 now targets this branch and incorporates the
 same executable and test changes. This correction changes no launcher input.
+
+### Formal review 6559793642
+
+At 9e94fc8a all seven local gates passed with 2,089 passes, 513 skips and five
+snapshots. CI 52742268762 and Act 52742268987 passed. Review 8219781358
+confirmed the post-initialization scope. Keep the handover check inside a
+scoped mock, clarify close-on-exec handling and wrap the citations. Repeat the
+47 printing cases, both shells and the occupied-slot omission control before
+repeating the gates. Preserve the caller's original inheritable streams and
+keep the separate wrapper question open.
+
+[^startup]: <https://github.com/python/cpython/blob/v3.14.7/Python/pylifecycle.c>
+
+[^profiler]: <https://github.com/python/cpython/blob/v3.14.7/Python/perf_jit_trampoline.c>
+
+[^trial]: <https://github.com/leynos/rust-cleanup/pull/153#issuecomment-8215601338>
