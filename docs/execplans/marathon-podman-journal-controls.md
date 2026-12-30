@@ -279,3 +279,17 @@ unavailable in 8195305781. Preserve the previous authority boundary.
   ordered seven local gates, hosted checks and whole-plan assessment. Keep the
   shared lock for full tests. No command here may create accounts, control
   services or touch a shared engine. Leave PR147 separate.
+
+### EP-J3a. Shorten the descriptor comparison before the join
+
+The first rehearsal preserved both test modules exactly and passed 68 focused
+cases. The actual PR difference against 6e46d85a failed CodeScene. The
+synchronization test reached the 70-line threshold. Before joining, replace the
+repeated device and inode reads with os.path.samestat on the descriptor and a
+single stat of each named item. These private files are stable during the
+injected callback. The standard predicate compares the same pair and does not
+change the set of injection sites. Keep this a separate test-only refactor.
+Exercise all synchronization partitions and repeat the seven gates. For EP-J3
+compare against this corrected revision and verify that the only change since
+b0955d4e in either test module is this comparison. No production change or
+additional helper is needed.
