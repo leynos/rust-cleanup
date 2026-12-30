@@ -34,6 +34,7 @@ _DAY: typ.Final = 86400
 PHRASES: typ.Final[dict[Reason, str]] = {
     Reason.ACTIVE_BUILD: "a build may be using this build tree",
     Reason.LEASE_HELD: "another process holds this build tree's lease",
+    Reason.LEASE_CUSTODY_PENDING: "a pending custody link protects this build tree",
     Reason.LEASE_UNKNOWN: "this build tree's lease could not be checked",
     Reason.WHOLE_TARGET_IN_UNIT: "a whole target in this build tree is to be removed",
     Reason.BATCH_GROUP_CAP: "over the limit of one run for one build tree",

@@ -1,9 +1,4 @@
-"""Pressure-aware orchestration of one cleanup sweep.
-
-Discover candidates once, plan per filesystem and reclaim in order.
-This entry point supplies adapters for the pure pressure policy, planning
-and reclamation. Callers render the returned `CleanupOutcome`.
-"""
+"""Compose and sequence one pressure-aware cleanup sweep."""
 
 import functools
 import typing as typ
@@ -21,6 +16,7 @@ from rust_cleanup.bounded_reads import UnreadEvidence
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
     PROTECT_ACTIVE_BUILD,
+    PROTECT_LEASE_CUSTODY_PENDING,
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
     PROTECT_PATH_REPLACED,
@@ -279,10 +275,8 @@ class _CleanupSweep:
         if unresolved:
             self.warn("Warning: preserving a target; cannot identify its filesystem")
         # Record each verified target before planning. This writes provenance
-        # records, so it is an explicit step in the command sequence rather than
-        # a side effect hidden inside resolution.
+        # records, so keep it separate from resolution.
         self.enrolment.enrol_targets(targets, exempt)
-        unidentified = len(unresolved)
         try:
             # Before planning, so usage is read with that space already freed.
             self.leftovers = sweep_leftovers(
@@ -300,13 +294,14 @@ class _CleanupSweep:
                 unresolved_pressure=any(not item.exit_reached for item in diagnostics),
                 filesystems=tuple(diagnostics),
                 roots=self.roots,
+                scanned_roots=scan.scanned_roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
                 **group_execution.group_results(self.projection, self.groups),
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
-        self.trace.finish(outcome, span, unidentified)
+        self.trace.finish(outcome, span, len(unresolved))
         return outcome
 
     def _process_targets(
@@ -385,6 +380,9 @@ class _CleanupSweep:
             ),
             protected_lease_held=diagnostics.protection_reasons.get(
                 PROTECT_LEASE_HELD, 0
+            ),
+            protected_lease_custody_pending=diagnostics.protection_reasons.get(
+                PROTECT_LEASE_CUSTODY_PENDING, 0
             ),
             protected_lease_unknown=diagnostics.protection_reasons.get(
                 PROTECT_LEASE_UNKNOWN, 0

@@ -266,6 +266,7 @@ def test_main_renders_the_reviewed_transcript(
             failures=[DeletionFailure(stuck, "permission denied")],
         ),
         scanned=2,
+        roots=(tmp_path,),
         deleted=1,
     )
 

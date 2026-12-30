@@ -2,6 +2,8 @@
 # name: test_main_renders_the_reviewed_transcript
   dict({
     'stderr': list([
+      'Scan roots origin=cli requested=1 effective=1 absent=0 invalid=0 deduplicated=0',
+      'Scan roots scanned=1 failed=0',
       'Error deleting <root>/stuck/target: permission denied',
     ]),
     'stdout': list([

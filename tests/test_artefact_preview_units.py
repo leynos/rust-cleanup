@@ -31,11 +31,16 @@ LIMIT = 3
 WHY = {
     "removed": Reason.WHOLE_TARGET_IN_UNIT,
     "held": Reason.LEASE_HELD,
+    "pending": Reason.LEASE_CUSTODY_PENDING,
     "unsure": Reason.LEASE_UNKNOWN,
     "active": Reason.ACTIVE_BUILD,
     "unread": Reason.INVENTORY_UNAVAILABLE,
 }
-_LEASES = {"held": LeaseStatus.BUSY, "unsure": LeaseStatus.UNKNOWN}
+_LEASES = {
+    "held": LeaseStatus.BUSY,
+    "pending": LeaseStatus.FENCED,
+    "unsure": LeaseStatus.UNKNOWN,
+}
 # Each target is named "unit/number" and given a state, in candidate order.
 _CASES = st.lists(
     st.lists(st.sampled_from(["free", *WHY]), min_size=1, max_size=3),
@@ -180,6 +185,7 @@ def _expected(case: list[tuple[str, str]]) -> tuple[list, dict, dict]:
 
 # The veto comes last in its unit; and two units interleave, one vetoed.
 @example(case=[("0/0", "free"), ("0/1", "free"), ("0/2", "held")])
+@example(case=[("0/0", "free"), ("0/1", "pending")])
 @example(case=[("0/0", "free"), ("1/0", "free"), ("0/1", "free"), ("1/1", "active")])
 @given(case=_CASES)
 def test_a_unit_is_settled_on_the_state_of_all_its_targets(

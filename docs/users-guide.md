@@ -132,9 +132,9 @@ rust-cleanup --verbose .
 ```
 
 With no positional roots, the command uses `[scan].roots` from configuration,
-or the built-in `~/.lody/repos` and `~/Projects` roots when no list is
-configured. A supplied root list replaces the configured roots for that
-invocation.
+or the built-in `~/.lody/repos`, `~/Projects`, `~/scratch`, `~/worktrees` and
+`~/work` roots when no list is configured. A supplied root list replaces the
+configured roots for that invocation.
 
 The cleaner permanently removes accepted directory trees. It provides no
 recycle bin or undo. Run it as the account that owns the disposable output;
@@ -161,17 +161,52 @@ reject relative paths, empty expressions, and another user's home shorthand.
 There is no shell evaluation: `/srv/$WORK` keeps `$WORK` literally, and `*`
 does not expand into a wildcard selection.
 
-| Root condition                              | Behaviour                                    |
-| ------------------------------------------- | -------------------------------------------- |
-| Explicit path missing or not a directory    | Fail with status 1.                          |
-| Configured path missing or not a directory  | Report and skip it; scan the other roots.    |
-| Built-in default missing                    | Skip it; report it only with `--verbose`.    |
-| Root cannot be inspected                    | Refuse the sweep.                            |
-| Repeated, nested, or equivalent linked root | Keep the outermost canonical selection once. |
+| Root condition                              | Behaviour                                     |
+| ------------------------------------------- | --------------------------------------------- |
+| Explicit path missing or not a directory    | Fail with status 1.                           |
+| Configured path missing or not a directory  | Report and skip it; scan the other roots.     |
+| Built-in default missing                    | Count it as absent. Name it with `--verbose`. |
+| Root cannot be inspected                    | Refuse the sweep.                             |
+| Repeated, nested, or equivalent linked root | Keep the outermost canonical selection once.  |
 
 A symbolic link supplied as a root can resolve to a directory. Links found
 inside the walk are not traversed for cleanup. The root directory itself is
 never a deletion candidate.
+
+An alias from a default to the whole home or one of its ancestors is invalid.
+Before upgrading, preview the expanded fallback. To keep the earlier scope, set
+`roots = ["~/.lody/repos", "~/Projects"]` under `[scan]`.
+
+Read the two `Scan roots` lines on standard error together. For example, a host
+missing one default could report:
+
+```plaintext
+Scan roots origin=builtin requested=5 effective=4 absent=1 invalid=0 deduplicated=0
+Scan roots scanned=4 failed=0
+```
+
+The first line and `root_selection` event describe the selected list. The
+origin is `builtin`, `config` or `cli`. An invalid positional root stops the
+command at the first error. The summary counts that entry as absent or invalid
+and reports the rest as withheld, even if earlier entries were valid.
+
+The second line and `discovery` event count successful and failed walks
+separately. A selected root that is itself a recognized
+[holding directory](#stopped-removals) contributes to neither count. Discovery
+leaves it untouched. A holding directory inside a root does not prevent the
+surrounding walk from completing. If lock contention prevents discovery, there
+is no second line. Any incomplete walk prevents removal and returns status 1.
+Status 3 continues to indicate unresolved pressure.
+
+For managed installations, check the rendered configuration before relying on
+the fallback. The
+[role at df12-ansible #130](https://github.com/leynos/df12-ansible/pull/130)
+leaves management off by default and supplies two entries when enabled without
+an override. Set `rust_cleanup_scan_roots` explicitly to all five entries when
+enabling management to match the fallback, as in the
+[Rohga override](https://github.com/leynos/dev-env-rocky/pull/576). Disabling
+management leaves existing settings intact. After rollout, check the scheduled
+invocation's origin and coverage in the journal.
 
 ## Recognize disposable output
 
@@ -1004,13 +1039,18 @@ directory before starting anything. It reads Cargo configuration from
 working directory, then applies command-line, environment, and workspace
 defaults. A `--config` it cannot read or decide, an unresolvable workspace, or
 an unavailable registry refuses the workload before it touches the tree.
-`--print-units` shows the resolved units without running anything.
+`--print-units` shows the resolved units without running anything. It writes
+each path's own bytes, one per line, so that a script gets the real path; a
+name holding a newline cannot be told apart in that format. The launcher's
+messages show such names with backslash escapes.
 
 Once the leases are held, the launcher replaces itself with the workload. The
 process a caller started is then the workload: a signal sent to it stops the
 build, death by signal is reported as such, and the exit status, terminal, and
-open descriptors are the ones the workload would have had if started directly.
-An executable that cannot be found or run is reported as 127 or 126.
+open descriptors are the ones the workload would have had if started directly,
+except that a missing standard input, output, or error is `/dev/null`, so that
+a lease lock never takes its number. An executable that cannot be found or run
+is reported as 127 or 126.
 
 The default waits for a cleaner's exclusive lease. `--no-wait` refuses instead.
 Both behaviours are deliberate: a managed builder must not touch the tree until
@@ -1156,6 +1196,10 @@ The reason is cut to 200 printable ASCII characters. The line holds no command
 line, but a reason can quote a configured path or alias name. The launcher
 creates the file and its directory, and does not rotate it. If it cannot write
 the line in full, it says so and runs the workload anyway.
+
+With standard error closed or unwritable, the launcher's messages are dropped,
+and are never sent to standard output. An unleased start still builds, and a
+refusal still exits 2.
 
 A held tree is not a reason to run unleased. The launcher still waits for a
 cleaner, including one whose registry it cannot otherwise use, and with
@@ -1435,3 +1479,34 @@ If interrupted, the command tries to warn about the outcomes recorded on that
 filesystem after releasing the guards. The totals can omit work in flight. An
 abrupt kill may leave no warning. Inspect the tree and run a normal Cargo build
 before relying on any affected outputs.
+
+## Trial supervised leases
+
+The experimental `rust-cleanup-lease --lease-handoff v1 -- ADAPTER ...`
+requires a directly invoked adapter and supervisor verified together against
+[the conditional agreement](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody).
+Use only in isolated tests with a verified pin, a known output tree and
+contained uncached work. Never pass this option to Cargo, a legacy adapter, a
+shell or a shared cache. The launcher cannot identify an incompatible
+executable. Unsupported nesting and unleased fallback are refused.
+
+Upgrade cleaners first so all participants respect pending links. Install the
+matching supervisor and adapter before enabling the option. To roll back, stop
+new launches, drain every writer and verify no pending links remain before
+restoring legacy cleaners. A crash can strand a `.pending` link. Keep cleanup
+blocked even if the kernel lock is released. Wait until an operator verifies
+all associated scopes and writers have ended. Remove only the reviewed pending
+link, never its lock. Legacy process-lifetime leases remain the default for
+participating processes.
+
+An unrecognized scope population record keeps custody and pending links in
+place until the original scope reports verified emptiness. The custodian
+attempts one `scope-unknown` diagnostic per wait. Diagnostic transport failure
+leaves custody intact.
+
+A `lease-custody-pending` protection reason means that persistent custody links
+prevent reclamation. It can describe an active custodian or a link left after
+custodian loss. Inspect the private lease registry for `.pending` links. Match
+each link's inode to its `.lock` entry. Verify that every writer has exited and
+that no custodian still owns that invocation before removing only the reviewed
+pending links. Never remove the lock files or registry marker.

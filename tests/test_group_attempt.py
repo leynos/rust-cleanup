@@ -172,7 +172,8 @@ LISTING_STOPS = dict.fromkeys(Reason, Stops.NOTHING) | {
     Reason.MEMBER_OTHER_DEVICE: Stops.PROFILE,
 }
 PLACED = """
-active-build lease-held lease-unknown whole-target-in-unit batch-group-cap
+active-build lease-held lease-custody-pending lease-unknown
+whole-target-in-unit batch-group-cap
 recovery-watermark usage-unavailable
 batch-hold-time cancelled guard-busy guard-lock-missing guard-lock-unlisted
 guard-unknown guard-filesystem-unsupported atime-disabled atime-mount-unmatched

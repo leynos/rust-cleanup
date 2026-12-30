@@ -348,6 +348,15 @@ profile in force, Hypothesis's `ci` profile included, and an explicit
 `--hypothesis-profile` replaces the profile, deadline and all. pytest's time
 limit, in `pyproject.toml` or a test's `timeout` mark, stops a hung test.
 
+No test may depend on how full the machine's filesystem is, or on which
+processes are running on it, unless that is its subject. A test that sweeps in
+process supplies `usage_getter` and, where the result depends on it,
+`active_build_detector` to `cli.main`. These keyword arguments feed the existing
+`CleanupRun` ports for one invocation. Neither has a command-line or
+configuration equivalent. A test that asserts what a run of the command does
+starts it through `tests/fixed_host.py`, which gives the child both before it
+calls the command's entry point.
+
 ## Command-line parser
 
 `rust_cleanup/cli_arguments.py` owns the grammar of `rust-cleanup` and nothing
@@ -575,8 +584,16 @@ Tests script the ports instead of patching module attributes.
   `RefusalClass` values, the bounded `refusal=<class>` line, the `--refusal-fd`
   argument check, and the lease-file collision check. `lease_workload.py` execs
   the workload and maps a start failure to its shell-style status.
-  `atomic_publish.py` owns the temporary-write and exclusive-link helpers
-  shared by the marker and sidecar writers.
+  `lease_streams.py` owns the launcher's standard streams: it gives a missing
+  descriptor 0, 1, or 2 to the null device, keeps the three open across the
+  exec, writes diagnostics, and writes the `--print-units` bytes. `main` fills
+  the missing descriptors before it opens anything, because the next open takes
+  the lowest free number, and a lease lock opened as standard error would be
+  written into and released by the workload. `lease_refusal.py` and
+  `lease_workload.py` write through `lease_streams.write_diagnostic`, and
+  `lease_streams.py` depends on `render.py`. `atomic_publish.py` owns the
+  temporary-write and exclusive-link helpers shared by the marker and sidecar
+  writers.
 - `MountCheck` (`reclaim.py`) answers whether anything is mounted at or below a
   directory, returning `None` only when the answer is a definite no.
   `mount_table.py` is the strict parser of `mountinfo` bytes and performs no
@@ -646,8 +663,10 @@ Tests script the ports instead of patching module attributes.
   it for output that a script reads as a path, since the escapes are not
   reversible, nor for a path that is opened, compared or stored. A backslash in
   the text is left alone, for the reason in design section 7.3.
-  `observability.py` and `trust_output.py` depend on `render.py` for this.
-  `rust-cleanup-lease` does not use it yet.
+  `observability.py` and `trust_output.py` depend on `render.py` for this. The
+  messages of `rust-cleanup-lease` use it, through
+  `lease_streams.write_diagnostic`; `--print-units` does not, because scripts
+  read it, and writes each path's own bytes.
 - `private_directory.py` is the shared owner-only (`0o700`) rule for the
   registry, receipts, and any new per-user state directory. It refuses a
   symlinked directory before changing its mode, and refuses an ancestor another
@@ -1000,7 +1019,10 @@ cmd-mox; the witnesses run the real tools.
   the share under build script run units. That report is in
   `tests/baseline_share.py`; the record and its commit are handled in
   `tests/baseline_record.py`, and the child's refusals in
-  `tests/baseline_admission.py`.
+  `tests/baseline_admission.py`. Keep generated layout builders private to
+  their property tests. The share fixture records written sizes and visible
+  markers. The removal fixture derives owned directories from the generated
+  paths. Both must obtain expected answers independently of the measured code.
 - `uv run --group dev python tests/preview_baseline.py` measures a dry run with
   the artefact preview and appends to the record's `previews`; it is not part of
   `make baseline`, and, like it, refuses to run while `rust_cleanup/` or
@@ -1096,6 +1118,29 @@ scan before anything is deleted or persisted. Keep the abandonment test in
 `tests/test_observability_sweep.py` and the CLI refusal test in
 `tests/test_cli_rendering.py` passing whenever this boundary changes.
 
+Use `root_coverage.selected` and `root_coverage.refused` to project the typed
+selection evidence into the same bounded counts for both output formats. These
+pure functions share the classification of skipped roots and explicit errors.
+No existing selection helper handled both. Keep this projection independent of
+lock acquisition, traversal and output. Report only the first explicit error
+and withhold the remaining arguments. The `_dispatch` boundary catches both
+initial validation and a subsequent selection error. Trust-output validation
+keeps its own error path. The `origin` token stays out of metric labels.
+
+Only discovery can establish whether a walk occurred. Count successful and
+failed walks in `sweep_discovery.scan_roots` using the existing per-root
+inspection and holding evidence. A holding directory selected as a root
+contributes to neither count. Send those same counts through `discovery` and
+`CleanupOutcome` even after a failed scan. Avoid inferring completed walks from
+selection totals or scanning again.
+
+Run `.venv/bin/pytest tests/test_root_coverage.py` after `make build`. The
+development group includes pytest-bdd so the feature scenarios exercise the
+real CLI with an isolated home. Its step decorators evaluate annotations at
+runtime, so Ruff treats them accordingly. Vulture recognizes only the fully
+qualified step decorators as runtime entry points to avoid masking unrelated
+functions such as Hypothesis properties using `@given`.
+
 ## Build-tree leases
 
 The lease protocol is documented in
@@ -1107,6 +1152,9 @@ Keep the following boundaries when changing it:
 
 - `lease_identity.reclaim_unit` is the single normalization shared by the
   build and cleanup sides. Do not add a second path identity rule.
+- `lease_batch` acquires the launcher's ordered shared leases. It checks each
+  descriptor against the refusal marker while open and unwinds a partial batch
+  in reverse order. Cleanup takes exclusive leases through the registry.
 - `lease_registry` owns descriptor lifetime. Never unlink or rotate a lock
   file, and never unlock a shared open file description explicitly while
   another legitimate holder may use it. `lease_marker` publishes the version
@@ -1283,3 +1331,159 @@ a cold cache; an older uv needs that warm-up before the first `make` run.
 [^1]: [Issue 57: remove or repair `find_target_dirs`][issue-57]
 
 [issue-57]: https://github.com/leynos/rust-cleanup/issues/57
+
+## Supervised lease integration
+
+Run `uv run pytest tests/test_lease_custody.py` to exercise the kernel lock,
+link fence and control channel. The test substitutes a scope events file for
+the system manager. Joint qualification also needs the real Buildlimits adapter
+and a private user-manager scope. Compare a leased tree with an unrelated tree,
+cancel each participant, and check exclusive acquisition before and after
+verified completion. Detached work must be refused.
+
+The launcher sends one `BUILD_RESOURCE_LEASE_FDS=v1:7,9` offer and a
+`BUILD_RESOURCE_LEASE_CONTROL=v1:10` Unix sequenced-packet endpoint. Numbers in
+this example are illustrative. Legacy and neutral offers cannot coexist. Keep
+protocol translation inside `custody_protocol` and registry validation in the
+existing lease acquisition path.
+
+### Custody implementation boundaries
+
+The ratified contained, uncached v1 path separates offer compatibility in
+`custody_policy.py` from environment and packet translation in
+`custody_protocol.py`. The launcher composes an offer before replacing itself.
+`lease_custody.py` owns process supervision. `custody_scope.py` validates and
+polls the original events handle, and `custody_fences.py` creates persistent
+links before the `armed` acknowledgement. `custody_environment.py` supplies
+kernel operations for deterministic tests. `custody_process.py` groups the
+injectable fork, session, descriptor-discovery and diagnostic operations used
+by the supervisor.
+
+The supervisor owns placement and launch gating. The custodian owns registry
+locks and fences. An uncertain read or failed acknowledgement never authorizes
+launch. A populated scope retains custody. An empty scope allows removal of
+only that invocation's links. The cleaner reports `lease-custody-pending` for
+linked locks, including links surviving custodian loss. Operators must verify
+writer exit before removing reviewed `.pending` links.
+
+The ordinary custody suite injects cgroup reads through `CustodyEnvironment`.
+It uses real sockets, registry locks and link fences. It also tests rejection
+of ordinary files through the real scope validator. The real cgroup and adapter
+trials require the companion Buildlimits systemd harness and must be repeated
+at the pinned revisions before integration. `CustodyProcess` supplies fork,
+session creation, inherited descriptor inspection and diagnostics. Kernel
+failures preserve the fence and emit bounded syslog categories without paths or
+descriptor numbers.
+
+`lease_handoff.prepare_strict_descriptors` prepares one inheritable descriptor
+per device and inode. Other aliases become close-on-exec. Acquisition may
+publish a synced advisory sidecar before taking a lock. Its failure callback
+describes publication failure while lock safety remains independent. Inspection
+creates no registry, lock, marker or sidecar.
+
+To repeat the installed launcher contract, run `make build` in both checkouts
+with matching Python versions. From the rust-cleanup checkout, point
+`BUILDLIMITS_CONTRACT_ROOT` at the verified companion checkout. Include the
+local virtual environment's packages so pytest can load the CmdMox plugin. Use
+only an isolated user manager test context.
+
+```bash
+export BUILD_LIMITS_HOST_ACCEPTANCE=1
+packages=$(.venv/bin/python -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+export PYTHONPATH="$PWD:$PWD/tests:$packages"
+"$BUILDLIMITS_CONTRACT_ROOT/.venv/bin/python" -m pytest tests/test_lease_companion_systemd.py
+```
+
+The fixture creates disposable units and a local pool. Reuse the two marked
+workspaces from `test_lease_workflow` so both controls share one old activity
+timestamp. The contained writer edits an existing `target/build.o` in place,
+restores its old modification time and waits at a barrier. An upgraded cleaner
+sweeps the pair with the real registry and ordinary deletion. The workflow's
+inactive process and Cargo lock probes isolate custody as the protection under
+test. The control target must disappear. The other must receive a
+`lease-custody-pending` decision, and the writer must reopen its original file
+with unchanged device, inode and payload after release.
+
+Check physical exclusion on the pending links and query the registry
+separately. After killing only the verified fixture custodian and supervisor,
+the physical locks become available while the upgraded registry still returns
+`FENCED`. In that case, retain the original scope events descriptor, match it
+to the custodian's handle before signalling and wait for both writer exit
+through its process descriptor and verified scope emptiness. Check each private
+pending link against the original inode and its lock before removing only those
+links. On normal completion the custodian retires them. In both cases require a
+second sweep to reclaim the formerly protected target.
+
+On 28 December 2026 on ibara, the installed launcher and cleaner had runtime
+tree `4a80ee5ff0c405af04a5b354385e88da43bb3a95`, identical to producer
+`5591bd3aec3970001877e83fd81cdf458f140aae`. The Buildlimits adapter was
+`41cce933ff2d6cf107541a4a6d93c86009a7f78a`. Both matched cases passed under
+CPython 3.15.2. Each sweep first scanned two targets and removed one. After
+recovery it scanned and removed one. Both successful runs left no pending
+links, test runtime or private work directory. The user manager showed no
+remaining test units. Replacing the writer with the earlier project-only
+barrier failed both payload checks. A dry sweep reported the planned deletion
+but failed both checks for actual control removal.
+
+The companion's separate `tests/test_lease_custody_systemd.py` run at those
+pins passed its revision control and four scope cases against a clean checkout
+of the launcher. The matched cleaner trials cover a contained uncached writer.
+They give no assurance for independently detached work, a shared cache or a
+legacy cleaner after both lock holders die.
+
+Strict execution calls `prepare_strict_descriptors`. Legacy execution calls
+`prepare_inherited_descriptors`. Both names identify changes to descriptor
+inheritability. The public `strict_descriptors` and `inherited_descriptors`
+names remain compatibility entry points and perform the same preparation. The
+preparation callables bind a positional-only policy, so a caller cannot
+override the selected mode through a keyword argument. `start_custodian`
+validates once and reports a `CustodianStart` endpoint or bounded failure.
+Protocol constants and envelope translation belong to `custody_protocol`.
+`lease_batch.acquire_all` returns an `Acquisition` with one stored
+`AcquisitionOutcome` for success and refusal. Its legacy `status` and
+three-value unpacking view derive from that outcome without storing a second
+collision flag. `lease_batch.release_all` releases held leases in reverse
+acquisition order, including partial batches unwound after refusal.
+
+`DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
+operations extend that port with persistence and waiting. Tests use the shared
+`fault_support.fail_with_os_error` injector for operating-system failures. The
+`custody_support` pytest plugin shares the isolated custody target and records
+forked child PIDs for packet and lifecycle tests. Each caller retains
+responsibility for observing completion and reaping its recorded children.
+
+A custodian reports nonzero child status when setup or arm fails. Successful
+scope completion exits zero. The control socket still gates execution through
+its existing acknowledgement. Descriptor preparation restores prior inheritance
+flags after a later preparation failure, and the launcher refuses the workload.
+The custodian records bounded offer acceptance and preparation cleanup
+outcomes. Failed cleanup leaves its remaining pending links visible to the
+cleaner's `lease-custody-pending` protection reason.
+
+`lease_preflight.inspect_preflight` returns a read-only refusal decision.
+`lease_launcher.main` owns marker reporting and accepts an explicit environment
+and custodian-start command for embedded callers and tests. The execution
+record carries that command into the strict path. `_run_strict` and
+`_run_legacy` own their separate startup responsibilities. Unknown scope state
+continues to retain custody until emptiness can be established.
+
+`lease_inspection.is_link_fenced` implements the shared `st_nlink > 1`
+interlock. Custody population observations distinguish `UNKNOWN`, `POPULATED`
+and `EMPTY`. Unknown records preserve custody and pending links until the
+original scope reports verified emptiness. The custodian attempts one bounded
+`scope-unknown` diagnostic per wait, and diagnostic transport failure does not
+end that wait.
+
+For an already validated original `cgroup.events` descriptor, `ENODEV` means
+that its cgroup has been removed. The classification follows Linux v6.12's
+[kernfs read iteration](https://github.com/torvalds/linux/blob/v6.12/fs/kernfs/file.c#L146),
+which returns `ENODEV` when the original node cannot acquire an active
+reference. The
+[cgroup events callback](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L3666)
+returns the population without another error path. Before
+[removing the node](https://github.com/torvalds/linux/blob/v6.12/kernel/cgroup/cgroup.c#L5965),
+the kernel rejects populated cgroups and live children, then marks the group
+offline to prevent later migration. This chain establishes emptiness for the
+original handle even if the scope pathname is reused. Injected custody adapters
+must preserve that errno meaning. Other read errors propagate without removing
+pending links. Boundary tests cover `ENODEV`, `EIO`, `EBADF` and `EACCES`.

@@ -11,6 +11,10 @@ descriptors are refused, and an unrepresentable number is ignored rather than
 aborting the launcher.
 """
 
+import contextlib
+import enum
+import functools
+import itertools
 import os
 import stat
 import typing as typ
@@ -26,29 +30,105 @@ LEASE_FDS_VARIABLE = "RUST_CLEANUP_LEASE_FDS"
 # Named so the call site reads as a policy choice rather than a bare flag: the
 # workload's children must inherit the lease descriptor.
 _INHERITABLE = True
+_CLOSE_ON_EXEC = False
 
 # Standard streams are never lease descriptors, and the workload already owns
 # them.
 _FIRST_LEASE_DESCRIPTOR = 3
 
 
-def inherited_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
-    """Make every lease descriptor inheritable and return its number.
+class _InheritancePolicy(enum.Enum):
+    """The descriptor inheritance policy bound by each public command."""
+
+    STRICT = enum.auto()
+    LEGACY = enum.auto()
+
+
+def _inherit_selected(
+    policy: _InheritancePolicy, /, leases: cabc.Sequence[Lease]
+) -> tuple[int, ...] | None:
+    """Select descriptors for workload inheritance.
+
+    Strict offers pass one open description per file identity. Leave aliases
+    owned by their original leases but close them at exec. Legacy workloads
+    continue to inherit the entire batch.
 
     Returns
     -------
     tuple[int, ...] | None
         The descriptor numbers, or ``None`` when the hand-off failed.
     """
+    original: dict[int, bool] = {}
+    seen: set[tuple[int, int]] = set()
     descriptors: list[int] = []
-    for lease in leases:
-        for descriptor in lease.descriptors:
-            try:
-                os.set_inheritable(descriptor, _INHERITABLE)
-            except OSError:
-                return None
-            descriptors.append(descriptor)
+    batches = (lease.descriptors for lease in leases)
+    for descriptor in itertools.chain.from_iterable(batches):
+        try:
+            if _prepare_descriptor(
+                descriptor, original, seen, strict=policy is _InheritancePolicy.STRICT
+            ):
+                descriptors.append(descriptor)
+        except OSError:
+            _restore_inheritance(original)
+            return None
     return tuple(descriptors)
+
+
+# Bind the positional-only policy so callers cannot change modes by keyword.
+prepare_strict_descriptors = functools.partial(
+    _inherit_selected, _InheritancePolicy.STRICT
+)
+prepare_strict_descriptors.__doc__ = """Prepare one right per strict identity.
+
+Return the prepared descriptor numbers, or None after rolling back a failure.
+"""
+prepare_inherited_descriptors = functools.partial(
+    _inherit_selected, _InheritancePolicy.LEGACY
+)
+prepare_inherited_descriptors.__doc__ = """Make every legacy lease right inheritable.
+
+Return the prepared descriptor numbers, or None after rolling back a failure.
+"""
+
+# Preserve the exposed names for callers while new code names the side effect.
+strict_descriptors = prepare_strict_descriptors
+inherited_descriptors = prepare_inherited_descriptors
+
+
+def _prepare_descriptor(
+    descriptor: int,
+    original: dict[int, bool],
+    seen: set[tuple[int, int]],
+    *,
+    strict: bool,
+) -> bool:
+    """Record rollback state and prepare one inheritance decision.
+
+    Returns
+    -------
+    bool
+        Whether this descriptor belongs in the offer.
+
+    Descriptor query and flag errors propagate to the batch rollback boundary.
+    """
+    if descriptor not in original:
+        original[descriptor] = os.get_inheritable(descriptor)
+    if strict:
+        info = os.fstat(descriptor)
+        identity = (info.st_dev, info.st_ino)
+        if identity in seen:
+            os.set_inheritable(descriptor, _CLOSE_ON_EXEC)
+            return False
+        seen.add(identity)
+    os.set_inheritable(descriptor, _INHERITABLE)
+    return True
+
+
+def _restore_inheritance(original: cabc.Mapping[int, bool]) -> None:
+    """Restore prior flags on every descriptor that preparation inspected."""
+    for descriptor, inheritable in original.items():
+        with contextlib.suppress(OSError):
+            os.set_inheritable(descriptor, inheritable)
 
 
 def inherit_descriptors(descriptors: cabc.Iterable[int]) -> bool:

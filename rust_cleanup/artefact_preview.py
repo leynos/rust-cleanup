@@ -15,7 +15,7 @@ import dataclasses
 import itertools
 import typing as typ
 
-from rust_cleanup import filesystem, plans, pressure, reclaim
+from rust_cleanup import diagnostics, filesystem, plans, pressure, reclaim
 from rust_cleanup.activity import inventory_target
 from rust_cleanup.artefact_collect import ArtefactCollector
 from rust_cleanup.artefact_contracts import GroupDisposition, TargetInventory
@@ -28,13 +28,6 @@ from rust_cleanup.artefact_selection import (
 )
 from rust_cleanup.artefact_vocabulary import PreservationReason
 from rust_cleanup.atime_mounts import MountClassifier
-from rust_cleanup.diagnostics import (
-    PROTECT_ACTIVE_BUILD,
-    PROTECT_CARGO_LOCK,
-    PROTECT_LEASE_HELD,
-    PROTECT_LEASE_UNKNOWN,
-    PROTECT_UNKNOWN_ACTIVITY,
-)
 from rust_cleanup.lease_identity import LeaseIdentityError, reclaim_unit
 from rust_cleanup.planning import CandidateSnapshot, Planner, record_verdicts
 
@@ -47,12 +40,13 @@ if typ.TYPE_CHECKING:
 # What a candidate's verdict says of its whole unit, strongest first.
 _UNIT_STATES = {
     None: PreservationReason.WHOLE_TARGET_IN_UNIT,
-    PROTECT_LEASE_HELD: PreservationReason.LEASE_HELD,
-    PROTECT_LEASE_UNKNOWN: PreservationReason.LEASE_UNKNOWN,
-    PROTECT_ACTIVE_BUILD: PreservationReason.ACTIVE_BUILD,
-    PROTECT_CARGO_LOCK: PreservationReason.ACTIVE_BUILD,
+    diagnostics.PROTECT_LEASE_HELD: PreservationReason.LEASE_HELD,
+    diagnostics.PROTECT_LEASE_CUSTODY_PENDING: PreservationReason.LEASE_CUSTODY_PENDING,
+    diagnostics.PROTECT_LEASE_UNKNOWN: PreservationReason.LEASE_UNKNOWN,
+    diagnostics.PROTECT_ACTIVE_BUILD: PreservationReason.ACTIVE_BUILD,
+    diagnostics.PROTECT_CARGO_LOCK: PreservationReason.ACTIVE_BUILD,
     # Unknown activity is judged before builds, so it may hide one.
-    PROTECT_UNKNOWN_ACTIVITY: PreservationReason.INVENTORY_UNAVAILABLE,
+    diagnostics.PROTECT_UNKNOWN_ACTIVITY: PreservationReason.INVENTORY_UNAVAILABLE,
 }
 
 

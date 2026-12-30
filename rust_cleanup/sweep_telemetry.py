@@ -1,14 +1,7 @@
-"""Recorded steps of one cleanup sweep.
+"""Record sweep boundaries for scanning roots, loading and saving state.
 
-Each step of a sweep that an operator can observe - loading and saving
-persisted modes, scanning the roots, and abandoning an incomplete scan - emits
-one start and one finish event and nothing else. Keeping those recordings
-together, over one :class:`SweepTrace`, leaves :mod:`rust_cleanup.sweep` to
-sequence discovery, planning, and reclamation without also carrying the shape
-of every telemetry span.
-
-Nothing here deletes, plans, or decides: an abandoned sweep is a value this
-module returns, and the caller stops.
+Each step emits a start and finish event. The caller decides when to stop
+after an incomplete scan.
 """
 
 import dataclasses
@@ -341,6 +334,8 @@ def scan_every_root(
         outcome="complete" if combined.complete else "incomplete",
         scanned=len(combined.targets),
         failed=combined.failures,
+        failed_roots=combined.failed_roots,
+        scanned_roots=combined.scanned_roots,
         omitted=len(combined.omissions),
         roots=len(roots),
         duration_ms=span.close(),
@@ -379,6 +374,8 @@ def abandon_sweep(
         unresolved_pressure=True,
         filesystems=(),
         discovery_failed=True,
+        failed_roots=scan.failed_roots,
+        scanned_roots=scan.scanned_roots,
         roots=tuple(roots),
         omissions=scan.omissions,
     )

@@ -1,11 +1,4 @@
-"""Bounded, secret-safe telemetry records for rust-cleanup sweeps.
-
-Records are single-line JSON documents with a fixed vocabulary, so journal
-output can be aggregated without leaking target paths, mount points, user
-names, command lines, environment values, or configuration contents. A field
-whose name or value falls outside that vocabulary is dropped with a warning
-rather than written.
-"""
+"""Bounded JSON telemetry drops and warns on fields outside its vocabulary."""
 
 import json
 import logging
@@ -14,7 +7,11 @@ import secrets
 import sys
 import typing as typ
 
-from rust_cleanup.diagnostics import PROTECT_LEASE_HELD, PROTECT_LEASE_UNKNOWN
+from rust_cleanup.diagnostics import (
+    PROTECT_LEASE_CUSTODY_PENDING,
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
+)
 from rust_cleanup.render import LineFormatter
 
 if typ.TYPE_CHECKING:
@@ -29,6 +26,7 @@ _DIAGNOSTICS_LOGGER = logging.getLogger(f"{_LIVE_LOGGER_NAME}.diagnostics")
 
 OPERATIONS = frozenset({
     "invocation",
+    "root_selection",
     "sweep",
     "discovery",
     "lock",
@@ -68,6 +66,7 @@ COUNTER_FIELDS = frozenset({
     "protected_active_build",
     "protected_changed",
     "protected_lease_held",
+    "protected_lease_custody_pending",
     "protected_lease_unknown",
     "protected_path_replaced",
     "duration_ms",
@@ -82,6 +81,13 @@ COUNTER_FIELDS = frozenset({
     "unidentified",
     "omitted",
     "roots",
+    "requested_roots",
+    "withheld_roots",
+    "absent_roots",
+    "invalid_roots",
+    "deduplicated_roots",
+    "scanned_roots",
+    "failed_roots",
     "uncertain_inspections",
     "retried_processes",
     "retry_rounds",
@@ -96,11 +102,23 @@ COUNTER_FIELDS = frozenset({
     "completed_member_paths",
     "affected_retained_targets",
 })
-TOKEN_FIELDS = frozenset({"operation", "lifecycle", "outcome", "correlation", "mode"})
+TOKEN_FIELDS = frozenset({
+    "operation",
+    "lifecycle",
+    "outcome",
+    "correlation",
+    "mode",
+    "origin",
+})
 BOOLEAN_FIELDS = frozenset({"dry_run"})
 FIELDS = COUNTER_FIELDS | TOKEN_FIELDS | BOOLEAN_FIELDS
 _TOKEN = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
 _MAX_COUNTER = 10**12
+_VOCABULARIES = {
+    "mode": MODES,
+    "origin": frozenset({"builtin", "config", "cli"}),
+    "outcome": OUTCOMES,
+}
 
 
 def new_correlation() -> str:
@@ -121,13 +139,7 @@ class EventSink(typ.Protocol):
     """Destination for one bounded telemetry record."""
 
     def emit(self, record: cabc.Mapping[str, object]) -> None:
-        """Write one already-bounded record.
-
-        Parameters
-        ----------
-        record : cabc.Mapping[str, object]
-            Record already validated against the telemetry vocabulary.
-        """
+        """Write one record already validated against the telemetry vocabulary."""
 
 
 class EventPort(typ.Protocol):
@@ -204,13 +216,7 @@ class FanoutEventSink:
         return self._sinks
 
     def emit(self, record: cabc.Mapping[str, object]) -> None:
-        """Hand one bounded record to each sink in order.
-
-        Parameters
-        ----------
-        record : collections.abc.Mapping[str, object]
-            Record already validated against the telemetry vocabulary.
-        """
+        """Hand one bounded record to each sink in order."""
         for sink in self._sinks:
             sink.emit(record)
 
@@ -255,10 +261,9 @@ def _bounded_text(name: str, value: object) -> tuple[bool, object]:
     """
     if not isinstance(value, str):
         return _rejected("dropping non-text telemetry field %s", name)
-    if name == "outcome" and value not in OUTCOMES:
-        return _rejected("dropping telemetry outcome %s outside the vocabulary", name)
-    if name == "mode" and value not in MODES:
-        return _rejected("dropping telemetry mode %s outside the vocabulary", name)
+    vocabulary = _VOCABULARIES.get(name)
+    if vocabulary is not None and value not in vocabulary:
+        return _rejected("dropping telemetry %s outside the vocabulary", name)
     if _TOKEN.fullmatch(value):
         return True, value
     return _rejected("dropping unbounded telemetry field %s", name)
@@ -331,11 +336,8 @@ class EventEmitter:
 def emit_diagnostics(diagnostics: FilesystemDiagnostics, *, dry_run: bool) -> None:
     """Log per-filesystem policy selection and reclamation outcome.
 
-    The record is the operator-facing counterpart to the bounded telemetry
-    events: it names the mount and the policy in force, including how many
-    targets were preserved because their activity could not be established.
-    Reporting lives here rather than beside the records it renders, so the
-    query path never writes a log record of its own.
+    Keep operator logs separate from the bounded events. Here a mount
+    can be named when a target's activity could not be established.
 
     Parameters
     ----------
@@ -360,7 +362,8 @@ def emit_diagnostics(diagnostics: FilesystemDiagnostics, *, dry_run: bool) -> No
     _DIAGNOSTICS_LOGGER.info(
         "rust-cleanup filesystem=%s usage=%.2f%%->%.2f%% previous=%s mode=%s "
         "cutoff=%ss scanned=%d protected=%d unknown-activity=%d eligible=%d "
-        "%s=%d failed=%d lease-held=%d lease-unknown=%d exit-watermark=%s",
+        "%s=%d failed=%d lease-held=%d lease-custody-pending=%d "
+        "lease-unknown=%d exit-watermark=%s",
         mount,
         diagnostics.usage_before,
         diagnostics.usage_after,
@@ -375,6 +378,7 @@ def emit_diagnostics(diagnostics: FilesystemDiagnostics, *, dry_run: bool) -> No
         diagnostics.deleted,
         diagnostics.failed,
         diagnostics.protection_reasons.get(PROTECT_LEASE_HELD, 0),
+        diagnostics.protection_reasons.get(PROTECT_LEASE_CUSTODY_PENDING, 0),
         diagnostics.protection_reasons.get(PROTECT_LEASE_UNKNOWN, 0),
         exit_status,
     )
@@ -383,14 +387,8 @@ def emit_diagnostics(diagnostics: FilesystemDiagnostics, *, dry_run: bool) -> No
 def configure_logging(stream: typ.IO[str] | None = None) -> None:
     """Route ``rust_cleanup`` records to stderr at INFO for command-line runs.
 
-    Replaces any handlers already attached to the package logger so repeated
-    invocations cannot duplicate output and always target the current stream.
-
-    Parameters
-    ----------
-    stream : typing.IO[str] | None
-        Destination for human diagnostics and telemetry records. Defaults to
-        :data:`sys.stderr`.
+    Replacing the handlers avoids duplicate output on later invocations.
+    For example, passing a stream redirects both diagnostics and telemetry.
     """
     logger = logging.getLogger(_LIVE_LOGGER_NAME)
     handler = logging.StreamHandler(stream or sys.stderr)

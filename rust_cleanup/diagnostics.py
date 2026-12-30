@@ -59,7 +59,8 @@ class ProtectedTarget:
     reason : str
         One of ``active-build``, ``cargo-lock``, ``unknown-activity``,
         ``revalidation-changed``, ``recent-activity``, ``evidence-lost``,
-        ``usage-unavailable``, ``lease-held``, ``lease-unknown``,
+        ``usage-unavailable``, ``lease-held``, ``lease-custody-pending``,
+        ``lease-unknown``,
         ``path-replaced``, ``mount-point``, or ``mount-unknown``.
     """
 
@@ -205,7 +206,11 @@ class CleanupOutcome:
     discovery_failed : bool
         Whether an incomplete directory scan ended the sweep before it acted.
     roots : tuple[pathlib.Path, ...]
-        Effective scan roots this sweep walked.
+        Effective scan roots selected for this sweep.
+    scanned_roots : int
+        Completed root walks, excluding holding directories left unentered.
+    failed_roots : int
+        How many root walks had at least one failed inspection.
     leftovers : LeftoverReport
         What became of the holding directories of stopped removals.
     artefact_report : ArtefactReport | None
@@ -233,6 +238,8 @@ class CleanupOutcome:
     artefact_report: ArtefactReport | None = dataclasses.field(
         default=None, kw_only=True
     )
+    failed_roots: int = 0
+    scanned_roots: int = 0
 
     @property
     def omitted(self) -> int:
@@ -297,6 +304,7 @@ PROTECT_RECENT = "recent-activity"
 PROTECT_EVIDENCE_LOST = "evidence-lost"
 PROTECT_USAGE_UNAVAILABLE = "usage-unavailable"
 PROTECT_LEASE_HELD = "lease-held"
+PROTECT_LEASE_CUSTODY_PENDING = "lease-custody-pending"
 PROTECT_LEASE_UNKNOWN = "lease-unknown"
 PROTECT_PATH_REPLACED = "path-replaced"
 PROTECT_MOUNT_POINT = "mount-point"

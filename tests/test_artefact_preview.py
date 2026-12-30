@@ -170,10 +170,14 @@ def test_a_target_planned_whole_yields_no_group(tmp_path: Path) -> None:
     ("state", "reason"),
     [
         ({"active_build_detector": _BUSY}, Reason.ACTIVE_BUILD),
+        (
+            {"lease_guard": RefusingLeases(LeaseStatus.FENCED)},
+            Reason.LEASE_CUSTODY_PENDING,
+        ),
         ({"lease_guard": RefusingLeases(LeaseStatus.BUSY)}, Reason.LEASE_HELD),
         ({"lease_guard": RefusingLeases(LeaseStatus.UNKNOWN)}, Reason.LEASE_UNKNOWN),
     ],
-    ids=["build", "held", "unknown"],
+    ids=["build", "pending", "held", "unknown"],
 )
 def test_a_withheld_unit_plans_nothing(
     tmp_path: Path, state: dict[str, object], reason: Reason

@@ -81,6 +81,9 @@ class LeaseStatus(enum.Enum):
         means no holder exists, so the unit is free to acquire.
     BUSY
         Another holder has the lease, so the tree is in use.
+    FENCED
+        A persistent custody link keeps the tree protected after a holder's
+        kernel lock is no longer visible.
     UNKNOWN
         The identity, registry, or kernel lock capability could not be
         established, so the tree must be preserved.
@@ -88,6 +91,7 @@ class LeaseStatus(enum.Enum):
 
     ACQUIRED = enum.auto()
     BUSY = enum.auto()
+    FENCED = enum.auto()
     UNKNOWN = enum.auto()
 
 

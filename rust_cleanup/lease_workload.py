@@ -16,6 +16,11 @@ import signal
 import sys
 import typing as typ
 
+from rust_cleanup.lease_streams import (
+    keep_standard_descriptors_open,
+    write_diagnostic,
+)
+
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
@@ -36,7 +41,9 @@ def start_workload(
     """Become ``command``, returning only when it cannot be started.
 
     Every inheritable descriptor passes to the workload, so the caller must
-    have made non-inheritable any that must stay behind.
+    have made non-inheritable any that must stay behind. Before the exec,
+    any of descriptors 0, 1, and 2 that would close at it is given to the
+    null device in this process.
 
     Parameters
     ----------
@@ -62,6 +69,7 @@ def start_workload(
     >>> start_workload(["no-such-workload"], {"PATH": "/nonexistent"})
     127
     """
+    keep_standard_descriptors_open()
     try:
         return replace_process(command, environment)
     except FileNotFoundError:
@@ -94,7 +102,8 @@ def replace_process(
     environment : collections.abc.Mapping[str, str]
         Environment the workload receives.
     """
-    for stream in (sys.stdout, sys.stderr):
+    # A stream is ``None`` when the process was started without its descriptor.
+    for stream in filter(None, (sys.stdout, sys.stderr)):
         with contextlib.suppress(OSError, ValueError):
             stream.flush()
     previous = [
@@ -108,7 +117,7 @@ def replace_process(
 
 
 def say(message: str) -> None:
-    """Write one launcher diagnostic, ignoring a closed standard error.
+    """Write one launcher diagnostic, losing it rather than failing.
 
     Parameters
     ----------
@@ -119,5 +128,4 @@ def say(message: str) -> None:
     --------
     >>> say("starting")
     """
-    with contextlib.suppress(OSError, ValueError):
-        print(f"{_LAUNCHER_NAME}: {message}", file=sys.stderr)
+    write_diagnostic(f"{_LAUNCHER_NAME}: {message}", sys.stderr)

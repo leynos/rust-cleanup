@@ -41,7 +41,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--print-units",
         action="store_true",
-        help="print the resolved managed units and exit without running",
+        help=(
+            "print the resolved managed units, one per line in the file system's "
+            "own bytes, and exit without running; a name holding a newline "
+            "cannot be told apart"
+        ),
+    )
+    parser.add_argument(
+        "--lease-handoff",
+        choices=("v1",),
+        help="use a directly invoked, verified RFC 0004 adapter only",
     )
     # A marker promises that the workload did not start, which running it
     # unleased would break, so a caller chooses one or the other.

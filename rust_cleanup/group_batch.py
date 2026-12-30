@@ -112,6 +112,8 @@ def _refusal(status: LeaseStatus, lease: TreeLease | None, unit: Path) -> Reason
     PreservationReason | None
         An unbound handle cannot authorize a partial removal.
     """
+    if status is LeaseStatus.FENCED:
+        return Reason.LEASE_CUSTODY_PENDING
     if status is LeaseStatus.BUSY:
         return Reason.LEASE_HELD
     if status is not LeaseStatus.ACQUIRED or getattr(lease, "unit", None) != unit:

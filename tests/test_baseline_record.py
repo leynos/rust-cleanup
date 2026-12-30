@@ -165,7 +165,7 @@ def test_a_failed_write_leaves_the_old_record_whole(
     ],
     ids=["another-commit", "edited"],
 )
-def test_code_that_changed_while_measuring_is_not_recorded(
+def test_a_change_still_present_after_measuring_is_not_recorded(
     case: tuple[dict[str, str], str],
     record: Path,
     monkeypatch: pytest.MonkeyPatch,

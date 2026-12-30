@@ -57,11 +57,12 @@ of an option.
   `cargo_wrapper.py`, `cargo_supervision.py`, `cargo_config.py`,
   `cargo_overrides.py`, `cargo_command.py`, `cargo_workspace.py`,
   `cargo_paths.py`, `cargo_dirs.py`, `lease_policy.py`, `lease_marker.py`,
-  `lease_registry.py`, `lease_inspection.py`, `lease_handle.py`,
-  `lease_sidecar.py`, `private_directory.py`, and `lease_launcher.py` implement
-  process-lifetime build-tree leases and the `rust-cleanup-lease` command;
-  `lease_refusal.py` gives that command its bounded refusal marker for callers
-  that wrap it, and `lease_workload.py` execs the wrapped workload;
+  `lease_registry.py`, `lease_batch.py`, `lease_inspection.py`,
+  `lease_handle.py`, `lease_sidecar.py`, `private_directory.py`, and
+  `lease_launcher.py` implement process-lifetime build-tree leases and the
+  `rust-cleanup-lease` command; `lease_refusal.py` gives that command its
+  bounded refusal marker for callers that wrap it, `lease_workload.py` execs
+  the wrapped workload, and `lease_streams.py` owns its standard streams;
   `lease_arguments.py` parses the command line. When the caller asks to run
   past a refusal, `lease_unleased.py` starts the workload, with
   `lease_lock_targets.py`, `lease_unleased_locks.py` and `lease_journal.py`
@@ -96,6 +97,11 @@ measures a dry run with the artefact preview, and
 `tests/test_preview_baseline.py` checks its workload, child, and record.
 `tests/test_artefact_preview_units.py` holds the preview's settling of reclaim
 units over generated targets in any order.
+`tests/test_baseline_share_properties.py` checks the run-unit share over
+generated targets, and `tests/test_cargo_removal_properties.py` checks that
+removing a unit whole takes that unit and nothing else. `tests/fixed_host.py`
+starts the command in a child that is given the disk's usage and the process
+inspection, for tests that assert what a run does.
 `tests/fixtures/rust-cleanup.timer.j2` is a copy of the upstream Ansible timer
 template for opt-in host acceptance tests. `examples/systemd/` contains
 copyable user service and timer units based on the dev-env-rocky deployment;
@@ -109,3 +115,9 @@ names; see
 
 Import provenance and validation conventions are recorded in the
 [Developers' guide](developers-guide.md#source-import).
+
+The supervised lease path uses `lease_custody.py` for process supervision,
+`custody_protocol.py` for offer translation, `custody_policy.py` for pure
+compatibility decisions, `custody_scope.py` for cgroup validation and
+`custody_fences.py` for durable registry interlocks. Kernel operations are
+provided by `custody_environment.py`.

@@ -14,6 +14,9 @@ if typ.TYPE_CHECKING:
 def _stopped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[Path, Path]:
     """Leave a stopped removal, with the command's own directories below it.
 
+    The sweep is also told that the disk is half full, so that the outcome does
+    not depend on the machine's.
+
     Returns
     -------
     tuple[Path, Path]
@@ -41,7 +44,7 @@ def test_main_names_each_stopped_removal(
     flags = ["--dry-run"] if dry_run else []
     verb = "Would finish" if dry_run else "Finished"
 
-    status = cli.main([*flags, str(root)])
+    status = cli.main([*flags, str(root)], usage_getter=lambda _: 50.0)
 
     assert status == 0, "the run succeeds"
     assert f"{verb} a stopped removal: {holding}\n" in capsys.readouterr().out, verb
@@ -59,7 +62,7 @@ def test_main_reports_a_leftover_it_cannot_delete(
     stuck = holding / "doc"
     stuck.chmod(0)
     try:
-        cli.main([str(root)])
+        cli.main([str(root)], usage_getter=lambda _: 50.0)
     finally:
         stuck.chmod(0o700)
 
