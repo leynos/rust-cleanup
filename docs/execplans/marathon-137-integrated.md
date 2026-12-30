@@ -18,11 +18,13 @@ joining it once. Keep PR136 as the immediate base.
 Selection partitions declarations into effective, duplicate, nested and
 unavailable entries according to the existing source contract. Repeated
 selection of the survivors must be stable. Explicit empty input stays empty. A
-frozen root may lose authority during discovery, never gain a replacement. A
-changed holding path refuses before lease inspection. Otherwise the shared
-lease reason must veto uncertain and pending custody in preview and mutation. A
-different eligible project must still make progress. Never widen approval from
-five explicit fallback locations to the home directory.
+selected root fixes a canonical name. A new ordinary directory at that name
+before discovery remains in scope. Redirection to another name invalidates the
+observations. Replacing an identified candidate invalidates its plan. A changed
+holding path refuses before lease inspection. Otherwise the shared lease reason
+must veto uncertain and pending custody in preview and mutation. A different
+eligible project must still make progress. Never widen approval from five
+explicit fallback locations to the home directory.
 
 ## Milestones
 
@@ -141,3 +143,22 @@ and the mixed test adapter. After narrowing that internal annotation, the
 direct alias, selected-name, final recheck and holding-name controls each
 failed on their respective omission and passed on restoration. Repeat the
 checks on the final PR136 join. The generated inventory contains 117 properties.
+
+### Review 8221842660 and module documentation
+
+The join at 2dd97bf442e167810eb7874d117b74f43a6ef738 incorporates PR136 at
+5d8b1f71 and PR124 at 86e37240. The focused suite passed 85 tests. All four
+omissions failed between passing controls. CodeScene and the seven local gates
+passed with 4,192 tests, 786 skips and eleven snapshots. The 29 publication
+controls and 158 serial cases passed. Setup, call and teardown each recorded
+158 results. The serial receipt SHA-256 is
+`a48753d6d1bff3f21139d82e80b22bcf738e554e70f8eeb664a50abe87bddbba`. The
+installed receipt remains historical.
+
+- [ ] Restore the sweep discovery module boundary described by PR136. Correct
+  the two repeated link claims. Canonical checks govern admission. A pending
+  child lookup may read through a concurrently changed parent. Limit the
+  correction to docstrings. Compare executable statements with 2dd97bf4, test
+  root and custody behaviour, and repeat the seven gates. Carry forward the
+  separate PR124 checks when their source is stable. Keep installed and managed
+  qualification open.
