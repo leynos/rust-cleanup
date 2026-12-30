@@ -18,7 +18,7 @@ import sys
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import render, render_artefacts
+from rust_cleanup import render, render_artefacts, root_coverage
 from rust_cleanup.config import CleanupConfig, ConfigError
 from rust_cleanup.config_loading import default_home, load_config
 from rust_cleanup.errors import CleanupError
@@ -37,7 +37,7 @@ from rust_cleanup.roots import (
     validate_explicit_roots,
 )
 from rust_cleanup.run import CleanupRun
-from rust_cleanup.sweep import cleanup_scan_roots
+from rust_cleanup.sweep import cleanup_selected_roots
 from rust_cleanup.timing import Span
 from rust_cleanup.trust_output import trust_output
 
@@ -45,6 +45,8 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
     from rust_cleanup.cli_arguments import CliArguments
+    from rust_cleanup.filesystem import UsageGetter
+    from rust_cleanup.reclaim import ActiveBuildDetector
 
 UNRESOLVED_PRESSURE_EXIT_STATUS = 3
 
@@ -100,10 +102,11 @@ def _run_cleanup(
                 print("rust-cleanup: another invocation already holds the lock")
                 return 0
             events.emit("lock", "finish", outcome="acquired", correlation=correlation)
-            outcome = cleanup_scan_roots(roots, run)
+            outcome = cleanup_selected_roots(roots, run)
     except (CleanupError, OSError) as error:
         _report_error(error)
         return 1
+    render.render_root_walks(outcome)
     if outcome.discovery_failed:
         print(
             "Error: refusing to clean up; the directory scan was incomplete",
@@ -135,7 +138,7 @@ def _status_outcome(status: int) -> str:
     return "completed" if status == 0 else "failed"
 
 
-def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
+def _dispatch(args: CliArguments, events: EventPort, ports: CleanupRun) -> int:
     """Resolve the effective roots, load configuration, and run one sweep.
 
     Explicit paths are validated before the lock is taken or any configuration
@@ -149,8 +152,44 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
     int
         The command's status for this invocation.
     """
+    correlation = ports.correlation or new_correlation()
     try:
-        explicit = validate_explicit_roots(tuple(Path(path) for path in args.paths))
+        request = _resolve_request(args)
+    except ScanRootError as error:
+        _report_error(error)
+        _report_selection(
+            root_coverage.refused(len(args.paths), error), events, correlation
+        )
+        return 1
+    except CleanupError as error:
+        _report_error(error)
+        return 2
+    if isinstance(request, int):
+        return request
+    config, selection = request
+    _report_selection(root_coverage.selected(selection), events, correlation)
+    render.render_skipped_roots(selection, verbose=args.verbose)
+    run = dataclasses.replace(
+        ports,
+        config=config,
+        dry_run=args.dry_run,
+        prune_groups=bool(args.overrides.artefacts) and not args.dry_run,
+        events=events,
+        correlation=correlation,
+    )
+    return _run_selected(selection, run, events, verbose=args.verbose)
+
+
+def _resolve_request(args: CliArguments) -> tuple[CleanupConfig, RootSelection] | int:
+    """Resolve a sweep request, respecting trust enrolment and validation order.
+
+    Returns
+    -------
+    tuple[CleanupConfig, RootSelection] | int
+        The configuration and scope, or a terminal status such as 2 for bad TOML.
+    """
+    explicit = validate_explicit_roots(tuple(Path(path) for path in args.paths))
+    try:
         trusted = validate_explicit_roots(
             tuple(Path(path) for path in args.trust_output)
         )
@@ -164,17 +203,25 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
     config = _load_cli_config(args.config, loader_values(args.overrides))
     if config is None:
         return 2
-    selection = _select_roots(args, explicit, config)
-    if isinstance(selection, int):
-        return selection
-    run = CleanupRun(
-        config=config,
-        dry_run=args.dry_run,
-        prune_groups=bool(args.overrides.artefacts) and not args.dry_run,
-        events=events,
-        correlation=correlation,
+    return config, select_scan_roots(
+        explicit=explicit, configured=config.scan.roots, home=default_home
     )
-    return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
+
+
+def _run_selected(
+    selection: RootSelection, run: CleanupRun, events: EventPort, *, verbose: bool
+) -> int:
+    """Require a reliable boundary before acquiring the lock.
+
+    Returns
+    -------
+    int
+        The sweep status, or 1 if a root could not be inspected.
+    """
+    if selection.inspection_failed:
+        _report_error("refusing to clean up; a scan root could not be inspected")
+        return 1
+    return _run_cleanup(selection.roots, run, events, verbose=verbose)
 
 
 def _trust_output_or_conflict(args: CliArguments, trusted: tuple[Path, ...]) -> int:
@@ -221,48 +268,53 @@ def _trust_output_conflict(args: CliArguments) -> str | None:
     return None
 
 
-def _select_roots(
-    args: CliArguments, explicit: tuple[Path, ...], config: CleanupConfig
-) -> RootSelection | int:
-    """Select the scan roots or report the status that stops the invocation.
-
-    Selection reads ``[scan].roots`` from the already-loaded configuration. An
-    uninspectable root ends the invocation before the lock is taken or anything
-    is deleted.
-
-    Returns
-    -------
-    RootSelection | int
-        The selected roots, or the status the command must return.
-    """
-    try:
-        selection = select_scan_roots(
-            explicit=explicit,
-            configured=config.scan.roots,
-            home=default_home,
-        )
-    except CleanupError as error:
-        _report_error(error)
-        return 2
-    render.render_skipped_roots(selection, verbose=args.verbose)
-    if selection.inspection_failed:
-        # A root whose status could not be read leaves the scan incomplete;
-        # treating it as merely absent would narrow the sweep without saying so.
-        print(
-            "Error: refusing to clean up; a scan root could not be inspected",
-            file=sys.stderr,
-        )
-        return 1
-    return selection
+def _report_selection(
+    coverage: root_coverage.RootCoverage, events: EventPort, correlation: str
+) -> None:
+    """Report the same evidence through both adapters, even on refusal."""
+    _emit_selection(coverage, events, correlation)
+    render.render_root_selection(coverage)
 
 
-def main(argv: cabc.Sequence[str] | None = None) -> int:
+def _emit_selection(
+    coverage: root_coverage.RootCoverage, events: EventPort, correlation: str
+) -> None:
+    """Emit bounded fields for one selection, for example a rejected argument."""
+    detail = (
+        {"deduplicated_roots": coverage.deduplicated}
+        if coverage.withheld is None
+        else {"withheld_roots": coverage.withheld}
+    )
+    events.emit(
+        "root_selection",
+        "finish",
+        correlation=correlation,
+        origin=coverage.origin.value,
+        outcome="failed" if coverage.failed else "complete",
+        requested_roots=coverage.requested,
+        roots=coverage.effective,
+        absent_roots=coverage.absent,
+        invalid_roots=coverage.invalid,
+        **detail,
+    )
+
+
+def main(
+    argv: cabc.Sequence[str] | None = None,
+    *,
+    usage_getter: UsageGetter | None = None,
+    active_build_detector: ActiveBuildDetector | None = None,
+) -> int:
     """Run the CLI, returning a distinct status for unresolved pressure.
 
     Parameters
     ----------
     argv : cabc.Sequence[str] | None, default=None
         Command-line arguments to parse. ``None`` reads :data:`sys.argv`.
+    usage_getter : UsageGetter | None
+        Optional usage port. For example, a test can supply a half-full disk.
+    active_build_detector : ActiveBuildDetector | None
+        Optional process observations. The installed command inspects the host.
 
     Returns
     -------
@@ -283,7 +335,13 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
     correlation = new_correlation()
     span = Span()
     events.emit("invocation", "start", correlation=correlation)
-    status = _dispatch(args, events, correlation)
+    ports = CleanupRun(
+        events=events,
+        correlation=correlation,
+        usage_getter=usage_getter,
+        active_build_detector=active_build_detector,
+    )
+    status = _dispatch(args, events, ports)
     events.emit(
         "invocation",
         "finish",

@@ -203,7 +203,7 @@ def test_the_command_line_resolves_before_it_takes_the_lock(
     with (
         mock.patch.object(cli, "resolve_endpoint", recording_resolve),
         mock.patch.object(cli, "advisory_lock", recording_lock),
-        mock.patch.object(cli, "cleanup_scan_roots", return_value=outcome),
+        mock.patch.object(cli, "cleanup_selected_roots", return_value=outcome),
     ):
         cli.main(["--config", str(tmp_path / "missing.toml"), str(tmp_path)])
 

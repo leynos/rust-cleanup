@@ -11,6 +11,8 @@ import typing as typ
 
 import pytest
 
+CONVENTIONAL_ROOTS = (".lody/repos", "Projects", "scratch", "worktrees", "work")
+
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path

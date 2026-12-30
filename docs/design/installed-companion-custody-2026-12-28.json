@@ -1,0 +1,664 @@
+{
+  "accepted_case_trees_removed": true,
+  "failures_retained": [
+    "Initial UV quoted-header refusal; test-only verifier repaired in #134.",
+    "Retirement query inherited private XDG routing; reused pinned companion manager_env, original 8-second bound retained.",
+    "Bounds-only retry did not fix the routing error and remains failed.",
+    "Installed invocation lock correctly persisted in external harness runtime; routed only cleaner runtime into the predeclared Case-owned directory."
+  ],
+  "host": "rohga.df12.net",
+  "identity": {
+    "cyclopts": "5.10.0",
+    "dependencies": [
+      [
+        "Pygments",
+        "2.21.1"
+      ],
+      [
+        "attrs",
+        "26.1.0"
+      ],
+      [
+        "cyclopts",
+        "5.10.0"
+      ],
+      [
+        "docstring_parser",
+        "0.18.0"
+      ],
+      [
+        "markdown-it-py",
+        "4.4.0"
+      ],
+      [
+        "mdurl",
+        "0.1.2"
+      ],
+      [
+        "rich",
+        "15.0.0"
+      ],
+      [
+        "rich-rst",
+        "2.2.0"
+      ],
+      [
+        "rust-cleanup",
+        "0.1.0"
+      ]
+    ],
+    "interpreter_sha256": "1747426f232ecbe022fc83eef7e56ccedcb9841c3acea82c43f1f6a013c05027",
+    "isolated": 1,
+    "module": "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/build/installed-acceptance.8GwUmHFH/.venv/lib/python3.14/site-packages/rust_cleanup/__init__.py",
+    "mount_id": 68,
+    "prefix": "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/build/installed-acceptance.8GwUmHFH/.venv",
+    "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+    "scripts": [
+      "04c87087747a1e648fa62ff9fbe88b8e57b55077c7cc2cf79ad3c5cd128f2d37",
+      "9da8e08d58a19dc98f3d025bbf2af41039d133793119c215c5e0dd3bcc1f2d93"
+    ],
+    "source": "240f46dc607822861778f7e5ddaca06b85a73dc2",
+    "tree": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
+    "version": "0.1.0",
+    "wheel_sha256": "21b18c780fa14c64aa2fe2f2f20dbacc6bb1669af3e1356328f2e0e6e72d3c9b"
+  },
+  "lanes": {
+    "checkout": {
+      "cases": [
+        {
+          "elapsed": 2.0699836015701294,
+          "label": "normal",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 1.8877996997907758,
+          "label": "loss",
+          "phase": "case-complete",
+          "teardown": true
+        }
+      ],
+      "completed": [
+        "normal",
+        "loss"
+      ],
+      "observations": [
+        {
+          "cache": "direct",
+          "compilers": "bltcb69d74b-compilers.slice",
+          "parent": "bltcb69d74b.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.8eykmj02/blt-j9njkijs",
+          "slots": 1,
+          "unit": "bltcb69d74b-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/build/installed-acceptance.8GwUmHFH/case-d7rwqt3h/TMPDIR/blt-work-sjuatv28"
+        },
+        {
+          "edge": "normal",
+          "lane": "checkout",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "checkout/normal",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        },
+        {
+          "cache": "direct",
+          "compilers": "blta09d6eee-compilers.slice",
+          "parent": "blta09d6eee.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.9gm5ffc9/blt-evg_m73q",
+          "slots": 1,
+          "unit": "blta09d6eee-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/build/installed-acceptance.8GwUmHFH/case-90tqs2_n/TMPDIR/blt-work-78fa65l2"
+        },
+        {
+          "edge": "loss",
+          "lane": "checkout",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "checkout/loss",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        }
+      ],
+      "pins": {
+        "companion": {
+          "head": "41cce933ff2d6cf107541a4a6d93c86009a7f78a",
+          "python": "3.15.0 (main, Oct 14 2026, 01:05:07) [Clang 23.1.3 ]",
+          "script_sha256": "31477aa5948b532e32d901b33efcafda8d4bc5b94083e1700cd360cea15e5d2b",
+          "source": "<qualification>/buildlimits.worktrees/rust-cleanup-marathon-114/buildlimits/adapter.py"
+        },
+        "helpers": {
+          "custody_checks.py": "75f121e7b2da49e83003da211bd8470acafe6a994f6d940051797ad18751a6f7",
+          "legacy_cases.py": "5bb8da3004630fa07a391f1661092d6006d72f7afbc5fe9cfa0e756318e4c446",
+          "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+          "scope_worker.py": "3527d2ba41b6d578c7110ca9ce3c41c0721d4d96b51abc6d583c3100c03f0425"
+        },
+        "legacy": {
+          "head": "add5c19d501f902a39c472069bdd6525b6c164be",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "c6586b01b6ec1b54b3e9d08275dc691066233eb632bc821f7844342c648a99ac",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-103-repair/rust_cleanup/lease_launcher.py"
+        },
+        "producer": {
+          "head": "240f46dc607822861778f7e5ddaca06b85a73dc2",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "4ec2ad9656359eaffed52a997cbcc8f062f41de8baeab7979baddcf69662c013",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/rust_cleanup/lease_launcher.py"
+        }
+      },
+      "resources": {
+        "command": [
+          "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/.venv/bin/python",
+          "-I",
+          "-B",
+          "<qualification>/rust-cleanup.scratch/evidence/marathon-host/installed-custody-routing/qualify.py"
+        ],
+        "elapsed_seconds": 5.275104627944529,
+        "scope": "command and waited descendants; excludes systemd-owned workers",
+        "status": 0,
+        "system_seconds": 0.9373009999999999,
+        "user_seconds": 3.173483,
+        "waited_child_max_rss_kib": 74036
+      }
+    },
+    "compatibility": {
+      "cases": [
+        {
+          "elapsed": 3.1738858968019485,
+          "label": "old-old",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 2.880085160024464,
+          "label": "old-new",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 2.1267719212919474,
+          "label": "new-old",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 2.2442792328074574,
+          "label": "new-new",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 1.0937348380684853,
+          "label": "strict-over-legacy",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 1.0963857332244515,
+          "label": "nested-neutral",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 1.1512600546702743,
+          "label": "mixed",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 1.1154665434733033,
+          "label": "incomplete",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 1.135502776131034,
+          "label": "fallback",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 1.1040856288746,
+          "label": "unsupported",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 1.0799038410186768,
+          "label": "old-negotiation",
+          "phase": "case-complete",
+          "teardown": true
+        }
+      ],
+      "completed": [
+        "old-old",
+        "old-new",
+        "new-old",
+        "new-new",
+        "strict-over-legacy",
+        "nested-neutral",
+        "mixed",
+        "incomplete",
+        "fallback",
+        "unsupported",
+        "old-negotiation"
+      ],
+      "observations": [
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 1,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 1,
+          "protected_lease_unknown": 0,
+          "scanned": 2
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 0,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 1
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 1,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 1,
+          "protected_lease_unknown": 0,
+          "scanned": 2
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 0,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 1
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 1,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 1,
+          "protected_lease_unknown": 0,
+          "scanned": 2
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 0,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 1
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 1,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 1,
+          "protected_lease_unknown": 0,
+          "scanned": 2
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 0,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 1
+        }
+      ],
+      "pins": {
+        "companion": {
+          "head": "41cce933ff2d6cf107541a4a6d93c86009a7f78a",
+          "python": "3.15.0 (main, Oct 14 2026, 01:05:07) [Clang 23.1.3 ]",
+          "script_sha256": "31477aa5948b532e32d901b33efcafda8d4bc5b94083e1700cd360cea15e5d2b",
+          "source": "<qualification>/buildlimits.worktrees/rust-cleanup-marathon-114/buildlimits/adapter.py"
+        },
+        "helpers": {
+          "custody_checks.py": "75f121e7b2da49e83003da211bd8470acafe6a994f6d940051797ad18751a6f7",
+          "legacy_cases.py": "5bb8da3004630fa07a391f1661092d6006d72f7afbc5fe9cfa0e756318e4c446",
+          "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+          "scope_worker.py": "69fbb10fd2007be1f3109d5f0c725aaa94b45c378dd45d43ca9127a8f140c67a"
+        },
+        "legacy": {
+          "head": "add5c19d501f902a39c472069bdd6525b6c164be",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "c6586b01b6ec1b54b3e9d08275dc691066233eb632bc821f7844342c648a99ac",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-103-repair/rust_cleanup/lease_launcher.py"
+        },
+        "producer": {
+          "head": "240f46dc607822861778f7e5ddaca06b85a73dc2",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "4ec2ad9656359eaffed52a997cbcc8f062f41de8baeab7979baddcf69662c013",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/rust_cleanup/lease_launcher.py"
+        }
+      },
+      "resources": {
+        "command": [
+          "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/.venv/bin/python",
+          "-I",
+          "-B",
+          "<qualification>/rust-cleanup.scratch/evidence/marathon-host/installed-custody/qualify.py"
+        ],
+        "elapsed_seconds": 20.212008764036,
+        "scope": "command and waited descendants; excludes systemd-owned workers",
+        "status": 0,
+        "system_seconds": 3.99856,
+        "user_seconds": 13.297784,
+        "waited_child_max_rss_kib": 72636
+      }
+    },
+    "wheel": {
+      "cases": [
+        {
+          "elapsed": 2.61383343860507,
+          "label": "normal",
+          "phase": "case-complete",
+          "teardown": true
+        },
+        {
+          "elapsed": 3.4878231892362237,
+          "label": "loss",
+          "phase": "case-complete",
+          "teardown": true
+        }
+      ],
+      "completed": [
+        "normal",
+        "loss"
+      ],
+      "observations": [
+        {
+          "cache": "direct",
+          "compilers": "blt6c14b056-compilers.slice",
+          "parent": "blt6c14b056.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.zvdq5agd/blt-jr4l2guy",
+          "slots": 1,
+          "unit": "blt6c14b056-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/build/installed-acceptance.8GwUmHFH/case-xnc7f5mh/TMPDIR/blt-work-iqxbpwx0"
+        },
+        {
+          "events_inode": 1194481878,
+          "links": 14,
+          "lock_inode": 68739085,
+          "loss": false,
+          "phase": "armed-observation",
+          "scope": "buildlimits-72659-g1.scope"
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 1,
+          "protected_lease_custody_pending": 1,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 2
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 0,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 1
+        },
+        {
+          "empty": true,
+          "exclusive": true,
+          "loss": false,
+          "phase": "recovered",
+          "writer_exited": true
+        },
+        {
+          "edge": "normal",
+          "lane": "wheel",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "wheel/normal",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        },
+        {
+          "cache": "direct",
+          "compilers": "blt2f8d920b-compilers.slice",
+          "parent": "blt2f8d920b.slice",
+          "phase": "transient",
+          "runtime": "/run/user/1000/c4.xrar2_z4/blt-4v95wzlk",
+          "slots": 1,
+          "unit": "blt2f8d920b-supervisor.service",
+          "work": "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/build/installed-acceptance.8GwUmHFH/case-2xp_hv9c/TMPDIR/blt-work-630y6ni4"
+        },
+        {
+          "events_inode": 1194482087,
+          "links": 14,
+          "lock_inode": 68739085,
+          "loss": true,
+          "phase": "armed-observation",
+          "scope": "buildlimits-73033-g1.scope"
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 1,
+          "protected_lease_custody_pending": 1,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 2
+        },
+        {
+          "deleted": 1,
+          "eligible": 1,
+          "failed": 0,
+          "phase": "installed-decision",
+          "protected": 0,
+          "protected_lease_custody_pending": 0,
+          "protected_lease_held": 0,
+          "protected_lease_unknown": 0,
+          "scanned": 1
+        },
+        {
+          "empty": true,
+          "exclusive": true,
+          "loss": true,
+          "phase": "recovered",
+          "writer_exited": true
+        },
+        {
+          "edge": "loss",
+          "lane": "wheel",
+          "phase": "subject-complete"
+        },
+        {
+          "lane": "wheel/loss",
+          "phase": "worker-exit",
+          "runtime_removed": true,
+          "status": 0
+        }
+      ],
+      "pins": {
+        "companion": {
+          "head": "41cce933ff2d6cf107541a4a6d93c86009a7f78a",
+          "python": "3.15.0 (main, Oct 14 2026, 01:05:07) [Clang 23.1.3 ]",
+          "script_sha256": "31477aa5948b532e32d901b33efcafda8d4bc5b94083e1700cd360cea15e5d2b",
+          "source": "<qualification>/buildlimits.worktrees/rust-cleanup-marathon-114/buildlimits/adapter.py"
+        },
+        "helpers": {
+          "custody_checks.py": "75f121e7b2da49e83003da211bd8470acafe6a994f6d940051797ad18751a6f7",
+          "legacy_cases.py": "5bb8da3004630fa07a391f1661092d6006d72f7afbc5fe9cfa0e756318e4c446",
+          "qualify.py": "3736920e78965132510b3494ebd4c4f1e436c34f0d9f4ff3b4a8b011e36b0274",
+          "scope_worker.py": "96103bfbac0819c016284edf9ce1108ed73974beb670e79bf0dee62d1922a0ec"
+        },
+        "legacy": {
+          "head": "add5c19d501f902a39c472069bdd6525b6c164be",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "c6586b01b6ec1b54b3e9d08275dc691066233eb632bc821f7844342c648a99ac",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-103-repair/rust_cleanup/lease_launcher.py"
+        },
+        "producer": {
+          "head": "240f46dc607822861778f7e5ddaca06b85a73dc2",
+          "python": "3.14.7 (main, Sep 29 2026, 15:01:40) [Clang 22.1.3 ]",
+          "script_sha256": "4ec2ad9656359eaffed52a997cbcc8f062f41de8baeab7979baddcf69662c013",
+          "source": "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/rust_cleanup/lease_launcher.py"
+        }
+      },
+      "resources": {
+        "command": [
+          "<qualification>/rust-cleanup.worktrees/marathon-4-2-1-custody/.venv/bin/python",
+          "-I",
+          "-B",
+          "<qualification>/rust-cleanup.scratch/evidence/marathon-host/installed-custody-runtime/qualify.py"
+        ],
+        "elapsed_seconds": 7.692181983962655,
+        "scope": "command and waited descendants; excludes systemd-owned workers",
+        "status": 0,
+        "system_seconds": 1.351593,
+        "user_seconds": 4.219879,
+        "waited_child_max_rss_kib": 73640
+      }
+    }
+  },
+  "limits": [
+    "Private one-token Buildlimits Harness(1) with Python writers; not native Cargo admission.",
+    "Resources cover waited children and exclude systemd-owned workers.",
+    "Latest #114 e66fd391 is outside the candidate.",
+    "Outer stage and failed fixtures remain for verified retirement.",
+    "Current native Cargo rebuild qualification and phase 4.2.2 remain open."
+  ],
+  "mount": {
+    "fstype": "ext4",
+    "id": 68,
+    "options": "rw,relatime,seclabel"
+  },
+  "platform": {
+    "kernel": "6.12.0-211.62.1.el10_2.x86_64",
+    "machine": "x86_64"
+  },
+  "raw_logs": {
+    "corpus.log": "5f34438ae23f9a3ce15deb671c0ae90134ac7b2d074d073686f0cf8f3fe25c9f",
+    "custody-compatibility.log": "cc71f4be408d1eaa2ef2695e6a54342fe92a417e78944d496f72d48812cd5d9d",
+    "custody3-checkout.log": "d3f90fafdd43b23afba97c1714d2a1b6cee5ddc084b50cb8dad2b64d28c531b0",
+    "custody4-wheel.log": "5c5015f7afc35d274829e6f4c7acab91d8cd7a2898066f17022d72798467d8ee",
+    "identity.log": "60fcb767353e384e063c510a72ddfb1757a852fa8f9ada0ae18599d5fe463264",
+    "reference.log": "9e314bb5a064f28ecd1860ad5cbefc037e67337631a95ba9240294d494ceb478"
+  },
+  "schema": 1,
+  "source": "240f46dc607822861778f7e5ddaca06b85a73dc2",
+  "stage_removed": false,
+  "summary": {
+    "corpus": {
+      "passed": 18,
+      "resources": {
+        "command": [
+          ".venv/bin/python",
+          "-m",
+          "pytest",
+          "-n0",
+          "-v",
+          "-s",
+          "-x",
+          "tests/test_installed_corpus.py::test_installed_copy",
+          "tests/test_installed_corpus.py::test_installed_controls"
+        ],
+        "elapsed_seconds": 19.65621025674045,
+        "scope": "command and waited descendants; excludes systemd-owned workers",
+        "status": 0,
+        "system_seconds": 4.4860489999999995,
+        "user_seconds": 14.042294,
+        "waited_child_max_rss_kib": 104108
+      }
+    },
+    "identity": {
+      "passed": 1,
+      "resources": {
+        "command": [
+          ".venv/bin/python",
+          "-m",
+          "pytest",
+          "-n0",
+          "-v",
+          "-s",
+          "-x",
+          "tests/test_installed_contracts.py::test_installed_wheel_identity"
+        ],
+        "elapsed_seconds": 1.3659244943410158,
+        "scope": "command and waited descendants; excludes systemd-owned workers",
+        "status": 0,
+        "system_seconds": 0.224598,
+        "user_seconds": 0.853306,
+        "waited_child_max_rss_kib": 99320
+      }
+    },
+    "reference": {
+      "passed": 46,
+      "resources": {
+        "command": [
+          ".venv/bin/python",
+          "-m",
+          "pytest",
+          "--basetemp=/run/user/1000/rcref.RYSlPBWY/pytest",
+          "-n0",
+          "-vs",
+          "-x",
+          "tests/test_upstream_corpus.py"
+        ],
+        "elapsed_seconds": 2.8707458432763815,
+        "scope": "command and waited descendants; excludes systemd-owned workers",
+        "status": 0,
+        "system_seconds": 0.314092,
+        "user_seconds": 1.275985,
+        "waited_child_max_rss_kib": 72316
+      }
+    }
+  },
+  "tree": "c3e80c3deea72f5a286e995a85b523b28b5657ba",
+  "upstream": {
+    "actual_selection_rows": 12,
+    "binary_sha256": "a532403099aaa30cd9dc8c8a6f81d8a98e8c9b8f8b8166d91179dcea7d9e6e8d",
+    "crate_sha256": "cec716511a84b252eddd058bdbed93c54780ec63a430c1c7461877d558bf51ab",
+    "mode": "dry-run selection, no crate compilation",
+    "version": "0.8.0"
+  },
+  "wheel_sha256": "21b18c780fa14c64aa2fe2f2f20dbacc6bb1669af3e1356328f2e0e6e72d3c9b"
+}

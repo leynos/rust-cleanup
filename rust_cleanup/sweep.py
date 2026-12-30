@@ -83,27 +83,25 @@ def cleanup_scan_roots(
 ) -> CleanupOutcome:
     """Apply one pressure-aware sweep across every selected scan root.
 
-    The roots are scanned together and their candidates aggregated, so one
-    invocation takes one lock and performs one planning and reclamation pass.
-    A scan root that is missing is handled by selection rather than here; an
-    empty sequence is a valid request to scan nothing.
+    Returns
+    -------
+    CleanupOutcome
+        One result across direct inputs, resolving stable aliases once.
+    """
+    selected = tuple(path.resolve() for path in roots)
+    return cleanup_selected_roots(selected, run or CleanupRun())
 
-    Parameters
-    ----------
-    roots : collections.abc.Sequence[pathlib.Path]
-        Effective scan roots, already validated and free of nesting.
 
-    run : CleanupRun | None, default=None
-        Sweep options and injected adapters. ``None`` uses a default run.
+def cleanup_selected_roots(roots: tuple[Path, ...], run: CleanupRun) -> CleanupOutcome:
+    """Keep the selected names fixed through the combined sweep.
 
     Returns
     -------
     CleanupOutcome
-        Aggregate counts, mode decisions, per-target records, and
-        unresolved-pressure status.
+        One result. For example, a redirected root fails discovery.
     """
     unread = UnreadEvidence()
-    sweep = _CleanupSweep(roots, run or CleanupRun(), unread)
+    sweep = _CleanupSweep(roots, run, unread)
     try:
         return sweep.execute()
     finally:
@@ -225,7 +223,7 @@ class _CleanupSweep:
             lock_probe=self.lock_probe,
             lease_guard=self.lease_guard,
             path_identity=run.file_identity or path_identity,
-            roots=tuple(root.resolve(strict=False) for root in self.roots),
+            roots=self.roots,
             evidence=run.evidence
             or DeclineReasonChecker(
                 fallback=self.fallback_checker, base_accepted=base_accepted
@@ -295,6 +293,7 @@ class _CleanupSweep:
                 unresolved_pressure=any(not item.exit_reached for item in diagnostics),
                 filesystems=tuple(diagnostics),
                 roots=self.roots,
+                scanned_roots=scan.scanned_roots,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
                 **group_execution.group_results(self.projection, self.groups),

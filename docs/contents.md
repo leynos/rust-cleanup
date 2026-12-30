@@ -5,6 +5,9 @@ engineering references.
 
 ## Project guides
 
+- [Five roots and pending custody](design/combined-root-matrix-2026-12-30.md)
+  records the joined root controls, serial matrix and installed trials.
+
 - [Pending custody evidence](design/combined-custody-2026-12-30.md) records
   the joined matrix and the new installed recovery trials.
 
@@ -57,6 +60,8 @@ engineering references.
   TTL, timestamp, name, planning, and recovery witnesses for implementation.
 - [Installed Cargo recovery](design/installed-cargo-2026-12-28.md) records
   the tested wheel, exact effects and rebuilds on both certified layouts.
+- [Installed companion custody](design/installed-companion-custody-2026-12-28.md)
+  records the exact source/wheel pair, real scope loss and remaining gates.
 - [Joined Cargo recovery](design/installed-cargo-2026-12-30.md) records the
   repeated installed trials after the mixed-mode integration.
 

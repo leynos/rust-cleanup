@@ -315,7 +315,7 @@ class Probe:
             and self.subject.trace["mode"] in {"critical", "pressure"}
             else 0
         )
-        original = test_mixed_policy.cleanup_scan_roots
+        original = test_mixed_policy.cleanup_selected_roots
         command = test_mixed_policy.cli.main
         observed = []
 
@@ -366,7 +366,7 @@ class Probe:
 
         with pytest.MonkeyPatch.context() as patch:
             patch.setattr(test_mixed_policy.cli, "main", invoke)
-            patch.setattr(test_mixed_policy, "cleanup_scan_roots", instrument)
+            patch.setattr(test_mixed_policy, "cleanup_selected_roots", instrument)
             lab.command({"a": times}, *self.subject.flags, status=status)
         self._verify_recovery(times)
         (actual,) = observed

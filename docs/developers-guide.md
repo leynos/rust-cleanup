@@ -366,6 +366,15 @@ profile in force, Hypothesis's `ci` profile included, and an explicit
 `--hypothesis-profile` replaces the profile, deadline and all. pytest's time
 limit, in `pyproject.toml` or a test's `timeout` mark, stops a hung test.
 
+No test may depend on how full the machine's filesystem is, or on which
+processes are running on it, unless that is its subject. A test that sweeps in
+process supplies `usage_getter` and, where the result depends on it,
+`active_build_detector` to `cli.main`. These keyword arguments feed the existing
+`CleanupRun` ports for one invocation. Neither has a command-line or
+configuration equivalent. A test that asserts what a run of the command does
+starts it through `tests/fixed_host.py`, which gives the child both before it
+calls the command's entry point.
+
 ## Command-line parser
 
 `rust_cleanup/cli_arguments.py` owns the grammar of `rust-cleanup` and nothing
@@ -1105,6 +1114,10 @@ cmd-mox; the witnesses run the real tools.
   since the preview reads every kept target's entries. Each figure is recorded
   as smallest, median, and largest of three runs.
 
+Keep generated layout builders private to their property tests. The share
+fixture records written sizes and markers. The removal fixture derives owned
+directories independently from its generated paths.
+
 ## Metrics export
 
 The StatsD export is an outbound adapter, decided in
@@ -1189,6 +1202,29 @@ outcome and failure count on the discovery telemetry event, and
 scan before anything is deleted or persisted. Keep the abandonment test in
 `tests/test_observability_sweep.py` and the CLI refusal test in
 `tests/test_cli_rendering.py` passing whenever this boundary changes.
+
+Use `root_coverage.selected` and `root_coverage.refused` to project the typed
+selection evidence into the same bounded counts for both output formats. These
+pure functions share the classification of skipped roots and explicit errors.
+No existing selection helper handled both. Keep this projection independent of
+lock acquisition, traversal and output. Report only the first explicit error
+and withhold the remaining arguments. The `_dispatch` boundary catches both
+initial validation and a subsequent selection error. Trust-output validation
+keeps its own error path. The `origin` token stays out of metric labels.
+
+Only discovery can establish whether a walk occurred. Count successful and
+failed walks in `sweep_discovery.scan_roots` using the existing per-root
+inspection and holding evidence. A holding directory selected as a root
+contributes to neither count. Send those same counts through `discovery` and
+`CleanupOutcome` even after a failed scan. Avoid inferring completed walks from
+selection totals or scanning again.
+
+Run `.venv/bin/pytest tests/test_root_coverage.py` after `make build`. The
+development group includes pytest-bdd so the feature scenarios exercise the
+real CLI with an isolated home. Its step decorators evaluate annotations at
+runtime, so Ruff treats them accordingly. Vulture recognizes only the fully
+qualified step decorators as runtime entry points to avoid masking unrelated
+functions such as Hypothesis properties using `@given`.
 
 ## Build-tree leases
 
@@ -1904,6 +1940,43 @@ probes stay outside the measured command trace. Never use this fixture to
 reconcile an existing registry. The directed custody forest and turn observers
 are local to the two-group replay in tests/test_custody_sequences.py. Keep CLI
 origin checks separate from the finite pair count.
+
+### Freeze selected root names
+
+Pass only absolute canonical roots from selection to the sweep. The private
+checked scan in sweep_discovery uses the existing strict resolver to check each
+name around its walk. It checks the set again before aggregating results
+because a later walk can invalidate an earlier root. This adds root metadata
+reads and no new directory traversal. Never promote a changed target or holding
+name to its replacement destination, even within another selected root.
+Identification and the live scope check must retain the original name. These
+checks cannot detect a swap restored between observations.
+
+Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
+once before the sweep. After invocation locking the CLI passes the names
+already selected to the internal cleanup_selected_roots entry point. Both
+routes construct one sweep. Repeating resolution at that boundary could follow
+a new alias. The stability predicate in scan_roots defaults to the filesystem
+check before, after and across walks. Only synthetic accounting tests should
+substitute a predicate for names that do not exist.
+
+### Generated redirection checks
+
+Run both generated histories in `tests/test_root_substitution.py` with the
+named examples in `tests/test_late_scope.py`. The first changes a selected
+parent before, at the end of, or after its walk. Only unchanged roots
+contribute candidates. The latter reuses the real exclusive lease and the
+stopped-removal fixture. Every move must preserve the contents and every
+restoration must allow another attempt. The final stable sweep must reclaim the
+original. These histories do not model a change reversed between checks.
+
+The fallback integration cases in tests/test_combined_root_custody.py reuse the
+private fence fixture and the CLI laboratory. Each conventional root gets a
+whole-target veto, a distinct retained-group veto and two independent
+successful removals. A fresh invocation after verified release must reclaim the
+protected subjects. The expected tree covers the whole private home, including
+a project outside every root. Pressure readings and process observations are
+injected. Registry locks and file removals are real and confined to the fixture.
 
 Installed-wheel verification recognizes UV's direct private-interpreter header
 and its unquoted or single-quoted shell trampoline. The private predicate in

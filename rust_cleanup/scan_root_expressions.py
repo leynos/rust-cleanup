@@ -19,7 +19,13 @@ from rust_cleanup.config import ConfigError
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
-DEFAULT_SCAN_ROOT_EXPRESSIONS: tuple[str, str] = ("~/.lody/repos", "~/Projects")
+DEFAULT_SCAN_ROOT_EXPRESSIONS: tuple[str, ...] = (
+    "~/.lody/repos",
+    "~/Projects",
+    "~/scratch",
+    "~/worktrees",
+    "~/work",
+)
 
 
 def _reject_foreign_home(expression: str) -> None:
@@ -119,7 +125,7 @@ def builtin_scan_roots(home: Path) -> tuple[Path, ...]:
     Returns
     -------
     tuple[pathlib.Path, ...]
-        The Lody repositories and projects directories, in that order.
+        The five conventional project locations in fallback order.
     """
     return tuple(
         expand_root_expression(item, home=home)

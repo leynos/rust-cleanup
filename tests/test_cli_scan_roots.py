@@ -81,7 +81,7 @@ def _run_with_recorded_roots(
     with (
         mock.patch.object(cli, "advisory_lock", lock),
         mock.patch.object(
-            cli, "cleanup_scan_roots", return_value=_empty_outcome()
+            cli, "cleanup_selected_roots", return_value=_empty_outcome()
         ) as sweep,
     ):
         status = cli.main(argv)
@@ -271,7 +271,7 @@ class TestScanRootSelection:
 
         with (
             mock.patch.object(cli, "advisory_lock", lock),
-            mock.patch.object(cli, "cleanup_scan_roots") as sweep,
+            mock.patch.object(cli, "cleanup_selected_roots") as sweep,
         ):
             status = cli.main([str(present), str(missing)])
 
@@ -292,7 +292,7 @@ class TestScanRootSelection:
 
         with (
             mock.patch.object(cli, "advisory_lock", lock),
-            mock.patch.object(cli, "cleanup_scan_roots") as sweep,
+            mock.patch.object(cli, "cleanup_selected_roots") as sweep,
         ):
             status = cli.main(["--config", str(config_path), str(tmp_path)])
 
@@ -338,7 +338,7 @@ class TestScanRootSelection:
         with (
             mock.patch.object(cli, "select_scan_roots", return_value=selection),
             mock.patch.object(cli, "advisory_lock", lock),
-            mock.patch.object(cli, "cleanup_scan_roots") as sweep,
+            mock.patch.object(cli, "cleanup_selected_roots") as sweep,
         ):
             status = cli.main([])
 

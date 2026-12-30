@@ -25,7 +25,7 @@ from rust_cleanup.statsd_endpoint import STATSD_ENDPOINT_VARIABLE
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-_DEFAULTS = (".lody/repos", "Projects")
+_DEFAULTS = (".lody/repos", "Projects", "scratch", "worktrees", "work")
 _OPT_IN = "--artefacts"
 _OFF = "--no-artefacts"
 type Snapshot = dict[str, tuple[int, int, bytes]]
@@ -101,7 +101,7 @@ def _invoke(lab: Lab, choice: Selection, flag: str, *, dry: bool) -> None:
         args.append(flag)
     lab.capture.readouterr()
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(cli, "cleanup_scan_roots", lab._sweep)
+        patch.setattr(cli, "cleanup_selected_roots", lab._sweep)
         code = cli.main([*args, *choice.positional])
     lab.errors = lab.capture.readouterr().err
     assert code == 0, lab.errors

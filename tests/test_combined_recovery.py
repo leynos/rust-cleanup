@@ -19,10 +19,11 @@ from test_group_pressure_faults import (
     _output,
 )
 
-from rust_cleanup import cleanup_scan_roots, cli
+from rust_cleanup import cli
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.pressure import Mode
 from rust_cleanup.state import StateStore
+from rust_cleanup.sweep import cleanup_selected_roots
 
 if typ.TYPE_CHECKING:
     from rust_cleanup import CleanupOutcome, CleanupRun
@@ -132,12 +133,12 @@ def run_command(
             identity_getter=lambda _: synthetic_identity(script.root),
             state_store=StateStore(script.root / "saved.json"),
         )
-        outcome = cleanup_scan_roots(roots, isolated)
+        outcome = cleanup_selected_roots(roots, isolated)
         site.outcomes.append(outcome)
         return outcome
 
     monkeypatch.setattr(site.registry, "try_exclusive", lease)
-    monkeypatch.setattr(cli, "cleanup_scan_roots", sweep)
+    monkeypatch.setattr(cli, "cleanup_selected_roots", sweep)
     preview = site.preview({(t, d * 16) for t, d, _ in case.groups})
     assert preview.planned_deletions == ((case.whole,) if case.whole else ()), preview
     assert not site.acquired, site

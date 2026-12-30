@@ -83,7 +83,7 @@ def _main_with_failing_cleanup(root: Path, error: Exception) -> int:
         mock.patch.object(
             cli, "advisory_lock", return_value=contextlib.nullcontext(enter_result=True)
         ),
-        mock.patch.object(cli, "cleanup_scan_roots", side_effect=error),
+        mock.patch.object(cli, "cleanup_selected_roots", side_effect=error),
     ):
         return cli.main([str(root)])
 
@@ -174,7 +174,7 @@ class TestMainFailures:
                 "advisory_lock",
                 return_value=contextlib.nullcontext(enter_result=False),
             ),
-            mock.patch.object(cli, "cleanup_scan_roots") as cleanup_targets,
+            mock.patch.object(cli, "cleanup_selected_roots") as cleanup_targets,
         ):
             result = cli.main([str(tmp_path)])
 
@@ -337,7 +337,9 @@ class TestMainFailures:
                 "advisory_lock",
                 return_value=contextlib.nullcontext(enter_result=True),
             ),
-            mock.patch.object(cli, "cleanup_scan_roots", return_value=outcome) as sweep,
+            mock.patch.object(
+                cli, "cleanup_selected_roots", return_value=outcome
+            ) as sweep,
         ):
             result = cli.main([*_POLICY_FLAGS, str(tmp_path)])
 
@@ -363,7 +365,7 @@ class TestMainFailures:
         capsys : pytest.CaptureFixture[str]
             Capture fixture holding the reported stderr.
         """
-        with mock.patch.object(cli, "cleanup_scan_roots") as sweep:
+        with mock.patch.object(cli, "cleanup_selected_roots") as sweep:
             result = cli.main(["--pressure-stale-after", "7x", str(tmp_path)])
 
         captured = capsys.readouterr()
@@ -372,3 +374,23 @@ class TestMainFailures:
             f"invalid override error text changed: {captured.err!r}"
         )
         sweep.assert_not_called()
+
+
+def test_host_ports_belong_to_one_invocation(tmp_path: Path) -> None:
+    """A scripted run cannot replace inspection on the next command."""
+    usage = mock.Mock(return_value=50.0)
+    detector = mock.Mock()
+    outcome = CleanupOutcome(
+        scanned=0, deleted=0, unresolved_pressure=False, filesystems=()
+    )
+    with mock.patch.object(
+        cli, "cleanup_selected_roots", return_value=outcome
+    ) as sweep:
+        cli.main([str(tmp_path)], usage_getter=usage, active_build_detector=detector)
+        cli.main([str(tmp_path)])
+
+    first, second = (call.args[1] for call in sweep.call_args_list)
+    assert first.usage_getter is usage, "usage port lost"
+    assert first.active_build_detector is detector, "inspection port lost"
+    assert second.usage_getter is None, "usage leaked"
+    assert second.active_build_detector is None, "inspection leaked"

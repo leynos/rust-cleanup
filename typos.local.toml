@@ -16,6 +16,13 @@ ignore = [
   '\b68afe55c9420\b',
   # Three exact Cargo unit identifiers in the installed recovery receipt.
   '(?m)^          "unit": "probe-(3a7653ba95fb89d6|6dffeb711c8ca8ba|ad4dbe33bd60204a)"$',
+  # The builder's cold fallback lacks the live dictionary's allowances for
+  # these GitHub Actions and Cargo identifiers and quoted publication titles.
+  # Remove once the pinned builder bundles them (see the spelling ExecPlan).
+  '\bartifact-name\b',
+  '"--color"',
+  'Azure\s+Architecture\s+Center\s*\|\s*Microsoft\s+Learn\b',
+  'GitHub\s+Flavored\s+Markdown\b(?:\s\(GFM\))?',
   # The vendored uv_gate.py lists uv's short flags (-U, -P, -n) as the string
   # "UPn"; the file is byte-for-byte canonical, so exempt that one line.
   '(?m)^FORBIDDEN_SHORT = "UPn"$',

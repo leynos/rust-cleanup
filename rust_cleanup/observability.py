@@ -26,6 +26,7 @@ _DIAGNOSTICS_LOGGER = logging.getLogger(f"{_LIVE_LOGGER_NAME}.diagnostics")
 
 OPERATIONS = frozenset({
     "invocation",
+    "root_selection",
     "sweep",
     "discovery",
     "lock",
@@ -80,6 +81,13 @@ COUNTER_FIELDS = frozenset({
     "unidentified",
     "omitted",
     "roots",
+    "requested_roots",
+    "withheld_roots",
+    "absent_roots",
+    "invalid_roots",
+    "deduplicated_roots",
+    "scanned_roots",
+    "failed_roots",
     "uncertain_inspections",
     "retried_processes",
     "retry_rounds",
@@ -94,11 +102,23 @@ COUNTER_FIELDS = frozenset({
     "completed_member_paths",
     "affected_retained_targets",
 })
-TOKEN_FIELDS = frozenset({"operation", "lifecycle", "outcome", "correlation", "mode"})
+TOKEN_FIELDS = frozenset({
+    "operation",
+    "lifecycle",
+    "outcome",
+    "correlation",
+    "mode",
+    "origin",
+})
 BOOLEAN_FIELDS = frozenset({"dry_run"})
 FIELDS = COUNTER_FIELDS | TOKEN_FIELDS | BOOLEAN_FIELDS
 _TOKEN = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
 _MAX_COUNTER = 10**12
+_VOCABULARIES = {
+    "mode": MODES,
+    "origin": frozenset({"builtin", "config", "cli"}),
+    "outcome": OUTCOMES,
+}
 
 
 def new_correlation() -> str:
@@ -119,13 +139,7 @@ class EventSink(typ.Protocol):
     """Destination for one bounded telemetry record."""
 
     def emit(self, record: cabc.Mapping[str, object]) -> None:
-        """Write one already-bounded record.
-
-        Parameters
-        ----------
-        record : cabc.Mapping[str, object]
-            Record already validated against the telemetry vocabulary.
-        """
+        """Write one record already validated against the telemetry vocabulary."""
 
 
 class EventPort(typ.Protocol):
@@ -191,24 +205,11 @@ class FanoutEventSink:
 
     @property
     def sinks(self) -> tuple[EventSink, ...]:
-        """The destinations, in the order each record is delivered.
-
-        Returns
-        -------
-        tuple[EventSink, ...]
-            The bound sinks, which are the composition's own record of what it
-            wired and in what order.
-        """
+        """The sink delivery order, for example journal then metrics."""
         return self._sinks
 
     def emit(self, record: cabc.Mapping[str, object]) -> None:
-        """Hand one bounded record to each sink in order.
-
-        Parameters
-        ----------
-        record : collections.abc.Mapping[str, object]
-            Record already validated against the telemetry vocabulary.
-        """
+        """Hand one bounded record to each sink in order."""
         for sink in self._sinks:
             sink.emit(record)
 
@@ -253,10 +254,9 @@ def _bounded_text(name: str, value: object) -> tuple[bool, object]:
     """
     if not isinstance(value, str):
         return _rejected("dropping non-text telemetry field %s", name)
-    if name == "outcome" and value not in OUTCOMES:
-        return _rejected("dropping telemetry outcome %s outside the vocabulary", name)
-    if name == "mode" and value not in MODES:
-        return _rejected("dropping telemetry mode %s outside the vocabulary", name)
+    vocabulary = _VOCABULARIES.get(name)
+    if vocabulary is not None and value not in vocabulary:
+        return _rejected("dropping telemetry %s outside the vocabulary", name)
     if _TOKEN.fullmatch(value):
         return True, value
     return _rejected("dropping unbounded telemetry field %s", name)

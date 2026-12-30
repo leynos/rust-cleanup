@@ -45,13 +45,7 @@ _MOUNT_REASONS = frozenset({PROTECT_MOUNT_POINT, PROTECT_MOUNT_UNKNOWN})
 
 
 def log_warning(message: str) -> None:
-    """Write one bounded warning a query or usage re-read produced.
-
-    Parameters
-    ----------
-    message : str
-        Already-bounded warning text, which is the only argument logged.
-    """
+    """Log one bounded warning, for example a failed usage reread."""
     _LOGGER.warning("%s", message)
 
 
@@ -341,6 +335,8 @@ def scan_every_root(
         outcome="complete" if combined.complete else "incomplete",
         scanned=len(combined.targets),
         failed=combined.failures,
+        failed_roots=combined.failed_roots,
+        scanned_roots=combined.scanned_roots,
         omitted=len(combined.omissions),
         roots=len(roots),
         duration_ms=span.close(),
@@ -379,6 +375,8 @@ def abandon_sweep(
         unresolved_pressure=True,
         filesystems=(),
         discovery_failed=True,
+        failed_roots=scan.failed_roots,
+        scanned_roots=scan.scanned_roots,
         roots=tuple(roots),
         omissions=scan.omissions,
     )
