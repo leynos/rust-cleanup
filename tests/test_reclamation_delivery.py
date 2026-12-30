@@ -16,6 +16,7 @@ from reclamation_effects import Effects, key_of
 from test_group_survival_properties import _everything
 from test_reclamation_effects import _group, _run, completed_record, held_first_output
 
+from rust_cleanup import group_removal
 from rust_cleanup.artefact_contracts import GroupDisposition
 from rust_cleanup.artefact_vocabulary import GroupLayout, GroupState
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
@@ -285,7 +286,7 @@ def test_a_member_without_an_active_group_stays_uncertain(
     """Actual absence alone cannot establish an attributed member confirmation."""
     group, effects = legacy_row
     with held_first_output(group, tmp_path) as (parent, path, member):
-        os.unlink(path.name, dir_fd=parent)
+        group_removal._take(os.unlink, (parent, path.name), member, [])
         assert not os.path.lexists(path), "the owned output must actually be removed"
         effects._member((parent, path.name), member)
     assert effects.members == 0, "unattributed absence supplied a member count"

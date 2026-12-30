@@ -83,3 +83,14 @@ contract. All 50 focused cases passed after removing the collection dependency.
 Check the original cancellation as exception context on a second failure.
 Confirm the original lease descriptor identity for the whole-target control as
 well.
+
+## Review 8211348958
+
+Observe the real profile lock probe inside the held first output context.
+Exclude release checks from that observation. Each normal return must witness
+exactly one probe of the correct profile. Both the dangling replacement and the
+unattributed member controls failed with zero calls among 46 cases. Capture the
+wrapped removal inside the context and send the unattributed unlink through
+that same boundary. Keep the observer detached in the latter case so it still
+tests missing attribution. The four interrupted replacement cases retain their
+separate release and cancellation assertions.

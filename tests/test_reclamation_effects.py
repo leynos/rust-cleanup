@@ -13,6 +13,7 @@ import typing as typ
 from pathlib import PurePosixPath
 from unittest import mock
 
+import effect_custody
 import pytest
 import relisting_support as planning
 from attempt_support import ORDER, Disturbed, attempt, failing
@@ -298,7 +299,11 @@ def held_first_output(
         path = group.target / member.relative_path
         parent = os.open(path.parent, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
         try:
-            yield parent, path, member
+            with mock.patch.object(
+                effect_custody, "states", wraps=effect_custody.states
+            ) as observed:
+                yield parent, path, member
+                observed.assert_called_once_with(group.target / "debug")
         finally:
             os.close(parent)
 

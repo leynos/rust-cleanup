@@ -38,7 +38,6 @@ def test_a_dangling_replacement_is_still_present_after_the_real_unlink(
     """The no-follow postcondition must see the link rather than its absent referent."""
     group = _group(tmp_path, GroupLayout.LEGACY)
     effects = Effects(limit=group.entries)
-    original = group_removal._take
 
     def replace(
         remove: cabc.Callable[..., None],
@@ -55,6 +54,7 @@ def test_a_dangling_replacement_is_still_present_after_the_real_unlink(
         pytest.MonkeyPatch.context() as patch,
         effects.group(group),
     ):
+        original = group_removal._take
         patch.setattr(group_removal, "_take", replace)
         effects.watch(patch)
         group_removal._take(os.unlink, (parent, path.name), member, [])
