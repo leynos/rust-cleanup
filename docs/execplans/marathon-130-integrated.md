@@ -359,3 +359,47 @@ limit and integrate PR155 at f44fa3e3. Only the predecessor's test, plan, guide
 and inventory changed relative to the rehearsal. All 127 focused cases passed
 with 96 generated properties. The dispatcher and its two test modules match
 PR155. Repeat the ordered gates on this join.
+
+### EP-N7. Expose the measurement boundary in the normal caller
+
+The Unit Architecture reviews of PR130 and PR132 identify a hidden failure
+path. Publishing a disposition currently also samples usage. The earlier
+decision to keep that work in the recorder protects ordering, but the recorder
+need not own it. Retain its timing by wrapping the individual attempt,
+including its exceptional exit, inside the held batch. Moving the sample
+outside the batch would permit an additional mutation.
+
+The invariant is one sample for each actual call of the remover, including a
+refusal or interruption before the first unlink. A lookup that fails before
+invocation consumes no sample. A copied disposition never calls the remover.
+The profile guard must have closed when sampling begins. The unit lease must
+remain held. A failed reading stops later attempts on that filesystem,
+including the next unit. It cannot consume another filesystem's budget. Never
+let a secondary failure replace a cancellation. Retain the ordered exception
+notes and the warning flush after outer release.
+
+- [ ] EP-N7a. Reuse AttemptPorts and the existing batch options. Provide an
+  explicit per-attempt operation with the ordinary attempt as default. Pass the
+  normal caller's measured operation and its named stop query to the batch.
+  Keep record delivery append-only. Track entry per attempt at the actual call.
+  Return the existing usage result from the refresh step and make the
+  unavailable transition explicit. Preserve whole-only cost and refusal order.
+  Limit the change to the normal caller, usage and dispatch boundaries and
+  their focused tests.
+- [ ] EP-N7b. Supply only the usage getter, lease guard, check factory,
+  clock and warning port from the sweep. Return filesystem results, preview and
+  group records from target processing. Keep the whole path sequential. Pass
+  the executor explicitly on the mutation path. Avoid optional state on the
+  sweep. Use an internal construction seam for tests, retaining actual attempt
+  and guard code. Do not add command options or a public bypass. Document scope
+  and reuse in the developer guide.
+- [ ] Check actual removal entry, no sample on refusal, exact guard order,
+  failed read across units, independent filesystems, warning failures and
+  cancellation. Repeat the lost-reading and first-offer controls. Omit the
+  sample on exceptional exit and require the interruption suite to detect it
+  between passes. Run the selection, refresh, batching, inventory and telemetry
+  suites and all seven gates. Inspect CodeScene against PR155. Recount the
+  2,200-line allowance after each step. Split if needed and retain the earlier
+  qualified caller on failure. Carry the exact semantics through PR131 and
+  PR132, including the distinction between pre-existing recovery and recovery
+  during dispatch. No new eviction policy follows.
