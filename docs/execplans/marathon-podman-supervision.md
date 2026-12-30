@@ -206,7 +206,7 @@ standing plan revision authority add at most 180 further code lines in the
 existing modules and one optional test module for this repair. No engine or
 command authority changes. Preserve the original per-file limit.
 
-- [ ] EP-S7. Bind each live worker pidfd and events descriptor at initial
+- [x] EP-S7. Bind each live worker pidfd and events descriptor at initial
   acquisition. Use a private, controller-owned Linux epoll instance. As
   documented in [epoll(7)](https://man7.org/linux/man-pages/man7/epoll.7.html),
   the registration key includes both the descriptor number and its open file
@@ -216,7 +216,7 @@ command authority changes. Preserve the original per-file limit.
   under the same exit stack as the original handles. This assumes exclusive
   ownership during each check and operation. No protection against arbitrary
   concurrent descriptor manipulation is claimed.
-- [ ] EP-S8. Replace an owned pidfd or events descriptor at its original number
+- [x] EP-S8. Replace an owned pidfd or events descriptor at its original number
   in a private child fixture. Require pending intent and no publication. Check
   cancellation through a recording double so no substitute receives a signal.
   Preserve ordinary positive retirement, child teardown and session exclusion.
@@ -249,3 +249,21 @@ Reuse the existing acquisition helpers with an optional ownership callback for
 the supervised worker only. Ordinary fixture callers retain their original
 close policy. Preserve the actual membership, exit and empty-scope checks
 alongside registration.
+
+## Original handle evidence
+
+Source 03bae593 passed all seven local gates with 4575 tests, 810 skips and 16
+snapshots. CodeScene checked all five changed modules without findings. All 40
+worker and handle cases passed. The nine replacement cases cover the three
+slots at each of release, cancellation and retirement. Each keeps a duplicate
+of the original open. Each restores that description after refusal and checks
+that cancellation and retirement still refuse. The substitute survives the
+worker stack and is closed by the outer fixture. The process case uses another
+pidfd referring to the same child. The scope cases use synthetic event
+descriptors. The cancellation recorder saw no request.
+
+The original controls reached three releases, three recorded sends and three
+retirements. No signal was delivered to a replacement. Polling now checks
+registration first and verifies liveness on both sides of the service
+observations. This also keeps the check shared at each use. Keep EP-S3 open for
+hosted assessment and repeat the inspection series on this predecessor.
