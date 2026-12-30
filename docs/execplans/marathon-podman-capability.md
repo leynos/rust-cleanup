@@ -630,3 +630,23 @@ subjects; new continuation evidence uses the separately leased
 marathon-qualified-dec29 task. Exact post-publication hosted results remain a
 separate checkpoint. The master physical pilot is still incomplete and no
 engine, supervisor, account, service or container fixture was started.
+
+## EP-P2b. Carry the current coverage parent
+
+- [x] The 63de0827 journal rehearsal with #149 at 62431479 has one
+  configuration conflict between independent duplication families. The updated
+  parent also counts the generated functions, so recheck the total with the
+  managed inventory property included. The original admission, immutable
+  publication and failed synchronization contracts still apply.
+- [ ] Join the settled #149 repair without rewriting either branch. Retain
+  the reviewed families separately and compare their membership with the actual
+  lint report. Preserve the exact five journal, serializer and test files
+  against 63de0827. Require the rest of the Python sources, snapshots and
+  runtime to match the joined parent. Stop if the serializer changed upstream.
+  No new abstraction or physical authority follows from the join.
+- [ ] Exercise the journal and recovery suites, copied command prefix and
+  refusal tests and generated inventory discovery. Require the inventory count
+  to fail with the previous total. Repeat the seven ordered gates and CodeScene
+  against the predecessor. Record hosted CI, Act and ordinary recovery
+  separately. Verify the resulting source before handing over to #148. Keep
+  actual container and service acceptance open.
