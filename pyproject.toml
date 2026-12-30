@@ -747,7 +747,7 @@ members = ["rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py"]
 reason = "An import block matches by shape alone; the modules share no behaviour."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_group_attempt_failures.py", "tests/test_group_survival_properties.py"]
-reason = "Two test modules of one operation import the same names; the import block holds no logic."
+reason = "Imports only in tests/test_group_attempt_failures.py:12-15,22-24 and tests/test_group_survival_properties.py:15-18,24-26. Review new matches per docs/developers-guide.md#import-duplication-follow-up."
 
 [tool.hatch.build.targets.wheel]
 packages = ["rust_cleanup"]
