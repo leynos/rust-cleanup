@@ -246,3 +246,34 @@ that predecessor before publishing the repair. Do not rewrite either branch.
   protection to fail the combined case. Check the joined code blobs, full
   gates, CodeScene and hosted checks before promotion. The earlier installed
   receipt remains historical pending a new admitted run.
+
+### EP-N5 verification extension after review 8217782717
+
+Keep the fixed two-mount examples. Add two generated real-tree checks beside
+them. Reuse the existing synthetic identities, frozen sweep, state store, lease
+registry and group builder. Each example owns its temporary root.
+
+- [ ] With distinct use times the oldest k eligible groups form a unique set.
+  Permuting offers cannot change that set, even if a newer group enters first.
+  Generate one to four mounts and one to three debug or release groups per
+  mount. Establish eligibility uncapped, then reverse the offers and check both
+  previews, actual attempts and disk contents against independent ages. Do not
+  assert a global execution order. Omit displacement in a private copy and
+  require a later older winner to be missed.
+- [ ] A failed reading disables only that filesystem. Lose its first, second
+  or third post-entry reading. Include another unit on that mount and at least
+  one later mount. Count initial and later readings, observe both lease levels
+  at failure and check the prefix, untouched suffix, warning, saved modes and
+  independent progress. Omit the stop in a private copy and require a later
+  operation to be detected.
+- [ ] Adopt the qualified PR155 revision including EP-U3. Repeat both
+  properties, named regressions, interruption cases, inventory, CodeScene, diff
+  counts and seven gates after the join. Keep the original branch and receipt
+  if an invariant fails. Retarget only after the integrated push.
+
+EP-N2 and EP-N4 have the directed evidence above. Progress after a slow first
+group remains unresolved. The installed EP-N3 receipt at 34861c37 is
+historical. EP-N3 stays open pending capacity and an installed repeat. EP-N4
+also awaits the joined gates and onward integration into PR131. Neither these
+synthetic identities nor generated timings certify native mounts. Leave 3.2.1
+unchecked.
