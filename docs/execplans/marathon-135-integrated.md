@@ -145,3 +145,15 @@ The join passed the seven gates with 3,864 passes, 784 skips and ten snapshots.
 Include the later manual repeat instructions at 4a70011f. Compare every
 non-plan byte with the gated tree and repeat documentation gates before
 publication.
+
+### EP-X5. Preserve the measured prefix after unwinding
+
+Review 8217215970 found that the observation at the second reading does not
+constrain the final exceptional list. At bcc12579 a private copy clearing
+records in the dispatch exception handler still passed all six directed cases.
+Require the live records after propagation to equal the sampled singleton. This
+also excludes duplicate appends after the reading. Keep the physical survivor
+and guard assertions. Repeat the omission between passing controls, then the
+serial matrix and seven gates. A serial source repeat does not update the
+installed receipt. Keep PR136 and PR144 responsible for their own exact-source
+evidence.
