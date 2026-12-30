@@ -14,7 +14,7 @@ from rust_cleanup.artefact_vocabulary import GuardResult as Guard
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.group_batch import run_batch
 from rust_cleanup.lease_identity import LeaseIdentityError
-from rust_cleanup.reclaim import LeaseStatus
+from rust_cleanup.reclaim import BuildStatus, LeaseStatus
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -119,3 +119,31 @@ def test_mapping_behind_busy_profile(change: str) -> None:
     assert [result.reason for result in world.records] == expected, change
     assert world.calls.count("guard") == (3 if change == "stable" else 2), change
     assert world.records[-1].completed_members == world.removes, "sibling stopped"
+
+
+def test_release_only_handle_cannot_authorize_a_group() -> None:
+    """A releasable handle without its bound unit must still be returned."""
+    world = World(A)
+    release = mock.Mock()
+    lease = stub(release=release)
+    acquire = mock.Mock(return_value=(LeaseStatus.ACQUIRED, lease))
+    batch = _batch()
+    run_batch(batch, stub(try_exclusive=acquire), world.ports(), resolve=_unit)
+    acquire.assert_called_once_with(UNIT)
+    release.assert_called_once_with()
+    assert not world.calls, "entered the target without a bound lease"
+    assert [r.reason for r in world.records] == [Reason.LEASE_UNKNOWN] * len(
+        batch.records
+    ), world.records
+
+
+def test_active_build_reason_survives_a_later_mapping_change() -> None:
+    """A subsequent lookup cannot overwrite the first target-wide refusal."""
+    world = World(A, build=BuildStatus.ACTIVE)
+    batch = _batch([(A, "debug"), (A, "release"), (A, "debug")])
+    resolve = mock.Mock(side_effect=[UNIT, B, UNIT])
+    run_batch(batch, _leases(world), world.ports(), resolve=resolve)
+    assert resolve.call_args_list == [mock.call(A)] * 3, "mapping change not observed"
+    assert [r.reason for r in world.records] == [Reason.ACTIVE_BUILD] * 3, world.records
+    assert world.calls.count("guard") == 1, "revived a stopped target"
+    assert "remove" not in world.calls, "removed from an active target"
