@@ -21,13 +21,13 @@ native contention experiment, host service or control-plane change.
 
 ## Delivery and recovery
 
-- [ ] EP-E1. Reconcile the recorded observer and seven test source digests,
+- [x] EP-E1. Reconcile the recorded observer and seven test source digests,
   including actual kernel refusal, output ordering and terminal attribution.
   Ask for a challenge covering the timing and guard observations. All seven
   source hashes matched the historical receipt. A private rehearsal over the
   provisional joined forest passed 46 focused cases. Its evidence is local and
   does not bind the eventual base.
-- [ ] EP-E2. Verify remote parents, integrate qualified PR138 and check the
+- [x] EP-E2. Verify remote parents, integrate qualified PR138 and check the
   invocation against both layouts. Reconcile the property inventory and
   type-only duplication families. Run the five focused modules listed in the
   December receipt. Reproduce a missing kernel refusal and a wrong complete
@@ -94,3 +94,38 @@ wrapped removal inside the context and send the unattributed unlink through
 that same boundary. Keep the observer detached in the latter case so it still
 tests missing attribution. The four interrupted replacement cases retain their
 separate release and cancellation assertions.
+
+## Joined effect evidence on 30 December 2026
+
+Source `29420d91703329c40ec488104fb18a80eca548ab` has the same runtime as PR138
+`0ae61ff4735b19b1118467d17811840378a46c68`. Reconcile 118 generated properties
+and both sets of import exceptions. CodeScene checked eight files against PR138
+without findings. The seven local gates passed with 4199 tests, 815 skips and
+eleven snapshots under the shared two-worker limit.
+
+On ibara, run the five modules from the
+[earlier receipt](../design/confirmed-effect-observer-2026-12-28.json) in a
+fresh private export using Python 3.14 and no distribution across workers. All
+50 passed in 21.16 seconds. The largest child resident set during the export
+and replay was 70,216 KiB. Verbose child import traces placed the observer,
+guard fixture and production removal module in the export. In each layout the
+kernel refused a directory unlink with EISDIR. Its audit event confirmed
+nothing. Only the separate positive file unlink supplied one member. Neither
+trial supplied a completed group. Both released their guards.
+
+- Omit the failed syscall. Both layouts failed the missing kernel refusal
+  assertion.
+- Compare the completed sequence by length only. Both layouts incorrectly
+  supplied completion for a reordered sequence.
+- Permit a duplicate key in a new group context. The duplicate admission
+  control failed.
+
+Each selected test passed before the fault and after byte-for-byte restoration.
+Faulted tests exited with status one. The child runs ended and left the exports
+under the evidence lease. In an earlier rehearsal removing the release identity
+check let the original cancellation escape pytest with status two. The four
+intact release controls passed after restoration. Do not count the interrupted
+run as a passing mutation test.
+
+Keep EP-E3 open for final hosted results and assessment. No managed writer or
+native cost claim follows from this fixture.
