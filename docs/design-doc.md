@@ -589,19 +589,19 @@ and add trace-context propagation the one-shot timer model does not use.
 
 ## 8. Failure modes and limits
 
-| Failure                   | Implemented response                                        | Limit                                                          |
-| ------------------------- | ----------------------------------------------------------- | -------------------------------------------------------------- |
-| Invalid explicit root     | Exit 1 before the sweep.                                    | No other root is cleaned.                                      |
-| Invalid configuration     | Exit 2 before deletion.                                     | A missing config file is permitted.                            |
-| Incomplete discovery      | Abandon the sweep without deletion or state saving.         | Metadata reads and lock acquisition may already have occurred. |
-| Mount inside a target     | Keep the target; report `mount-point`.                      | A mount made after the last read is not seen.                  |
-| Unreadable mount table    | Keep every target it concerns; report `mount-unknown`.      | Without `/proc/self/mountinfo` nothing is deleted.             |
-| Unknown target filesystem | Preserve that target and warn.                              | Other identified targets can proceed.                          |
-| Initial usage unavailable | Preserve the filesystem's candidates and its previous mode. | This path can return 0; no recovery reading was established.   |
-| Usage reread unavailable  | Stop that plan and report unresolved recovery.              | Earlier deletions remain completed.                            |
-| Deletion failure          | Record failure and continue eligible work.                  | Entries are gone whole or still held for a later sweep.        |
-| State-save failure        | Propagate the error; the CLI returns 1.                     | Completed deletions cannot be rolled back.                     |
-| Lock contention           | Report a successful no-op.                                  | Different lock paths do not coordinate.                        |
+| Failure                   | Implemented response                                        | Limit                                                                                            |
+| ------------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| Invalid explicit root     | Exit 1 before the sweep.                                    | No other root is cleaned.                                                                        |
+| Invalid configuration     | Exit 2 before deletion.                                     | A missing config file is permitted.                                                              |
+| Incomplete discovery      | Abandon the sweep without deletion or state saving.         | Metadata reads and lock acquisition may already have occurred.                                   |
+| Mount inside a target     | Keep the target; report `mount-point`.                      | A mount made after the last read is not seen.                                                    |
+| Unreadable mount table    | Keep every target it concerns; report `mount-unknown`.      | Without `/proc/self/mountinfo` nothing is deleted.                                               |
+| Unknown target filesystem | Preserve that target and warn.                              | Other identified targets can proceed.                                                            |
+| Initial usage unavailable | Preserve the filesystem's candidates and its previous mode. | This path can return 0; no recovery reading was established.                                     |
+| Usage reread unavailable  | Stop that plan and retain its previous mode.                | Only pressure and critical modes report unresolved recovery. Earlier deletions remain completed. |
+| Deletion failure          | Record failure and continue eligible work.                  | Entries are gone whole or still held for a later sweep.                                          |
+| State-save failure        | Propagate the error; the CLI returns 1.                     | Completed deletions cannot be rolled back.                                                       |
+| Lock contention           | Report a successful no-op.                                  | Different lock paths do not coordinate.                                                          |
 
 There is a time-of-check/time-of-use interval between the last guard and the
 end of `shutil.rmtree`. A build can start, a path can change, or a mount can
