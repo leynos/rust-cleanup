@@ -18,7 +18,7 @@ from rust_cleanup.artefact_reporting import (
     project,
 )
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
-from rust_cleanup.group_attempt import AttemptPorts
+from rust_cleanup.group_attempt import AttemptPorts, preserve_primary
 from rust_cleanup.group_batch import UnitBatch, run_batch
 from rust_cleanup.group_removal import remove_group
 from rust_cleanup.plans import is_recovered
@@ -120,11 +120,37 @@ class GroupExecution:
 
         try:
             self._dispatch(plan, positions)
+            self._verify_stage(start, positions)
         except BaseException:
             with contextlib.suppress(BaseException):
                 summarize()
             raise
         summarize()
+
+    def _verify_stage(
+        self, start: int, positions: cabc.Sequence[GroupDisposition]
+    ) -> None:
+        """Keep only the matched prefix for an interrupted stage warning.
+
+        For example, a record from an excluded filesystem cannot replace a
+        missing record even if the total count stays unchanged.
+
+        Raises
+        ------
+        ValueError
+            When a returned batch lost, added or substituted a position.
+        """
+        # The aggregate projection knows how many positions were excluded,
+        # but only this partition knows which ones belonged to the stage.
+        for offset, slot in enumerate(positions, start):
+            if offset >= len(self.records) or self.records[offset].group != slot.group:
+                del self.records[offset:]
+                msg = "terminal position differs from the executable plan"
+                raise ValueError(msg)
+        if len(self.records) > start + len(positions):
+            del self.records[start + len(positions) :]
+            msg = "extra terminal position outside the executable plan"
+            raise ValueError(msg)
 
     def _dispatch(
         self, plan: FilesystemPlan, positions: cabc.Sequence[GroupDisposition]
@@ -155,7 +181,9 @@ class GroupExecution:
             self.records.append(result)
             if entered:
                 entered = False
-                refresh_usage(plan, owner.usage_getter, warn=warnings.append)
+                refresh_usage(
+                    plan, owner.usage_getter, warn=warnings.append, after_group=True
+                )
 
         ports = AttemptPorts(
             owner.deletion_checks(),
@@ -177,8 +205,8 @@ class GroupExecution:
                     ports,
                     stop_reason=lambda: _stop_reason(plan),
                 )
-        except BaseException:
-            with contextlib.suppress(BaseException):
+        except BaseException as primary:
+            with preserve_primary(primary, "Usage warning"):
                 for warning in warnings:
                     owner.warn(warning)
             raise

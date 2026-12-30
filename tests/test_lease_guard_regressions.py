@@ -1,16 +1,25 @@
-"""Guard unsafe fallback and refusal-marker inheritance on strict launches."""
+"""Guard unsafe fallback and refusal-marker inheritance on strict launches.
+
+These regressions protect refusal and ownership checks before the wider
+custody lifecycle tests exercise successful handoff.
+"""
 
 import os
 import socket
 import typing as typ
+from unittest import mock
 
 from lease_support import held_shared_lease
+from test_lease_workflow_support import launcher_environment
 
-from rust_cleanup import lease_custody, lease_launcher
+from rust_cleanup import lease_custody, lease_launch_execution, lease_launcher
+from rust_cleanup.lease_launch_dependencies import LaunchDependencies
+from rust_cleanup.lease_launch_state import Execution
 from rust_cleanup.lease_refusal import RefusalChannel
 from rust_cleanup.lease_registry import LeaseRegistry
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
     import pytest
@@ -25,8 +34,10 @@ def test_strict_refusal_never_runs_the_unleased_fallback(
     (workspace / "Cargo.toml").write_text("[workspace]\nmembers = []\n")
     monkeypatch.chdir(workspace)
     journal = tmp_path / "unleased.log"
-    started = tmp_path / "started"
-    command = ("/bin/sh", "-c", f"touch {started}")
+
+    unexpected_start = mock.Mock(
+        side_effect=AssertionError("strict refusal must not launch work")
+    )
     registry = LeaseRegistry(tmp_path / "registry")
 
     status = lease_launcher.main(
@@ -36,13 +47,14 @@ def test_strict_refusal_never_runs_the_unleased_fallback(
             "--unleased-on-refusal",
             str(journal),
             "--",
-            *command,
+            "true",
         ],
         lease_registry=registry,
+        environment=launcher_environment(tmp_path, workspace),
+        dependencies=LaunchDependencies(workload=unexpected_start),
     )
 
     assert status == lease_launcher.EXIT_REFUSED, "strict refusal exits refused"
-    assert not started.exists(), "unsafe fallback did not run the workload"
     assert not journal.exists(), "strict refusal did not record an unleased run"
 
 
@@ -55,7 +67,9 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
     control_child = socket.socketpair()[1]
     observed: list[bool] = []
 
-    def inspect(_command: tuple[str, ...], _environment: dict[str, str]) -> int:
+    def inspect(
+        _command: cabc.Sequence[str], _environment: cabc.Mapping[str, str]
+    ) -> int:
         """Record descriptor inheritance at the workload boundary.
 
         Returns
@@ -66,8 +80,8 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
         observed.append(os.get_inheritable(marker_write))
         return 0
 
-    monkeypatch.setattr(lease_launcher, "start_workload", inspect)
-    execution = lease_launcher._Execution(
+    execution = Execution(
+        workload=inspect,
         strict=True,
         command=("true",),
         units=(unit,),
@@ -78,7 +92,9 @@ def test_strict_workload_cannot_inherit_the_refusal_marker(
         custodian_start=lambda *_: lease_custody.CustodianStart(control_child),
     )
     try:
-        result = lease_launcher._run(execution, [lease], registry.directory)
+        inherited_on_entry = True
+        os.set_inheritable(marker_write, inherited_on_entry)
+        result = lease_launch_execution._run(execution, [lease], registry.directory)
         assert result == 0, "strict workload reaches exec boundary"
         assert observed == [False], "marker cannot be inherited by workload"
     finally:

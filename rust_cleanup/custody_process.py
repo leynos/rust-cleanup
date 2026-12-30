@@ -4,13 +4,14 @@ This adapter keeps fork, descriptor discovery and session creation injectable
 without changing the offered lease protocol.
 """
 
+import contextlib
 import dataclasses as dc
 import os
 import socket
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.custody_diagnostics import record
+from rust_cleanup.custody_diagnostics import CustodyCategory, record
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
 
 if typ.TYPE_CHECKING:
@@ -48,7 +49,17 @@ class CustodyProcess:
     fork: cabc.Callable[[], int] = os.fork
     setsid: cabc.Callable[[], None] = os.setsid
     descriptors: cabc.Callable[[], tuple[int, ...]] = _descriptors
-    report: cabc.Callable[[str], None] = record
+    report: cabc.Callable[[CustodyCategory], None] = record
+
+    def notice(self, category: CustodyCategory) -> None:
+        """Attempt a bounded diagnostic without interrupting custody cleanup.
+
+        For example, a failed ``scope-empty`` transport must not strand the
+        fences whose scope has already been established empty. Programmer
+        errors and process interruption retain their ordinary propagation.
+        """
+        with contextlib.suppress(OSError):
+            self.report(category)
 
 
 PROCESS = CustodyProcess()

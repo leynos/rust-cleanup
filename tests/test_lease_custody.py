@@ -9,20 +9,29 @@ delegation. Separate rejection cases exercise the real scope validator.
 import dataclasses as dc
 import os
 import socket
+import typing as typ
 from pathlib import Path
+from unittest import mock
 
 import hypothesis as hyp
 import pytest
 from cargo_resolution_support import make_workspace
+from custody_support import track_custody_process
+from fault_support import fail_with_os_error
 from hypothesis import strategies as st
 from test_lease_workflow_support import launcher_environment, wait_for
 
 from rust_cleanup import custody_protocol, lease_custody, lease_refusal
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
+from rust_cleanup.custody_policy import OfferKind, refuses_offer
 from rust_cleanup.custody_process import PROCESS, CustodyProcess
+from rust_cleanup.lease_launch_dependencies import LaunchDependencies
 from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 
 @pytest.mark.parametrize("offer", ["v1:3", "v1:1", "v1:03", "v1:9,9", "v2:7", ""])
@@ -38,8 +47,12 @@ def test_nested_offers_refused(offer: str) -> None:
 def test_legacy_is_never_translated(raw: str) -> None:
     """No number list alone establishes the v1 custody agreement."""
     environment = {"RUST_CLEANUP_LEASE_FDS": raw}
-    assert custody_protocol.incompatible(environment, strict=True), "mixed protocol"
-    assert not custody_protocol.incompatible(environment, strict=False), "legacy"
+    assert refuses_offer(custody_protocol.offer_kind(environment), strict=True), (
+        "mixed protocol"
+    )
+    assert not refuses_offer(custody_protocol.offer_kind(environment), strict=False), (
+        "legacy"
+    )
 
 
 def _offer_peer(
@@ -56,7 +69,7 @@ def _offer_peer(
     assert held is not None, "producer needs a lease"
     with held:
         peer = lease_custody.start_custodian(
-            {}, registry.directory, held.descriptors, process=process
+            OfferKind.ABSENT, registry.directory, held.descriptors, process=process
         ).channel
         assert peer is not None, "control socket required"
         peer.settimeout(10)
@@ -84,9 +97,14 @@ def test_armed_until_scope_empties(custody_target: tuple[LeaseRegistry, Path]) -
         assert registry.try_exclusive(tree)[1] is None, "client loss cannot release"
     finally:
         events.write_bytes(b"populated 0\n")
+    _await_release(registry, tree)
+
+
+def _await_release(registry: LeaseRegistry, tree: Path) -> None:
+    """Wait for the kernel lock even after the control socket closes."""
     wait_for(
         lambda: registry.inspect(tree) is LeaseStatus.ACQUIRED,
-        "the empty scope retained its lease",
+        "the custodian retained its lease",
     )
     _assert_released(registry, tree)
 
@@ -126,6 +144,17 @@ def test_preflight_marker(tmp_path: Path, variable: str, *, collision: bool) -> 
     assert marker.read_bytes() == expected, "respect the independent marker"
 
 
+def _lock_identity(stat: os.stat_result) -> tuple[int, int]:
+    """Compare lock descriptors across file systems.
+
+    Returns
+    -------
+    tuple[int, int]
+        The device and inode identifying the open file.
+    """
+    return stat.st_dev, stat.st_ino
+
+
 def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     """Root and exact-path locks reach the strict adapter once per inode."""
     workspace = make_workspace(tmp_path / "ws")
@@ -134,7 +163,7 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
     monkeypatch.chdir(workspace)
     registry = LeaseRegistry(tmp_path / "registry")
 
-    def inspect(_command: object, child: dict[str, str]) -> int:
+    def inspect(_command: object, child: cabc.Mapping[str, str]) -> int:
         """Check the inheritance set at the exec boundary.
 
         Returns
@@ -144,25 +173,27 @@ def test_nested_output_offer(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) ->
         """
         raw = child[custody_protocol.OFFER].removeprefix("v1:")
         offered = tuple(map(int, raw.split(",")))
-        identities = {os.fstat(fd).st_ino for fd in offered}
-        locks = {path.stat().st_ino for path in registry.directory.glob("*.lock")}
+        identities = {_lock_identity(os.fstat(fd)) for fd in offered}
+        locks = {
+            _lock_identity(path.stat()) for path in registry.directory.glob("*.lock")
+        }
         assert identities == locks, "cover every registry lock"
         assert len(identities) == len(offered), "only one descriptor per inode"
         inherited = {
             int(entry.name)
             for entry in Path("/proc/self/fd").iterdir()
             if entry.exists()
-            and entry.stat().st_ino in locks
+            and _lock_identity(entry.stat()) in locks
             and os.get_inheritable(int(entry.name))
         }
         assert inherited == set(offered), "no unlisted lease may survive exec"
         return 17
 
-    monkeypatch.setattr("rust_cleanup.lease_launcher.start_workload", inspect)
     status = main(
         ["--lease-handoff", "v1", "--", "cargo", "build"],
         lease_registry=registry,
         environment=env,
+        dependencies=LaunchDependencies(workload=inspect),
     )
     assert status == 17, "nested output must reach the adapter"
 
@@ -188,14 +219,17 @@ def test_loss_after_arm_leaves_a_persistent_fence(
     events.touch()
     events.write_bytes(b"populated 1\n")
     kernel = dc.replace(_fixture_scope(events), sleep=lambda _delay: os._exit(1))
-    process = dc.replace(PROCESS, kernel=kernel)
+    process, children = track_custody_process(dc.replace(PROCESS, kernel=kernel))
     with _offer_peer(registry, tree, process) as peer:
         _arm(peer, events)
         assert not peer.recv(10), "the custodian exits before checking custody"
+    (child,) = children
+    _, status = os.waitpid(child, 0)
+    assert os.waitstatus_to_exitcode(status) == 1, "simulate loss after arm"
     fences = list(registry.directory.glob("*.pending"))
     assert fences, "the pending link must survive loss"
-    assert registry.try_exclusive(tree)[1] is None, "an upgraded cleaner must refuse"
-    assert registry.inspect(tree) is not LeaseStatus.ACQUIRED, "inspection must agree"
+    assert registry.try_exclusive(tree) == (LeaseStatus.FENCED, None), "durable fence"
+    assert registry.inspect(tree) is LeaseStatus.FENCED, "inspection must agree"
 
 
 def test_failed_offer_releases_before_reporting(
@@ -246,16 +280,17 @@ def test_failed_offer_releases_before_reporting(
             ],
             lease_registry=registry,
             environment=env,
-            custodian_start=lambda *_: lease_custody.CustodianStart(
-                None, "unavailable"
+            dependencies=LaunchDependencies(
+                process=dc.replace(PROCESS, socketpair=fail_with_os_error("private"))
             ),
         )
     assert status == EXIT_REFUSED, "a failed offer cannot start the workload"
     assert notifications == ["marker", "diagnostic"], notifications
     assert marker.read_bytes() == b"refusal=descriptor-handoff\n", "actual refusal"
-    assert any("cannot establish lease custody" in line for line in diagnostics), (
-        "exercise the custody diagnostic before the launcher's final cleanup"
-    )
+    assert any(
+        "cannot establish lease custody: socketpair-failed" in line
+        for line in diagnostics
+    ), "exercise the custody diagnostic before the launcher's final cleanup"
 
 
 @pytest.mark.parametrize(
@@ -278,7 +313,7 @@ def test_untrusted_scope_packet_is_refused(
             socket.send_fds(peer, [packet], [stream.fileno()])
         assert peer.recv(10) == b"", "untrusted scope must not be acknowledged"
     assert not list(registry.directory.glob("*.pending")), "rejection cannot fence"
-    _assert_released(registry, tree)
+    _await_release(registry, tree)
 
 
 def _fixture_scope(events: Path) -> CustodyEnvironment:
@@ -297,3 +332,64 @@ def _fixture_scope(events: Path) -> CustodyEnvironment:
             else KERNEL.readlink(fd)
         ),
     )
+
+
+@pytest.mark.parametrize("blocked", [True, False], ids=["blocked", "raises"])
+def test_failed_fork_preserves_marker_and_releases_leases(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, blocked: bool
+) -> None:
+    """A stalled or failed reporter cannot hold a lease or hide the refusal."""
+    import threading
+    from concurrent.futures import ThreadPoolExecutor
+
+    from rust_cleanup.lease_refusal import RefusalClass, marker_line
+
+    classify = mock.Mock(wraps=custody_protocol.offer_kind)
+    monkeypatch.setattr(custody_protocol, "offer_kind", classify)
+    workspace = make_workspace(tmp_path / "ws")
+    monkeypatch.chdir(workspace)
+    registry = LeaseRegistry(tmp_path / "registry")
+    reporting, resume = threading.Event(), threading.Event()
+
+    def report(category: str) -> None:
+        """Hold the diagnostic until the cleaner and caller have checked state."""
+        assert category == "fork-failed", "only the failed stage is logged"
+        reporting.set()
+        if blocked:
+            assert resume.wait(10), "the caller must release the diagnostic"
+        else:
+            fail_with_os_error("syslog unavailable")()
+
+    process = dc.replace(PROCESS, fork=fail_with_os_error("private"), report=report)
+    marker = tmp_path / "marker"
+    with marker.open("wb") as stream, ThreadPoolExecutor(max_workers=1) as pool:
+        invocation = pool.submit(
+            main,
+            [
+                "--lease-handoff",
+                "v1",
+                "--refusal-fd",
+                str(stream.fileno()),
+                "--",
+                "cargo",
+                "build",
+            ],
+            lease_registry=registry,
+            environment=launcher_environment(tmp_path, workspace),
+            dependencies=LaunchDependencies(process=process),
+        )
+        try:
+            assert reporting.wait(5), "the fork failure must reach the reporter"
+            if blocked:
+                _assert_released(registry, workspace / "target")
+                assert marker.read_bytes() == marker_line(
+                    RefusalClass.DESCRIPTOR_HANDOFF
+                ), "announce before reporting"
+        finally:
+            resume.set()
+        assert invocation.result(timeout=5) == EXIT_REFUSED, "preserve refusal status"
+        assert marker.read_bytes() == marker_line(RefusalClass.DESCRIPTOR_HANDOFF), (
+            "announce exactly once"
+        )
+
+    assert classify.call_count == 1, "classify once before custody startup"

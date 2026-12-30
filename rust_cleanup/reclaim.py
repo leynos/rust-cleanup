@@ -16,6 +16,9 @@ import enum
 import typing as typ
 
 from rust_cleanup.diagnostics import (
+    PROTECT_LEASE_CUSTODY_PENDING,
+    PROTECT_LEASE_HELD,
+    PROTECT_LEASE_UNKNOWN,
     PROTECT_RECENT,
     PROTECT_REVALIDATION_CHANGED,
     PROTECT_UNKNOWN_ACTIVITY,
@@ -93,6 +96,23 @@ class LeaseStatus(enum.Enum):
     BUSY = enum.auto()
     FENCED = enum.auto()
     UNKNOWN = enum.auto()
+
+
+def lease_protection_reason(status: LeaseStatus) -> str:
+    """Classify a refused or missing lease, e.g. FENCED preserves custody.
+
+    Callers establish successful acquisition separately. An ACQUIRED status
+    without its required holder therefore retains the UNKNOWN protection.
+
+    Returns
+    -------
+    str
+        The stable protection reason for receipts and diagnostics.
+    """
+    return {
+        LeaseStatus.BUSY: PROTECT_LEASE_HELD,
+        LeaseStatus.FENCED: PROTECT_LEASE_CUSTODY_PENDING,
+    }.get(status, PROTECT_LEASE_UNKNOWN)
 
 
 class TreeLease(typ.Protocol):

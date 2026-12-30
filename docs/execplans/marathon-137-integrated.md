@@ -26,7 +26,7 @@ five explicit fallback locations to the home directory.
 
 ## Milestones
 
-- [ ] EP-J1. Challenge the merge rehearsal. Adopt PR124 without rewriting the
+- [x] EP-J1. Challenge the merge rehearsal. Adopt PR124 without rewriting the
   earlier property history. Verify the two renderer examples and keep the
   earlier wheel and role receipts distinct from the candidate.
 - [ ] EP-J2. After the PR136 join preserve strict path resolution and the
@@ -58,3 +58,20 @@ after acquisition and on the busy path. Verify protected bytes and the
 post-writer second sweep. Record all ten root cases explicitly, independently
 of the serial matrix selection. Verify CLI consent and lockfile consistency on
 the merged subject. A source result cannot replace installed or managed trials.
+
+## Rehearsal against the joined source
+
+PR124 joined at b3455482. Its seven gates passed with 3849 tests, 810 skips and
+eleven snapshots. PR136 source 6c7bb26d added its receipt at e27909c4 without
+changing executable inputs. The rehearsal preserved both independent sets of
+root assertions, the path check and shared lease refusal, five additional
+property rows and the distinct duplication decisions. The rehearsal passed 68
+root, CLI and sequence cases.
+
+Initially an omitted partial fence was caught only by result unpacking. Order
+the protected partial unit before the eligible one so reaching recovery cannot
+mask the fault. Check physical survival before accounting. In the rehearsal,
+changing the fifth root failed the selected-path comparison. Omitting only the
+whole or only the partial link lost the corresponding protected directory or
+member. Each fault sat between passing controls. Recheck the published
+candidate separately.

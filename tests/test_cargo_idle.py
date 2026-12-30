@@ -9,6 +9,7 @@ import pytest
 from cargo_resolution_support import cargo_environment, make_workspace, write_config
 
 from rust_cleanup.lease_identity import LeaseIdentityError
+from rust_cleanup.lease_launch_dependencies import LaunchDependencies
 from rust_cleanup.lease_launcher import main
 from rust_cleanup.lease_policy import lease_units_for
 
@@ -151,18 +152,19 @@ def test_the_launcher_starts_it_without_a_lease_or_a_log_line(
     for name, value in cargo_environment(tmp_path).items():
         monkeypatch.setenv(name, value)
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
-    monkeypatch.setattr(
-        "rust_cleanup.lease_launcher.start_workload",
-        lambda command, _environment: started.append(list(command)) or 0,
-    )
 
-    status = main([
-        "--unleased-on-refusal",
-        str(journal),
-        "--",
-        "cargo",
-        "--version",
-    ])
+    status = main(
+        [
+            "--unleased-on-refusal",
+            str(journal),
+            "--",
+            "cargo",
+            "--version",
+        ],
+        dependencies=LaunchDependencies(
+            workload=lambda command, _environment: started.append(list(command)) or 0
+        ),
+    )
 
     assert (status, started) == (0, [["cargo", "--version"]]), "it did not start"
     assert not journal.exists(), "a log line was written"

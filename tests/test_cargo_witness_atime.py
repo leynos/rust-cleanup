@@ -53,17 +53,21 @@ def _times(entries: list[Path], *, directories: bool) -> dict[Path, tuple[int, i
 
 
 def _require_moving_times(beside: Path) -> None:
-    """Read an old file normally, or this mount can witness nothing."""
+    """Require independent file and directory times to move on this mount."""
     probe = beside / "atime-control"
     probe.write_bytes(b"x")
-    _age([probe])
-    before = probe.lstat().st_atime_ns
+    directory = beside / "directory-atime-control"
+    directory.mkdir()
+    _age([probe, directory])
+    before = {path: path.lstat().st_atime_ns for path in (probe, directory)}
     probe.read_bytes()
-    if probe.lstat().st_atime_ns <= before:
-        reason = "a plain read on this mount did not move an access time"
-        if os.environ.get(support.MODE_VARIABLE) == "required":
-            pytest.fail(reason)
-        pytest.skip(reason)
+    tuple(directory.iterdir())
+    for path, kind in ((probe, "file"), (directory, "directory")):
+        if path.lstat().st_atime_ns <= before[path]:
+            reason = f"a plain read on this mount did not move {kind} access time"
+            if os.environ.get(support.MODE_VARIABLE) == "required":
+                pytest.fail(reason)
+            pytest.skip(reason)
 
 
 def _partially_cleaned(crate: support.Crate) -> Path:

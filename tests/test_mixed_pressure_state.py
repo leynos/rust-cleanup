@@ -79,7 +79,7 @@ def _expire(lab: Lab, reading: int, mode: str) -> None:
     whole = mode == "critical"
     assert lab.result.planned_deletions == ((cold,) if whole else ()), lab.result
     assert lab.result.filesystems[0].selected_mode == mode, lab.result
-    tails = {"normal": (), "pressure": (74,), "critical": (94, 89)}
+    tails = {"normal": (90,), "pressure": (74,), "critical": (94, 89)}
     lab.command({"a": (reading, *tails[mode])}, "--artefacts")
     assert lab.result.filesystems[0].selected_mode == mode, lab.result
     assert cold.exists() != whole, cold
