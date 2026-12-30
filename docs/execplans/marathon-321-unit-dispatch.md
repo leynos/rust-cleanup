@@ -32,7 +32,7 @@ This work makes no fairness claim.
 
 ## Execution and recovery
 
-- [ ] EP-U1. Compare the three code blobs to 64f6a9c6. Update the inventory,
+- [x] EP-U1. Compare the three code blobs to 64f6a9c6. Update the inventory,
   layout and developer guidance. Check the guard and lease tests with pytest
   and the inventory enumeration. In a private copy forget a profile stop and
   require the interleaved or generated test to fail between passes.
@@ -88,11 +88,11 @@ debug profile can hide a subsequent changed unit mapping for that same profile.
 A later release profile could then run if the mapping returns. The resolver
 already observed the change. Preserve it without another lookup.
 
-- [ ] Reproduce both a moved and an unreadable mapping behind the busy
+- [x] Reproduce both a moved and an unreadable mapping behind the busy
   profile. Include an independent target on the same unit that must still
   complete. Require no subsequent guard for the affected target and no revival
   after restoration. Retain the busy-only control.
-- [ ] Record the first target failure before applying any profile veto.
+- [x] Record the first target failure before applying any profile veto.
   Preserve earlier target reasons. Document the acquired handle's unit
   requirement for partial dispatch while retaining release-only compatibility
   for whole targets. Check missing and wrong handles. Repeat directed tests,
@@ -108,15 +108,38 @@ and seven gates passed with 3,414 tests, 743 skips and six snapshots. The
 initial PR130 integration passed its 97 focused tests. Review identified two
 additional controls. No change of runtime policy is needed.
 
-- [ ] Attempt with an acquired release-only handle. Require release once,
+- [x] Attempt with an acquired release-only handle. Require release once,
   no guard and an unknown lease reason for every position. An absent attribute
   cannot be replaced with the requested unit. Make that substitution in a
   private copy and require the new test to fail.
-- [ ] First stop the target for an active build. Resolve another position
+- [x] First stop the target for an active build. Resolve another position
   to a different unit, then restore its original mapping. Check all three
   reasons, one guard and no removal. Overwriting the first reason must fail
   between passing runs. Keep the existing narrow-profile control.
-- [ ] Expand the module description to record both stop scopes and which
+- [x] Expand the module description to record both stop scopes and which
   component owns selection. Recheck CodeScene, seven gates and hosted review.
   Preserve the previous receipt if either fault is missed. Do not repeat the
   downstream join while the predecessor is under review.
+
+### EP-U5. Protect the primary error during recording
+
+At 67ea9640 the 37 focused cases and seven local gates passed with 3,416
+passes, 743 skips and six snapshots. Treating a release-only handle as bound
+and replacing the first target stop each failed a single directed control
+between passes. Review 8218897944 confirmed the scoped implementation. EP-U2
+still requires the final hosted and review checks.
+
+The Testing row in 8217398852 identifies a separate error boundary in the
+attempt imported by this dispatch branch. Release coverage alone cannot
+exercise a recording failure. Keep the existing port and scripted World.
+
+- [ ] Interrupt during the running check and fail the recording callback.
+  Require one cancelled preservation, original exception identity and only the
+  operation and type in its note. Also fail recording after a successful
+  removal. The recording error alone must propagate. Check each release and the
+  removal count in both cases. Limit the addition to 45 test lines.
+- [ ] Remove the recording protection alone in a private copy. Only the
+  interrupted case must fail between passes. Repeat the focused suites,
+  CodeScene and seven gates. Refresh the saved check. No runtime change or new
+  reason is authorized. Keep the prior controls if either release is missed or
+  the initiating exception changes.
