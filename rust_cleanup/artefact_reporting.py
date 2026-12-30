@@ -6,6 +6,7 @@ import types
 import typing as typ
 
 from rust_cleanup.artefact_contracts import GroupCounts
+from rust_cleanup.errors import preserve_primary
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -136,9 +137,9 @@ def group_stage(
     fields: dict[str, object] = {"outcome": "completed"}
     try:
         yield fields
-    except BaseException:
+    except BaseException as primary:
         fields["outcome"] = "failed"
-        with contextlib.suppress(BaseException):
+        with preserve_primary(primary, "Group finish"):
             trace.events.emit(
                 operation, "finish", duration_ms=span.close(), **common, **fields
             )

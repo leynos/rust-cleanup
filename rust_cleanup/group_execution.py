@@ -6,7 +6,6 @@ This module owns no traversal, lease protocol or filesystem adapter.
 """
 
 import collections
-import contextlib
 import itertools
 import typing as typ
 
@@ -79,10 +78,10 @@ class GroupExecution:
         try:
             with group_stage(self._trace, "artefact_deletion", mode=mode) as fields:
                 self._run_stage(plan, positions, fields)
-        except BaseException:
+        except BaseException as primary:
             # A finish sink can interrupt even after every disposition arrived.
             # Do not retry delivery or replace the original interruption.
-            with contextlib.suppress(BaseException):
+            with preserve_primary(primary, "Group warning"):
                 counts = GroupCounts.from_dispositions(self.records[start:])
                 self._reclaimer.warn(
                     "Warning: artefact cleanup interrupted on this filesystem. "
@@ -109,8 +108,8 @@ class GroupExecution:
         try:
             self._dispatch(plan, positions)
             self._verify_stage(start, positions)
-        except BaseException:
-            with contextlib.suppress(BaseException):
+        except BaseException as primary:
+            with preserve_primary(primary, "Group summary"):
                 summarize()
             raise
         summarize()

@@ -2,6 +2,7 @@
 
 import dataclasses
 import typing as typ
+from unittest import mock
 
 import pytest
 from conftest import InactiveBuilds, RecordingSink, synthetic_identity
@@ -11,6 +12,7 @@ from test_combined_reclamation import _intact
 from test_group_events import BrokenFinish
 from test_normal_group_interrupt import Interrupted, _inject, interrupt_release
 
+from rust_cleanup import group_execution
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.observability import EventEmitter
 from rust_cleanup.reclaim import LeaseStatus
@@ -119,6 +121,14 @@ def test_only_the_interrupted_filesystem_reports_progress(
                 monotonic=lambda: 0.0,
             )
     assert raised.value is cancelled, "secondary error replaced cancellation"
+    assert (
+        getattr(cancelled, "__notes__", [])
+        == {
+            "working": [],
+            "broken": ["Group warning also failed (RuntimeError)"],
+            "finish": ["Group finish also failed (RuntimeError)"],
+        }[sink]
+    ), cancelled
     assert (delivery.__traceback__ is not None) == (sink == "finish"), sink
     assert not (first / f"debug/.fingerprint/p-{done}").exists(), first
     assert (last / f"debug/deps/libp-{current}.rlib").exists() == (trial.absent == 0), (
@@ -194,14 +204,21 @@ def test_guard_inspection_cancelled_before_any_unlink(tmp_path: Path) -> None:
     probe.check("0 completed, 0 failed, 1 preserved", 0)
 
 
+@pytest.mark.parametrize("broken_summary", [False, True])
 def test_release_failure_between_batches_keeps_the_completed_record(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, broken_summary: bool
 ) -> None:
     """Count the three files and the owned directory before the second batch."""
     first, pending, unit, _ = _two_units(tmp_path)
     probe = WarningProbe(LeaseRegistry(tmp_path / "leases"), first)
     failure = RuntimeError("outer release failed")
     interrupt_release(monkeypatch, probe.registry, first, failure)
+    if broken_summary:
+        monkeypatch.setattr(
+            group_execution,
+            "deletion_fields",
+            mock.Mock(side_effect=ValueError("private")),
+        )
     with pytest.raises(RuntimeError, match="outer release failed") as raised:
         _sweep(
             tmp_path,
@@ -212,6 +229,8 @@ def test_release_failure_between_batches_keeps_the_completed_record(
             monotonic=lambda: 0.0,
         )
     assert raised.value is failure, "lost the release error"
+    notes = ["Group summary also failed (ValueError)"] if broken_summary else []
+    assert getattr(failure, "__notes__", []) == notes, failure
     assert not (first / f"debug/.fingerprint/p-{unit}").exists(), first
     assert not (first / f"debug/deps/libp-{unit}.rlib").exists(), first
     _intact(pending, "b")

@@ -217,6 +217,7 @@ def test_interruption_beats_a_broken_finish_sink(tmp_path: Path) -> None:
             usage_getter=stop,
         )
     assert raised.value is cancelled, "finish sink replaced the primary exception"
+    assert cancelled.__notes__ == ["Group finish also failed (RuntimeError)"], cancelled
     start, finish = stages(sink)
     assert start["lifecycle"] == "start", start
     assert finish["outcome"] == "failed", finish

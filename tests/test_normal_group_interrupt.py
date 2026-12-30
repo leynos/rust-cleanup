@@ -181,10 +181,15 @@ def test_interrupted_measurement(
     if secondary == "receipt":
         _check_receipt(tmp_path, receipt, stop)
     if secondary == "warning":
-        assert stop.__notes__ == ["Unread warning also failed (RuntimeError)"], stop
+        assert stop.__notes__ == [
+            "Group warning also failed (RuntimeError)",
+            "Unread warning also failed (RuntimeError)",
+        ], stop
     assert readings.call_count == 2, "lost or repeated refresh"
     expected = secondary != "none" and (secondary, trial.point) != ("inner", "release")
-    assert bool(getattr(stop, "__notes__", [])) == expected, secondary
+    notes = stop.__notes__.copy()
+    notes.remove("Group warning also failed (RuntimeError)")
+    assert len(notes) == int(expected), (secondary, notes)
     _check(target, registry, records, trial)
 
 
@@ -253,7 +258,10 @@ def _check_receipt(tmp_path: Path, receipt: mock.Mock, stop: KeyboardInterrupt) 
         diagnostics
     )
     assert diagnostics.deleted == diagnostics.failed == 0, diagnostics
-    assert stop.__notes__ == ["Receipt recording also failed (RuntimeError)"], stop
+    assert stop.__notes__ == [
+        "Group warning also failed (RuntimeError)",
+        "Receipt recording also failed (RuntimeError)",
+    ], stop
 
 
 def _unread(patch: pytest.MonkeyPatch, target: Path) -> None:

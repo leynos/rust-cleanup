@@ -1502,3 +1502,8 @@ The generated normal sweeps reuse the private group builder and registry. Keep
 the winner and prefix oracles in the two test modules. Both use the same byte
 checks for retained and removed members. The oracle derives expected attempts
 from fixture ages and names without consulting the execution records.
+
+During interrupted group reporting, `preserve_primary` attaches only the
+operation and exception type if summary calculation, finish delivery or the
+warning also fails. The initiating exception still propagates. A finish failure
+without an earlier exception remains the primary failure.
