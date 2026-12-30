@@ -33,12 +33,12 @@ conservative outcome.
 
 ## Milestones
 
-- [ ] EP-N1. Review the original plan and code against PR129, including
+- [x] EP-N1. Review the original plan and code against PR129, including
   updated interruption semantics. Verify published head and exact parent,
   challenge this plan, then merge once. Carry the original configuration,
   invocation lock and dormant-by-default command boundary. No unrelated
   refactoring or new dependency.
-- [ ] EP-N2. Reproduce a zero-confirmed post-unlink interruption through the
+- [x] EP-N2. Reproduce a zero-confirmed post-unlink interruption through the
   composed group path. Confirm disk changes separately, usage refresh, original
   exception and release. Exercise the repeated deadline and a faster successful
   control. Recheck both layouts, mixed-age and busy units, invalidated whole
@@ -47,7 +47,7 @@ conservative outcome.
   failed-state, lost veto, skipped guard, extra batch and ignored stop faults
   on private copies with passing controls on each side. Keep partial pressure
   and richer reporting in PR132 and PR131.
-- [ ] EP-N3. Verify installed wheel provenance, command behaviour, real Cargo
+- [x] EP-N3. Verify installed wheel provenance, command behaviour, real Cargo
   and rebuild against this exact source with existing admitted disposable
   fixtures. Keep prior M3 evidence revision-specific. No live account, service,
   managed root or existing target tree is a fixture. Use only isolated Podman
@@ -160,6 +160,30 @@ already corrected in the incoming stack. A tracemalloc property failed once and
 could not reproduce in Hypothesis or a separate run. Keep the failed receipt
 and rerun all gates after the forward merge.
 
+## Normal sweep receipt
+
+At fa47ea190a934797e9660b5a11d0ed6b695e5b38 over PR129 f446057a, the seven
+gates passed with 3403 tests, 772 skips and six snapshots. Audit excludes the
+unpublished package. The merged source initially lost the original interrupt in
+twelve cases. The shared exception helper preserves it across recording,
+warning and release failures. All 83 focused cases passed. Three cycles with
+passing controls detected each of eight faults covering failed and refused
+measurements, ignored usage and profile stops, skipped guard, extra batch, lost
+veto and lost primary exception. CodeScene reported mean complexity of 5.14 in
+group attempt and 4.14 in group batch. Review these modules separately.
+
+On ibara the Python 3.14.10 installed wheel had SHA-256
+`812fef39a9ef2b98674c030df0dd6bb215063548609c740c9ffeb08420ea75a2`. Verified
+installed module bytes and ran Cargo 1.100.1 offline with one job on private
+XFS relatime storage. Build, check and test produced a per-unit fixture
+occupying 24707072 bytes. Preview and rollback preserved it. Explicit pruning
+removed seven files from one old unit and retained 106. Ordinary build restored
+the executable unit, check and test passed, and the next unchanged build
+reported two fresh artefacts. The binary printed 42. The fixture was removed.
+Elapsed time was 16.008 seconds with peak child resident memory of 117224 KiB.
+This single serial run does not cover managed writers, the installed matrix or
+scheduling. The progress decision remains open.
+
 ## Follow-up to review 8208361777
 
 The original EP-N2 receipt distinguishes a failed measurement or outer lease
@@ -179,3 +203,28 @@ writer and lost-lock controls with the original plan. Use private disposable
 trees only. Rerun all seven gates and the installed smoke on the revised
 source. Keep the previous receipts separate, and leave the progress decision
 open. Forward this repair to PR131 after qualification.
+
+## Inner release correction
+
+Source 34861c3741ff97cef2e162041b35317602a50205 passed all seven local gates
+with 3411 tests, 777 skips and six snapshots. Five combined cancellation
+controls failed before the repair. The inner release fault and lost unit veto
+were each detected three times between passing controls. A waiting real lease
+launcher kept its own group while an independent control completed. After the
+launcher exited a second command reclaimed the protected group.
+
+All five certified Cargo versions separately passed the new real sweep test on
+ibara in 74.08 seconds overall. After a gated build lost its lock names to
+clean and rebuild, planning used a real pre-writer snapshot and the attempt
+used fresh inspection. Every group was preserved with active-build. After the
+writer exited, a group was removed and an ordinary build succeeded. This tests
+the composed sweep on disposable crates with a shifted clock. It does not
+establish admission through Buildlimits.
+
+The new installed wheel had SHA-256
+`af29953543ceba487d95f76e66fa1aa1cbc86899605ff8d49cc6ba7f2e46cbac`. The same
+serial XFS procedure again removed seven files and retained 106. The repeat
+build rewrote only debug/smoke.d as in the paired control, with unchanged
+content. Both artefacts were fresh. The binary printed 42. Elapsed time was
+6.877 seconds with peak child resident memory of 116532 KiB. The disposable
+fixture and installation were retired.

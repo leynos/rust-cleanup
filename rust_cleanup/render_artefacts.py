@@ -1,4 +1,4 @@
-"""Print what a dry run found of old artefact groups; a line may name a path.
+"""Show planned or actual group outcomes and escape every displayed name.
 
 This module renders the artefact part of a dry run's report, after the lines of
 :mod:`rust_cleanup.render`. :func:`render_preview` writes to standard output
@@ -8,13 +8,16 @@ kept or was not examined. With ``verbose`` it first names each target with
 planned groups, and each group. :data:`PHRASES` holds the text for every reason
 a group or target is kept.
 
-:mod:`rust_cleanup.cli` calls it on a dry run that previewed. Every line passes
+For a real sweep, render_groups separates planning refusals from terminal
+records and warns once for removal errors. Every path passes
 through :func:`rust_cleanup.render.shown`.
 """
 
+import collections
 import sys
 import typing as typ
 
+from rust_cleanup.artefact_vocabulary import GroupState
 from rust_cleanup.artefact_vocabulary import PreservationReason as Reason
 from rust_cleanup.render import shown
 
@@ -24,6 +27,7 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup import artefact_contracts as contracts
     from rust_cleanup.artefact_preview import ArtefactPreview
+    from rust_cleanup.artefact_reporting import ArtefactReport
 
 _DAY: typ.Final = 86400
 
@@ -218,13 +222,61 @@ def render_preview(preview: ArtefactPreview, *, verbose: bool) -> None:
         print(shown(line, sys.stdout))
 
 
-def render_groups(records: tuple[contracts.GroupDisposition, ...]) -> None:
-    """Show normal-mode group outcomes separately from whole targets."""
-    from rust_cleanup.artefact_contracts import GroupCounts
+def _execution_lines(
+    tally: ArtefactReport, records: tuple[contracts.GroupDisposition, ...]
+) -> cabc.Iterator[str]:
+    """Separate groups refused before selection from later stops.
 
-    counts = GroupCounts.from_dispositions(records)
-    print(
-        f"Normal-mode artefact groups: {len(records)} planned, "
+    Yields
+    ------
+    str
+        One summary line or reason, with names escaped by the caller.
+    """
+    counts = tally.counts
+    yield (
+        f"Artefact groups: {tally.initially_planned} planned, "
         f"{counts.completed} completed, {counts.failed} failed, "
-        f"{counts.preserved} preserved."
+        f"{tally.preserved} preserved."
     )
+    yield (
+        f"  Member paths removed: {counts.completed_member_paths} "
+        f"in {counts.affected_retained_targets} retained target(s)"
+    )
+    yield f"  Eligible groups outside the active modes: {tally.outside_mode}"
+    yield f"  Entries not recognized as groups, and kept: {tally.skipped_entries}"
+    if tally.unexamined:
+        yield _unexamined_line(tally.unexamined)
+    for phrase, count in _ranked(tally.planning_preserved):
+        yield f"  Preserved during planning ({count}): {phrase}"
+    for point, reason in tally.disabled_mounts:
+        yield f"  Check access-time recording on {point}: {PHRASES[reason]}"
+    reasons = collections.Counter(
+        r.reason for r in records if r.state is GroupState.PRESERVED and r.reason
+    )
+    for phrase, count in _ranked(reasons):
+        yield f"  Preserved during execution ({count}): {phrase}"
+
+
+def render_groups(
+    tally: ArtefactReport,
+    records: tuple[contracts.GroupDisposition, ...],
+    *,
+    verbose: bool,
+) -> None:
+    """Report a finished real selection after all guards have unwound.
+
+    For example, a partially removed group contributes member paths and
+    a warning, without contributing a completed group.
+    """
+    for line in _execution_lines(tally, records):
+        print(shown(line, sys.stdout))
+    if tally.counts.failed or any(r.reason is Reason.REMOVAL_FAILED for r in records):
+        print("Warning: some artefact members could not be removed.", file=sys.stderr)
+    if verbose:
+        for record in records:
+            path = _group_path(record.group)
+            why = f" ({PHRASES[record.reason]})" if record.reason else ""
+            print(shown(f"  Group {record.state.value}: {path}{why}", sys.stdout))
+            for member in record.completed_members:
+                name = record.group.target / member
+                print(shown(f"    Removed member: {name}", sys.stdout))

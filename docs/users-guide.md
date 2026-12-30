@@ -871,6 +871,20 @@ per-run correlation token, and raw exception text are never exported; the
 export has the same secrecy boundary as the journal records. An out-of-
 vocabulary label is dropped rather than written.
 
+The two group operations cover real combined runs only. Add
+`rust_cleanup_artefact_inventory_groups_preserved_total` and
+`rust_cleanup_artefact_deletion_groups_preserved_total` over the same interval
+to include refusals before and after selection. A series can be absent when no
+group reached execution. For example, to see confirmed member removals during
+the last hour, including partial progress, use:
+
+```promql
+sum(increase(rust_cleanup_artefact_deletion_completed_member_paths_total[1h]))
+```
+
+One group may contain several names for the same file. Neither the member count
+nor an estimated size tells you how much storage the filesystem freed.
+
 ### Answer "is reclamation keeping up with pressure?"
 
 Several series answer that question together:
@@ -1258,6 +1272,15 @@ The runtime is importable. The stable surface is the export list of the
 `CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire the command's
 invocation lock; pass a path to `advisory_lock` when overlap matters.
 
+Unpacking a result still gives the scanned and deleted whole-target counts. Read
+`outcome.artefact_report` for separate group totals after an enabled
+selection. A missing report means no selection finished. For example, a failed
+group that lost two files contributes two completed member paths and zero
+completed groups. `preserved` includes groups refused during planning and later
+attempts. Skipped entries and unexamined targets are separate. The normal-mode
+trial reports eligible positions in other modes under `outside_mode`. Dry runs
+still expose the preview in `outcome.artefacts`.
+
 `CleanupRun` takes the sweep's deletion ports: `delete_directory` removes a
 target, and `delete_leftover(holding, *, take_target)` finishes a
 [stopped removal](#stopped-removals), returning whether the target was removed
@@ -1398,3 +1421,23 @@ refusal before the workload started, and the shell's 126 or 127 statuses for an
 executable that cannot be run or found. A workload status can be 2 as well, so
 use [`--refusal-fd`](#tell-a-refusal-from-the-workloads-status) when a wrapper
 must tell the two apart.
+
+For a real run with `--artefacts`, the command prints a separate summary after
+the whole-target results. For example, if one removal stops after unlinking a
+file, the next group in the same profile may be preserved.
+
+```plaintext
+Artefact groups: 2 planned, 0 completed, 1 failed, 1 preserved.
+  Member paths removed: 1 in 1 retained target(s)
+```
+
+The command explains planning and execution refusals separately. Check standard
+error for removal warnings even when the command exits successfully. Use
+`--verbose` to see each group's fingerprint or unit directory and the names
+actually removed. Missing usage or access-time evidence can leave work undone.
+Check the named mounts before relying on their group counts.
+
+If interrupted, the command tries to warn about the outcomes recorded on that
+filesystem after releasing the guards. The totals can omit work in flight. An
+abrupt kill may leave no warning. Inspect the tree and run a normal Cargo build
+before relying on any affected outputs.

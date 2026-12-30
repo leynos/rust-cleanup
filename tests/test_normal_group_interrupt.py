@@ -82,7 +82,10 @@ def _observe(
 
 
 def _inject(
-    patch: pytest.MonkeyPatch, trial: Interrupted, stop: BaseException, unit: str
+    patch: pytest.MonkeyPatch,
+    trial: Interrupted,
+    stop: BaseException,
+    fingerprint: Path,
 ) -> None:
     """Stop at the remover boundary or one named real operation."""
     if trial.point == "entry":
@@ -91,20 +94,27 @@ def _inject(
     operation = "rmdir" if trial.point == "directory" else "unlink"
     real = getattr(os, operation)
     chosen = {
-        "directory": f"p-{unit}",
+        "directory": fingerprint.name,
         "second": "lib-p",
-        "before": f"libp-{unit}.rlib",
-        "after": f"libp-{unit}.rlib",
+        "before": f"lib{fingerprint.name}.rlib",
+        "after": f"lib{fingerprint.name}.rlib",
     }.get(trial.point)
+
+    # Multiple profiles can own identically named metadata. Pin the test
+    # fault to the intended directory before the sweep starts.
+    metadata = fingerprint.stat()
 
     def interrupt(name: str, *, dir_fd: int | None = None) -> None:
         """Raise at the specified call, passing through unrelated operations."""
-        hit = dir_fd is not None and name == chosen
-        if hit and trial.point in {"before", "second"}:
-            raise stop
-        real(name, dir_fd=dir_fd)
-        if hit:
-            raise stop
+        if dir_fd is None or name != chosen:
+            real(name, dir_fd=dir_fd)
+            return
+        if trial.point == "second" and not os.path.samestat(os.fstat(dir_fd), metadata):
+            real(name, dir_fd=dir_fd)
+            return
+        if trial.point not in {"before", "second"}:
+            real(name, dir_fd=dir_fd)
+        raise stop
 
     patch.setattr(os, operation, interrupt)
 
@@ -145,9 +155,9 @@ def test_interrupted_measurement(
                 stop,
             ),
         )
-        _inject(patch, trial, stop, unit)
+        _inject(patch, trial, stop, target / f"debug/.fingerprint/p-{unit}")
         if secondary == "outer":
-            _fail_outer(patch, registry)
+            interrupt_release(patch, registry, target, RuntimeError())
         with pytest.raises(KeyboardInterrupt) as raised:
             _sweep(
                 tmp_path,
@@ -164,7 +174,12 @@ def test_interrupted_measurement(
     _check(target, registry, records, trial)
 
 
-def _fail_outer(patch: pytest.MonkeyPatch, registry: LeaseRegistry) -> None:
+def interrupt_release(
+    patch: pytest.MonkeyPatch,
+    registry: LeaseRegistry,
+    target: Path,
+    failure: BaseException,
+) -> None:
     """Propagate a release failure after the original holder has closed."""
     acquire = registry.try_exclusive
 
@@ -176,21 +191,16 @@ def _fail_outer(patch: pytest.MonkeyPatch, registry: LeaseRegistry) -> None:
         tuple
             The real acquisition status and lease.
         """
+        assert path == target, path
         status, lease = acquire(path)
         assert lease is not None, status
         release = lease.on_release
         assert release is not None, "missing release"
 
         def fail() -> None:
-            """Close the real handle first.
-
-            Raises
-            ------
-            RuntimeError
-                After the lease is released.
-            """
+            """Deliver the supplied failure only after releasing the real lease."""
             release()
-            raise RuntimeError
+            raise failure
 
         lease.on_release = fail
         return status, lease

@@ -37,6 +37,8 @@ OPERATIONS = frozenset({
     "active_build_inspection",
     "filesystem_decision",
     "deletion",
+    "artefact_inventory",
+    "artefact_deletion",
     "recovery_watermark",
     "unresolved_pressure",
     "sidecar_publication",
@@ -61,15 +63,13 @@ OUTCOMES = frozenset({
     "skipped",
     "unresolved",
 })
-# How many candidates each fixed protection reason kept.
-_PROTECTION_COUNTERS = frozenset({
+COUNTER_FIELDS = frozenset({
+    # How many candidates each fixed protection reason kept.
     "protected_active_build",
     "protected_changed",
     "protected_lease_held",
     "protected_lease_unknown",
     "protected_path_replaced",
-})
-COUNTER_FIELDS = _PROTECTION_COUNTERS | frozenset({
     "duration_ms",
     "scanned",
     "protected",
@@ -86,14 +86,17 @@ COUNTER_FIELDS = _PROTECTION_COUNTERS | frozenset({
     "retried_processes",
     "retry_rounds",
     "unsettled_processes",
+    "groups_planned",
+    "groups_preserved",
+    "entries_skipped",
+    "targets_unexamined",
+    "groups_outside_mode",
+    "groups_completed",
+    "groups_failed",
+    "completed_member_paths",
+    "affected_retained_targets",
 })
-TOKEN_FIELDS = frozenset({
-    "operation",
-    "lifecycle",
-    "outcome",
-    "correlation",
-    "mode",
-})
+TOKEN_FIELDS = frozenset({"operation", "lifecycle", "outcome", "correlation", "mode"})
 BOOLEAN_FIELDS = frozenset({"dry_run"})
 FIELDS = COUNTER_FIELDS | TOKEN_FIELDS | BOOLEAN_FIELDS
 _TOKEN = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")

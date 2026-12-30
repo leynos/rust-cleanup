@@ -540,6 +540,9 @@ vocabularies; it filters unknown fields, structured values, invalid tokens, and
 out-of-range counters. Each invocation supplies a correlation token. Durations
 use a monotonic clock, while inactivity uses the captured wall-clock reading.
 Telemetry aggregates counters rather than emitting a record for each candidate.
+Real combined sweeps time inventory once and group deletion once per reached
+filesystem with executable groups. These spans overlap the enclosing sweep. A
+preview retains the previous event stream.
 
 The `rust-cleanup-event` prefix followed by a space identifies event records.
 The bounded event schema omits target paths, environment values, and raw
@@ -1513,22 +1516,32 @@ failure must not increment a completed-group count.
 If an exception escapes after entry into the remover, including during guard
 release, record failure even with no confirmed paths. The final listed path may
 be provisional. Omit it even when an earlier error already popped another path.
-This lower bound can undercount removed members and affected targets. Use
-failure itself to require a fresh pressure measurement. An exception before
-entry preserves the group. Returned refusals keep their ordinary semantics.
+This lower bound can undercount removed members and affected targets. Take a
+fresh measurement after every remover entry, even on refusal. An exception
+before entry preserves the group. Returned refusals keep their ordinary
+semantics.
 
-Add bounded artefact inventory and deletion event operations and aggregate
-counters to the existing emitter. Verbose human output can name group members;
-structured events must not acquire path, environment, or raw-error payloads. A
-preview lists disjoint operations and labels group counts as planned; it cannot
-predict which deletions will satisfy recovery during the later run. A preview
-counts as preserved, not planned, the groups of a reclaim unit recorded
-`lease-held` or `lease-unknown` at planning, the groups of a reclaim unit that
-contains any planned whole-target operation in that filesystem plan, and the
-groups beyond the unit's per-plan group-count cap (each group taken uses one
-slot whatever its outcome), because the real run deterministically will not
-attempt them. A preview cannot predict runtime build-tree lease acquisition or
-the hold-time cutoff.
+On a real run, `artefact_inventory` brackets the shared planning pass. It
+counts executable groups, eligible positions outside the supported modes,
+planning refusals, unexamined targets and skipped entries. Each reached
+`artefact_deletion` stage reports only that filesystem's completed, failed and
+preserved dispositions, confirmed member paths and distinct affected targets.
+Its start precedes the first lease attempt and its finish follows release,
+including after refusal. An interrupted stage reports a failed finish with the
+known prefix if delivery succeeds. No counters are inferred for unreported
+positions.
+
+Verbose human output can name group members; structured events must not acquire
+path, environment, or raw-error payloads. A preview lists disjoint operations
+and labels group counts as planned; it cannot predict which deletions will
+satisfy recovery during the later run. A preview counts as preserved, not
+planned, the groups of a reclaim unit recorded `lease-held` or `lease-unknown`
+at planning, the groups of a reclaim unit that contains any planned
+whole-target operation in that filesystem plan, and the groups beyond the
+unit's per-plan group-count cap (each group taken uses one slot whatever its
+outcome), because the real run deterministically will not attempt them. A
+preview cannot predict runtime build-tree lease acquisition or the hold-time
+cutoff.
 
 A preview and a run record each group once, as `planned`, `completed`,
 `failed`, or `preserved` with a reason, and derive every counter from those

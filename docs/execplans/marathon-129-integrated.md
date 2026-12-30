@@ -32,7 +32,7 @@ isolated primitive.
   refusals. Preserve restoration of links and timestamps. Use the established
   fixture and matrix helpers. Keep the previously accepted exclusion of run
   units and no-output units.
-- [ ] EP-B3. Reject omitted, duplicated, reordered and incorrectly counted
+- [x] EP-B3. Reject omitted, duplicated, reordered and incorrectly counted
   members and a false recovery with passing controls before and after. For
   deterministic faults require three detections in three in private copies.
   Measure complete real executions for all five certified rows, negative
@@ -143,3 +143,30 @@ the workflow allowance solely for two test dependency paths, the snapshot and
 the planning helper. Keep the 350-line test ceiling. No new job, dependency,
 executable setting, production code or safety decision. Repeat the controls and
 hosted matrix before forwarding this source.
+
+## Integrated source qualification
+
+At f446057a99e9721fe28b9158dd011d1169850644 all seven local gates passed with
+3350 tests, 772 skips and six snapshots. The audit excludes the unpublished
+project. Hosted CI 52664416040, Act 52664416009 and mount 52664411199 passed.
+[Cargo run 52664415969](https://github.com/leynos/rust-cleanup/actions/runs/52664415969)
+passed the 1.94.1 negative control. Each of 1.96.0, 1.97.1, 1.98.1 and 1.99.1
+passed 136 tests with 11 build, 12 check and two doc units. Cargo 1.100.1
+passed 148 tests with 13 build, 13 check and two doc units. Its two skipped
+lock cases were the target-triple variants of run and release build. All
+fifteen recovery rows executed, covering 128 units and 1009 removal operations.
+Count the 35 lock-name and 25 running-program cases separately.
+
+Eleven recovery faults each failed in three cycles between passing controls.
+Following reviews 8207644437 and 8207788043, repeat controls also detected
+digest-only comparison, process-prefix confusion, inspection before
+acquisition, lock listing, recursive removal and redirected unlink. The listing
+control detected an attempted lookup through a dangling entry. PR130 extends
+the native trigger to all three process modules. This closes the source
+operation only. No installed or concurrent command claim follows.
+
+Review 8208417327 accepted the distinction between two lead-reported private
+faults. Adding debug/.cargo-lock to the positive removal listing via
+`_as_listed` produced revalidation-changed three times between passing
+controls. The separate dangling-link lookup exercised external-path handling.
+Neither private run was independently executed by the reviewer.
