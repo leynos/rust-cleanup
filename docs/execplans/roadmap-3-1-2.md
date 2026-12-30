@@ -923,3 +923,9 @@ writer absence. The process table can change during inspection.
   through the default adapter and the attempt, including reachability of
   revalidation and removal. Budget 50 Python lines there. Keep heads separate
   until both gates pass. Restore the earlier pair if veto behaviour differs.
+
+The Boolean implementation failed all three ordered cases after introducing the
+enum. The corrected query passed all 67 focused cases. Mapping a failed read to
+NO_MATCH, ignoring directory resolution, comparing a text prefix and omitting
+argument resolution each failed a directed case between passes. PR126 has the
+corresponding adapter plan at 39da20a2.

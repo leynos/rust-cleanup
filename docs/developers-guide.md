@@ -496,10 +496,12 @@ Tests script the ports instead of patching module attributes.
   and stops at the first `filesystem_decision` start event. A missing event
   fails the measurement.
 - `runs_within` (`running_programs.py`) says whether a process's executable
-  lies below a directory, under ADR 001 A6. Nothing calls it yet;
-  `tests/test_unreached_modules.py` follows the imports of every console entry
-  point and fails if one reaches it. Name there each module built ahead of its
-  first caller.
+  lies below a directory, under ADR 001 A6. Compare the returned `Observation`
+  explicitly. Both `MATCH` and `UNKNOWN` preserve the target. Only `NO_MATCH`
+  permits further checks. All three enum members are truthy. This query
+  supplies no lock. Nothing calls it yet. `tests/test_unreached_modules.py`
+  follows the imports of every console entry point and fails if one reaches it.
+  Name there each module built ahead of its first caller.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
