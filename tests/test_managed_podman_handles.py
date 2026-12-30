@@ -1,11 +1,13 @@
 """Require the original worker handles even after same-number replacement."""
 
 import contextlib
+import errno
 import os
 import signal
 import typing as typ
 from unittest import mock
 
+import managed_capability_fixture as fixture
 import managed_podman_limits as limits
 import managed_podman_worker as worker
 import pytest
@@ -111,3 +113,49 @@ def test_reused_number(
         assert chain.spent, "lost handle permitted reuse"
         assert not chain.history, "replacement earned a receipt"
         assert chain.held.pending() == (chain.attempt,), "lost pending responsibility"
+
+
+@pytest.mark.parametrize("present", [True, False])
+def test_scope_directory_lifetime(tmp_path: Path, *, present: bool) -> None:
+    """Reusing the acquisition slot must not transfer ownership of a new file."""
+    group = tmp_path / "unit"
+    group.mkdir()
+    if present:
+        (group / "cgroup.events").touch()
+
+    with (tmp_path / "replacement").open("xb") as other:
+        with (
+            contextlib.ExitStack() as stack,
+            mock.patch.object(fixture, "Path", return_value=tmp_path),
+            mock.patch.object(os, "open", wraps=os.open) as opened,
+            mock.patch.object(
+                fixture, "_population", return_value=ScopePopulation.POPULATED
+            ),
+        ):
+
+            def retain(descriptor: int) -> None:
+                """Model transfer of the original events slot only."""
+                stack.callback(os.close, descriptor)
+
+            if present:
+                events, _ = fixture._scope(stack, "/unit", retain=retain)
+                assert os.fstat(events).st_size == 0, "lost original event file"
+            else:
+                with pytest.raises(FileNotFoundError):
+                    fixture._scope(stack, "/unit", retain=retain)
+            directory = opened.call_args.kwargs["dir_fd"]
+            try:
+                os.fstat(directory)
+            except OSError as error:
+                closed = error.errno == errno.EBADF
+            else:
+                closed = False
+            os.dup2(other.fileno(), directory, inheritable=False)
+        with os.fdopen(directory, "wb") as reused:
+            assert os.path.sameopenfile(reused.fileno(), other.fileno()), (
+                "lost substitute"
+            )
+        assert closed, "directory outlived acquisition"
+        if present:
+            with pytest.raises(OSError, check=lambda error: error.errno == errno.EBADF):
+                os.fstat(events)

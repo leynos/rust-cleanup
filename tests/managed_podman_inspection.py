@@ -16,7 +16,7 @@ import managed_podman_worker as worker
 from installed_contract import require
 
 
-def _reply(channel: socket.socket, pid: int, value: object) -> str:
+def _reply(channel: socket.socket, pid: int, value: object, turn: bytes) -> str:
     """Reject a second packet, including an empty one before a later reply.
 
     Returns
@@ -25,7 +25,8 @@ def _reply(channel: socket.socket, pid: int, value: object) -> str:
         Digest of the exact bytes compared on this connection.
     """
     worker._peer(channel, pid)
-    expected = json.dumps(value, sort_keys=True, separators=(",", ":")).encode()
+    require(len(turn) == worker._TURN_SIZE, "invalid pilot release identifier")
+    expected = json.dumps(value, sort_keys=True, separators=(",", ":")).encode() + turn
     require(len(expected) <= worker._MAX_PACKET, "oversized pilot reply")
     worker._expect(channel, expected)
     # On Linux an empty sequence packet looks like EOF. Ask for credentials
@@ -72,7 +73,7 @@ class Query:
             "invalid inspection generation",
         )
 
-    def compare(self, channel: socket.socket, pid: int) -> None:
+    def compare(self, channel: socket.socket, pid: int, turn: bytes) -> None:
         """Require one exact packet from the connected worker.
 
         Supply the PID from the retained live handle. For example, even a
@@ -87,7 +88,7 @@ class Query:
             "stdout": "",
             "stderr": "",
         }
-        _reply(channel, pid, expected)
+        _reply(channel, pid, expected, turn)
 
 
 @dataclasses.dataclass(frozen=True, slots=True, kw_only=True)
@@ -201,7 +202,9 @@ class Phase:
     ticket: worker.Ticket
     previous: str
 
-    def compare(self, channel: socket.socket, pid: int, facts: dict) -> str:
+    def compare(
+        self, channel: socket.socket, pid: int, facts: dict, turn: bytes
+    ) -> str:
         """Check a fresh report against controller-owned expectations.
 
         For example, a valid phase with an earlier receipt cannot be replayed.
@@ -214,4 +217,4 @@ class Phase:
         """
         require(contract._hex(self.previous, 64), "invalid previous receipt")
         binding = json.loads(self.ticket.message("facts", pid))
-        return _reply(channel, pid, [binding, self.previous, facts])
+        return _reply(channel, pid, [binding, self.previous, facts], turn)

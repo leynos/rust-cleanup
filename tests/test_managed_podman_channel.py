@@ -17,6 +17,7 @@ if typ.TYPE_CHECKING:
     from multiprocessing.process import BaseProcess
 
 _INVOCATION = "d" * 32
+_TURN = b"t" * 16
 _TICKET = worker.Ticket("a" * 40, "b" * 32, "c" * 64, "inputs", _INVOCATION)
 
 
@@ -40,7 +41,7 @@ def _client(
             if condition == "reply":
                 worker._peer(channel, controller)
                 worker._send(channel, ticket.message("ready", os.getpid()))
-                worker._expect(channel, ticket.message("release", os.getpid()))
+                worker.read_release(channel, ticket)
                 return
             worker.probe(channel, controller, ticket)
         except (OSError, ValueError) as exc:
@@ -62,7 +63,7 @@ def _exchange(connection: socket.socket, pid: int, change: str) -> None:
     worker._peer(connection, pid)
     if change != "peer":
         worker._expect(connection, _TICKET.message("ready", pid))
-        payload = _TICKET.message("release", pid)
+        payload = _TICKET.message("release", pid) + _TURN
         match change:
             case "closed":
                 connection.shutdown(socket.SHUT_WR)
@@ -76,7 +77,7 @@ def _exchange(connection: socket.socket, pid: int, change: str) -> None:
                 connection.sendall(payload.replace(b"c" * 64, b"e" * 64))
             case _:
                 worker._send(connection, payload)
-                worker._expect(connection, _TICKET.message("observed", pid))
+                worker._expect(connection, _TICKET.message("observed", pid) + _TURN)
     assert not connection.recv(1), "unexpected response"
 
 
@@ -87,7 +88,7 @@ def _depart(address: bytes, pid: int, *, release: bool = False) -> None:
         worker._peer(channel, pid)
         worker._expect(channel, _TICKET.message("ready", pid))
         if release:
-            worker._send(channel, _TICKET.message("release", pid))
+            worker._send(channel, _TICKET.message("release", pid) + _TURN)
         os._exit(11)
 
 
@@ -154,7 +155,7 @@ def test_exit_after_send() -> None:
 
             def deliver(peer: socket.socket, payload: bytes) -> None:
                 """Wait for the original controller exit before replying."""
-                if payload == _TICKET.message("observed", os.getpid()):
+                if payload == _TICKET.message("observed", os.getpid()) + _TURN:
                     child.join(10)
                     assert child.exitcode == 11, "controller still present"
                     observed.append(payload)

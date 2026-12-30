@@ -31,6 +31,7 @@ if typ.TYPE_CHECKING:
     from managed_podman_session import _Case
 
 _MAX_PACKET = 1024
+_TURN_SIZE = 16
 _PEER = struct.Struct("iII")
 _TIMEOUT = 5.0
 
@@ -52,8 +53,20 @@ def _peer(channel: socket.socket, pid: int) -> None:
 
 def _expect(channel: socket.socket, payload: bytes) -> None:
     """Reject truncation, ancillary data, stale phases and controller EOF."""
+    require(_packet(channel) == payload, "wrong pilot packet")
+
+
+def _packet(channel: socket.socket) -> bytes:
+    """Receive one complete frame without accepting ancillary information.
+
+    Returns
+    -------
+    bytes
+        The frame, including any release identifier.
+    """
     packet, ancillary, flags, _ = channel.recvmsg(_MAX_PACKET)
-    require(not flags and not ancillary and packet == payload, "wrong pilot packet")
+    require(not flags and not ancillary, "wrong pilot packet")
+    return packet
 
 
 def _send(channel: socket.socket, payload: bytes) -> None:
@@ -85,14 +98,37 @@ class Ticket:
         ).encode("ascii")
 
 
-def probe(channel: socket.socket, controller: int, ticket: Ticket) -> None:
-    """Acknowledge a matching release exactly once and close the connection."""
+def read_release(channel: socket.socket, ticket: Ticket) -> bytes:
+    """Read a release addressed to this process only.
+
+    Returns
+    -------
+    bytes
+        The controller's fixed-width identifier for this one release.
+    """
+    data = _packet(channel)
+    require(
+        data[:-_TURN_SIZE] == ticket.message("release", os.getpid()),
+        "wrong pilot packet",
+    )
+    return data[-_TURN_SIZE:]
+
+
+def probe(channel: socket.socket, controller: int, ticket: Ticket) -> bytes:
+    """Acknowledge a matching release exactly once and close the connection.
+
+    Returns
+    -------
+    bytes
+        The same release identifier required for the subsequent report.
+    """
     with channel:
         _peer(channel, controller)
         worker = os.getpid()
         _send(channel, ticket.message("ready", worker))
-        _expect(channel, ticket.message("release", worker))
-        _send(channel, ticket.message("observed", worker))
+        turn = read_release(channel, ticket)
+        _send(channel, ticket.message("observed", worker) + turn)
+        return turn
 
 
 @dataclasses.dataclass(slots=True)
@@ -279,8 +315,14 @@ class Worker:
         require(not self._exited(), "pilot worker already exited")
         require(not self.cancelled, "cancelled pilot worker")
 
-    def release(self, channel: socket.socket, operation: Admission) -> None:
-        """Consume this attempt even if observation is lost after packet delivery."""
+    def release(self, channel: socket.socket, operation: Admission) -> bytes:
+        """Consume this attempt even if observation is lost after packet delivery.
+
+        Returns
+        -------
+        bytes
+            Fresh identifier for matching the report on this connection.
+        """
         require(
             not self.cancelled and not self.spent and not operation.claimed,
             "spent worker",
@@ -301,9 +343,11 @@ class Worker:
             operation.verify()
             self.verify()
             self._check_handles()
-            _send(channel, ticket.message("release", pid))
-            _expect(channel, ticket.message("observed", pid))
+            turn = os.urandom(_TURN_SIZE)
+            _send(channel, ticket.message("release", pid) + turn)
+            _expect(channel, ticket.message("observed", pid) + turn)
             operation.observed = self
+            return turn
 
     def cancel(self) -> None:
         """Request cancellation only through this worker's retained pidfd."""

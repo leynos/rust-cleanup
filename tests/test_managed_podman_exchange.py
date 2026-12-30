@@ -43,7 +43,6 @@ class Sender:
         """Use the normal handshake and preserve one endpoint until reporting."""
         with socket.socket(socket.AF_UNIX, socket.SOCK_SEQPACKET) as channel:
             channel.connect(address)
-            worker.probe(channel.dup(), controller, ticket)
             binding = json.loads(ticket.message("facts", os.getpid()))
             data = json.dumps(
                 self.facts
@@ -53,28 +52,48 @@ class Sender:
                 sort_keys=True,
                 separators=(",", ":"),
             ).encode()
-            if condition in {"missing", "swallowed"}:
+            if condition == "early":
+                worker._peer(channel, controller)
+                worker._send(channel, ticket.message("ready", os.getpid()))
+                worker._send(channel, ticket.message("observed", os.getpid()))
+                worker._send(channel, data)
+                worker.read_release(channel, ticket)
                 return
-            if condition == "empty":
-                channel.send(b"")
-            if condition == "truncated":
-                data = data[:-1]
-            if condition == "ancillary":
-                socket.send_fds(channel, [data], [channel.fileno()])
-                return
-            channel.sendall(data)
-            if condition == "duplicate":
-                channel.sendall(data)
-            if condition == "held":
-                signal.pause()
-            if condition == "failed":
-                os._exit(4)
+            turn = worker.probe(channel.dup(), controller, ticket)
+            if condition == "wrong-turn":
+                turn = bytes([turn[0] ^ 1]) + turn[1:]
+            if condition != "unbound":
+                data += turn
+            _report(channel, data, condition)
+
+
+def _report(channel: socket.socket, data: bytes, condition: str) -> None:
+    """Emit a report or inject one selected fault after the real release."""
+    if condition in {"missing", "swallowed"}:
+        return
+    if condition == "empty":
+        channel.send(b"")
+    if condition == "truncated":
+        data = data[:-1]
+    if condition == "ancillary":
+        socket.send_fds(channel, [data], [channel.fileno()])
+        return
+    channel.sendall(data)
+    if condition == "duplicate":
+        channel.sendall(data)
+    if condition == "held":
+        signal.pause()
+    if condition == "failed":
+        os._exit(4)
 
 
 @pytest.mark.parametrize(
     "condition",
     [
         "ok",
+        "early",
+        "unbound",
+        "wrong-turn",
         "lost-before-wait",
         "missing",
         "swallowed",
@@ -132,13 +151,13 @@ def test_live_report(
                     ScopePopulation.EMPTY,
                 ]
             )
-            if condition == "lost-before-wait":
-                _lose_registration(stack, pilot)
-            if condition == "held":
-                stack.enter_context(mock.patch.object(worker, "_TIMEOUT", 0.5))
+            _arrange(stack, pilot, condition)
             try:
                 return exchange.receive(pilot, pair, operation, facts)
             except ValueError:
+                if condition == "early":
+                    child.join(5)
+                    assert child.exitcode == 0, "peer missed the release packet"
                 if condition == "swallowed":
                     child.join(5)
                     assert child.exitcode == 0, "missing positive child exit"
@@ -186,3 +205,25 @@ def _lose_registration(stack: contextlib.ExitStack, pilot: worker.Worker) -> Non
         return ready
 
     stack.enter_context(mock.patch.object(exchange.fixture, "_poll", withdraw))
+
+
+def _await_early_peer(stack: contextlib.ExitStack, pilot: worker.Worker) -> None:
+    """Leave status unconsumed while waiting for all preliminary packets."""
+    send = worker._send
+
+    def delivered(channel: socket.socket, packet: bytes) -> None:
+        """Require a clean peer exit before reading its early reply."""
+        send(channel, packet)
+        assert exchange.fixture._poll(pilot.pidfd, 5000), "peer still running"
+
+    stack.enter_context(mock.patch.object(worker, "_send", delivered))
+
+
+def _arrange(stack: contextlib.ExitStack, pilot: worker.Worker, condition: str) -> None:
+    """Install only the requested controller-side intervention."""
+    if condition == "early":
+        _await_early_peer(stack, pilot)
+    if condition == "lost-before-wait":
+        _lose_registration(stack, pilot)
+    if condition == "held":
+        stack.enter_context(mock.patch.object(worker, "_TIMEOUT", 0.5))

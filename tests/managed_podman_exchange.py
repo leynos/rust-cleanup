@@ -37,7 +37,7 @@ def receive(
     previous = next(reversed(chain.history.values()), chain.digest)
     phase = inspection.Phase(ticket, previous)
     with channel.dup() as report:
-        pilot.release(channel, operation)
+        turn = pilot.release(channel, operation)
         # The handshake alone cannot survive a swallowed report failure.
         operation.observed = None
         if isinstance(facts, inspection.Query):
@@ -45,10 +45,10 @@ def receive(
                 facts.ticket == ticket and facts.previous == previous,
                 "stale pilot inspection",
             )
-            facts.compare(report, pilot.process["pid"])
+            facts.compare(report, pilot.process["pid"], turn)
             result = facts.container
         else:
-            result = phase.compare(report, pilot.process["pid"], facts)
+            result = phase.compare(report, pilot.process["pid"], facts, turn)
     pilot._check_handles()
     require(fixture._poll(pilot.pidfd, 5000), "pilot child still running")
     # This synthetic lane owns the direct child. An unrelated manager's

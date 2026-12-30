@@ -2179,3 +2179,13 @@ requires a fresh child and full original identity. It leaves the attempt
 pending even on success. The synthetic reader has prearranged output
 identities. A native reader would have to observe them at the relevant phases
 and rule out work outside the retained boundaries.
+
+### Ordering the supervised pilot replies
+
+After the ready packet and the last admission checks, the controller appends a
+fresh 16-byte identifier to the release. The peer must echo those exact bytes
+on both the acknowledgement and the single report. Keep the identifier inside
+the packet limit and the compared phase digest. The supervised exchange passes
+it explicitly to the report reader. A prearranged ticket alone cannot establish
+that the peer has read this release. This checks ordering between cooperating
+endpoints. It cannot date the underlying observations.

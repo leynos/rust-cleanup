@@ -16,6 +16,7 @@ from managed_podman_worker import Ticket
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
+_TURN = b"r" * 16
 _TICKET = Ticket("a" * 40, "b" * 32, "c" * 64, "inspection", "d" * 32)
 _EXPECTED = inspection.Query(
     ticket=_TICKET,
@@ -66,7 +67,7 @@ def _delivered(data: bytes) -> cabc.Generator[socket.socket]:
     reader, writer = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     with reader, writer:
         if data:
-            writer.sendall(data)
+            writer.sendall(data + _TURN)
         writer.shutdown(socket.SHUT_WR)
         yield reader
 
@@ -77,13 +78,15 @@ def _reject(packet: bytes, expected: inspection.Query) -> None:
         _delivered(packet) as channel,
         pytest.raises(ValueError, match="wrong pilot packet"),
     ):
-        expected.compare(channel, os.getpid())
+        expected.compare(channel, os.getpid(), _TURN)
 
 
 def test_complete_reply() -> None:
     """A known synthetic absence permits comparison, without a journal write."""
     with _delivered(_response()) as channel:
-        assert _EXPECTED.compare(channel, os.getpid()) is None, "granted authority"
+        assert _EXPECTED.compare(channel, os.getpid(), _TURN) is None, (
+            "granted authority"
+        )
 
 
 @pytest.mark.parametrize(
@@ -261,10 +264,10 @@ def test_phase_facts(phase: str, key: str, replacement: object) -> None:
         ).encode()
         with _delivered(data) as channel:
             if facts is report:
-                check.compare(channel, os.getpid(), expected)
+                check.compare(channel, os.getpid(), expected, _TURN)
             else:
                 with pytest.raises(ValueError, match="wrong pilot packet"):
-                    check.compare(channel, os.getpid(), expected)
+                    check.compare(channel, os.getpid(), expected, _TURN)
 
 
 @pytest.mark.parametrize("uid", [0, -1, True, 1.0, 2**32 - 1])
@@ -279,10 +282,19 @@ def test_conflicting_second_reply(*, empty_first: bool) -> None:
     """A second reply cannot hide behind an apparently valid first one."""
     reader, writer = socket.socketpair(socket.AF_UNIX, socket.SOCK_SEQPACKET)
     with reader, writer:
-        writer.sendall(_response())
+        writer.sendall(_response() + _TURN)
         if empty_first:
             writer.send(b"")
-        writer.sendall(_response(exit=0))
+        writer.sendall(_response(exit=0) + _TURN)
         writer.shutdown(socket.SHUT_WR)
         with pytest.raises(ValueError, match="trailing pilot reply"):
-            _EXPECTED.compare(reader, os.getpid())
+            _EXPECTED.compare(reader, os.getpid(), _TURN)
+
+
+def test_inspection_requires_current_release() -> None:
+    """Even an otherwise matching absence report must echo this release."""
+    with (
+        _delivered(_response()) as channel,
+        pytest.raises(ValueError, match="wrong pilot packet"),
+    ):
+        _EXPECTED.compare(channel, os.getpid(), b"x" * 16)

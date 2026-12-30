@@ -267,3 +267,31 @@ retirements. No signal was delivered to a replacement. Polling now checks
 registration first and verifies liveness on both sides of the service
 observations. This also keeps the check shared at each use. Keep EP-S3 open for
 hosted assessment and repeat the inspection series on this predecessor.
+
+## Review 8212762380
+
+- [x] EP-S9. Limit the supervised directory descriptor to acquisition.
+  Unlike the events file, it is used only to open the named entry and capture
+  the original directory identity. Retain the events file through retirement.
+  Preserve the earlier lifetime for the separate capability fixture. Do not
+  assume that directory descriptors support epoll.
+
+The nine controls used a scope double and missed the real directory callback.
+Exercise the production scope reader on a private synthetic directory with a
+recording opener. After acquisition, reuse that slot with an owned temporary
+file. Require it to survive the worker stack, and independently verify that the
+original directory was already closed on return. Check failed entry open and
+ordinary events cleanup as well. The test must fail for an unconditional
+deferred close. Retain exclusive ownership during acquisition. This does not
+claim to tolerate concurrent changes inside the opener.
+
+Allow 340 net code lines for EP-S7 through EP-S9 within the same modules.
+Recheck CodeScene, the worker and handle controls and all seven gates. Reassess
+PR151 against the final worker. Keep actual Podman execution closed.
+
+Both private directory controls failed at the substitute file after stack exit
+with a bad descriptor. In the corrected supervised path the acquisition stack
+closes the directory before returning, including when opening the events file
+fails. Both controls then passed. They exercise the real descriptor operations
+with a fixture-local directory and synthetic population. Native service
+acceptance remains open.
