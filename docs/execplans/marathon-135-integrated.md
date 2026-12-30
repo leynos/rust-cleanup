@@ -54,12 +54,12 @@ exposed a stale count. The corrected inventory has 99 generated properties. The
 inventory check and 25 matrix checks passed in the rehearsal. Recheck the
 committed parent, including its wheel receipt, before the join.
 
-The reduced projection has 297 histories and the unchanged setup universe has
-622 pairs. The additional reachable execution pair is a normal group followed
-by observation loss. Require all three entered removal outcomes to consume that
-reading. Give no such credit for an untouched group or normal whole-target
-work. Keep the independent enumeration separate from production timing and from
-the prepared inputs.
+The reduced projection has 297 reachable pairs and the unchanged setup universe
+has 622 pairs. The additional reachable execution pair is a normal group
+followed by observation loss. Require all three entered removal outcomes to
+consume that reading. Give no such credit for an untouched group or normal
+whole-target work. Keep the independent enumeration separate from production
+timing and from the prepared inputs.
 
 In both layouts the interruption cases now inspect the actual disk, including a
 missing first member when the failing unlink already took effect. A failed
@@ -73,3 +73,20 @@ original rationale and follow-up. No executable statements are shared. Staged
 CodeScene compared the merge with the older PR135 side. The three reported
 modules are byte-identical to PR134 at `811c9510`. Recheck the actual PR diff
 against that base separately.
+
+## Exceptional timing review 8210718928
+
+The first serial rehearsal at 8b43f3cf passed 29 controls and all 142 cases
+with 992 reachable pairs. The assignment is provisional. Moving the reading
+before the interrupted removal passed all six interruption cases. The earlier
+oracle checked the two readings only after cancellation. Reuse the scripted
+usage callback and existing lock observations. Require the disposition to be
+delivered, the inner locks to be free and the outer lease still held at that
+second reading. Observe in the callback and assert after unwinding, because a
+secondary exception during recording cannot replace cancellation.
+
+The same premature read now failed all six cases. Restoring the production
+order passed all six. The first receipt gate run stopped while queued for the
+test lock. Repeat on the corrected source, including separate timeline and
+contract tests outside the 142 serial terminals. Retain the same assignment
+only if the independent reduced pairs and all observed digests agree.
