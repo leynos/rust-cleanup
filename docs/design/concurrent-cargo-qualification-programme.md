@@ -515,6 +515,6 @@ private state directory did not exist. Create each test-owned state root before
 execution; do not weaken the boundary assertion. The repeat passed all four
 cases in 4.05 seconds, including both duplicate-walk controls and the existing
 generated planning property. The bounded M1a ExecPlan records the later counter
-repair at `8d773db6`, its eight passing local gates and hosted CI/Act checks on
+repair at `8d773db6`, seven passing checks after formatting and CI/Act on
 28 December 2026. M1a is complete for that source arrangement. The wider M1–M5
 programme remains open; skipped native lanes are not qualified.
