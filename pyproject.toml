@@ -818,8 +818,8 @@ members = ["tests/test_group_removal.py", "tests/test_proc_exit_retry.py"]
 reason = "One call of a parametrized arrangement, in unrelated tests."
 
 [[tool.duplication_gate.allow]]
-members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_batch.py", "rust_cleanup/group_execution.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "tests/attempt_support.py", "tests/test_normal_group_interrupt.py"]
-reason = "The eight TYPE_CHECKING blocks declare separate caller dependencies. Moving imports to a shared module would couple runtime telemetry and guarded removal to pytest fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+members = ["tests/conftest.py", "rust_cleanup/reclamation.py", "rust_cleanup/group_batch.py", "rust_cleanup/group_execution.py", "rust_cleanup/group_attempt.py", "rust_cleanup/sweep_telemetry.py", "tests/test_lease_workflow_support.py", "tests/test_workload_baseline.py", "tests/test_normal_group_interrupt.py"]
+reason = "The nine TYPE_CHECKING blocks declare separate caller dependencies. Moving imports to a shared module would couple runtime telemetry and guarded removal to pytest fixtures. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/artefact_manifest.py", "tests/attempt_support.py"]
@@ -862,3 +862,8 @@ reason = "Nose matches one unnamed close() call across unrelated owned objects: 
 [[tool.duplication_gate.allow]]
 members = ["tests/test_normal_group_usage.py", "tests/test_group_interruptions.py"]
 reason = "Only imports of the same profile, target and lease fixtures match. Keep observation and reporting tests independent. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/group_batch.py", "tests/test_normal_group_interrupt.py", "tests/test_batch_boundaries.py"]
+reason = "Typing imports for the real and scripted guard share no behaviour. See docs/developers-guide.md#import-duplication-follow-up."

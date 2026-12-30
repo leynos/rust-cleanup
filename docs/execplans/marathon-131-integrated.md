@@ -115,3 +115,12 @@ terminal prefix. Make a private fault that lets the finish error escape and
 require those combined cases to fail between passes. Repeat both suites,
 CodeScene and the seven gates after joining the qualified PR130. No new events
 or historical byte-equivalence claim.
+
+The join with PR130 at cbe729a4511159185e46379be6b452aa76cf3137 passed 81
+focused checks including one snapshot. The four-copy fault failed the member
+comparison. Letting the finish error escape failed the three combined cases out
+of nine. All controls passed after restoration. The joined lint gate found a
+changed family of nine type-only import blocks. Replace the eight-member
+exception with this exact set. No executable logic is shared. Compare CodeScene
+against PR130 because the staged merge also includes the parent's existing
+changes to the interruption tests.

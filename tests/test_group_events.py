@@ -1,6 +1,7 @@
 """Verify the two aggregate operations over real planning and removal."""
 
 import typing as typ
+from pathlib import PurePosixPath
 from unittest import mock
 
 import pytest
@@ -32,15 +33,20 @@ FULL_DISPATCH_STAGES = (
 class BrokenFinish(RecordingSink):
     """Fail on delivery of the specified operation's finish."""
 
-    def __init__(self, operation: str, failure: BaseException) -> None:
+    def __init__(
+        self, operation: str, failure: BaseException, *, failed_only: bool = False
+    ) -> None:
         """Keep a sentinel failure for an identity check after unwinding."""
         super().__init__()
         self.operation = operation
         self.failure = failure
+        self.failed_only = failed_only
 
     def emit(self, record: cabc.Mapping[str, object]) -> None:
         """Deliver the event before interrupting its caller."""
         super().emit(record)
+        if self.failed_only and record.get("outcome") != "failed":
+            return
         if (
             record.get("operation") == self.operation
             and record.get("lifecycle") == "finish"
@@ -272,9 +278,15 @@ def test_full_normal_dispatch(tmp_path: Path, positions: int) -> None:
             unit,
         ), record
         assert record.state.value == "completed", record
-        assert len(record.completed_members) == 4, record
-        profile = target / name
-        assert not (profile / "deps" / f"libp-{unit}.rlib").exists(), name
-        assert not (profile / ".fingerprint" / f"p-{unit}").exists(), name
+        fingerprint = PurePosixPath(name) / ".fingerprint" / f"p-{unit}"
+        expected = (
+            PurePosixPath(name) / "deps" / f"libp-{unit}.rlib",
+            fingerprint / "lib-p",
+            fingerprint / "lib-p.json",
+            fingerprint,
+        )
+        assert record.completed_members == expected, record
+        assert not (target / expected[0]).exists(), name
+        assert not (target / fingerprint).exists(), name
         for lock in (".cargo-lock", ".cargo-build-lock"):
-            assert (profile / lock).is_file(), name
+            assert (target / name / lock).is_file(), name

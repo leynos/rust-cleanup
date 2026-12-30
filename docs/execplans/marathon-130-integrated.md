@@ -33,12 +33,12 @@ conservative outcome.
 
 ## Milestones
 
-- [x] EP-N1. Review the original plan and code against PR129, including
+- [ ] EP-N1. Review the original plan and code against PR129, including
   updated interruption semantics. Verify published head and exact parent,
   challenge this plan, then merge once. Carry the original configuration,
   invocation lock and dormant-by-default command boundary. No unrelated
   refactoring or new dependency.
-- [x] EP-N2. Reproduce a zero-confirmed post-unlink interruption through the
+- [ ] EP-N2. Reproduce a zero-confirmed post-unlink interruption through the
   composed group path. Confirm disk changes separately, usage refresh, original
   exception and release. Exercise the repeated deadline and a faster successful
   control. Recheck both layouts, mixed-age and busy units, invalidated whole
@@ -47,7 +47,7 @@ conservative outcome.
   failed-state, lost veto, skipped guard, extra batch and ignored stop faults
   on private copies with passing controls on each side. Keep partial pressure
   and richer reporting in PR132 and PR131.
-- [x] EP-N3. Verify installed wheel provenance, command behaviour, real Cargo
+- [ ] EP-N3. Verify installed wheel provenance, command behaviour, real Cargo
   and rebuild against this exact source with existing admitted disposable
   fixtures. Keep prior M3 evidence revision-specific. No live account, service,
   managed root or existing target tree is a fixture. Use only isolated Podman
@@ -160,6 +160,165 @@ already corrected in the incoming stack. A tracemalloc property failed once and
 could not reproduce in Hypothesis or a separate run. Keep the failed receipt
 and rerun all gates after the forward merge.
 
+## Follow-up to review 8208361777
+
+The original EP-N2 receipt distinguishes a failed measurement or outer lease
+release during cancellation from a primary interruption at inner release. It
+does not combine a primary remover interruption with a secondary inner release
+failure. Retain the delivered primary instance and reason across that boundary
+too. With no prior exception a release failure must still propagate. Do not
+infer release after a second asynchronous interrupt. Preserve the original
+guard's entry and exit protocol and limit any adapter to attempt unwinding. Use
+the existing note convention. Add a red control after actual inner release,
+including the first unlink on either side of the syscall, and check the disk
+prefix, confirmed prefix, both releases and getter count.
+
+Before advancing again, exercise generated production selection through
+invalidation with an independent ancestry and unit oracle. Reconcile queued
+writer and lost-lock controls with the original plan. Use private disposable
+trees only. Rerun all seven gates and the installed smoke on the revised
+source. Keep the previous receipts separate, and leave the progress decision
+open. Forward this repair to PR131 after qualification.
+
+## EP-N4. Protect cancellation and execute the global cap
+
+Review 8215851068 identified the remaining receipt boundary. The stopped prefix
+must still be offered exactly once. If reclamation raises, preserve that
+exception object even if writing the receipt fails. With no primary failure the
+receipt error must propagate, including when the caller is handling another
+error. Reuse group_attempt.preserve_primary. Never infer the primary from an
+ambient exception. No change to normal receipt content, the whole-target policy
+or the slow-group decision is authorized.
+
+- [ ] Combine injected receipt failure and actual removal interruption at
+  each edge in the existing measurement test. Preserve exception identity,
+  failure notes, disk prefix, lock release and readings. Require an isolated
+  receipt failure to escape unchanged. Establish failure before repair.
+- [ ] Run a preview and real normal sweep with one shared group slot across
+  two synthetic filesystem identities. Use the actual per-target tree,
+  registry, inventory and removal path. Check the younger displaced file, older
+  winning file and its fingerprint against the preview. Record actual attempts
+  so a failed attempt on a protected target cannot pass silently.
+- [ ] Repeat CodeScene and ordered gates. Reconcile earlier receipts at
+  34861c37 separately. Hold the installed repeat on insufficient capacity and
+  leave starvation unresolved. Forward the correction to PR131 after review. Do
+  not conflate the small cap with its 512-position reporting boundary.
+
+Review 8215980362 adds an ambient-exception control in both modes and requires
+the receipt call itself to be the failing operation. Establish both groups'
+eligibility before imposing the cap. Use different mount roots with the actual
+device number. Refuse the frozen winner after selection as a separate case,
+ensuring no refill. Reuse the existing sweep and fixtures.
+
+The original receipt boundary replaced all six interruptions with the secondary
+error. The two isolated failures propagated. After the correction all 42
+interruption and receipt tests passed. Both uncapped groups qualified. The
+older one alone reached dispatch when capped. With its required lock withdrawn
+at dispatch it was preserved and the younger one was never tried. The two local
+helpers in test_fixed_selection compare actual dispatch with the preview and
+check the fixture's exact contents. Existing preview helpers create those
+groups without observing mutation. The new assertions stay local to this budget
+test.
+
+## Decision log for EP-N5. Reconcile size and the final warning
+
+Review 8216579753 identified another exception boundary outside receipt
+recording. It also prompted a full recount at 64f6a9c6 against f446057a. The
+totals excluding ExecPlans are 2,126 additions and 189 deletions of code, 92
+configuration lines including the lock and workflow, and 140 lines of
+documentation. Directed interruption, lost lock and full-capacity tests took
+code 115 lines beyond the 2,200 ceiling. Removing them loses distinct controls.
+Expanding the ceiling is excluded. Extract the existing unit batch, guard
+handling and tests in marathon-321-unit-dispatch on PR129. Review 8216742927
+supports this separation with independent release and direct cap controls. It
+costs one more review but moves 674 lines intact. Keep the command-side
+contracts and all caller tests here. Verify common ancestry and recount against
+that predecessor before publishing the repair. Do not rewrite either branch.
+
+- [ ] Preserve the primary across unread warnings using the same explicit
+  local exception as receipt handling. A callback failure alone must propagate,
+  even inside an unrelated caller exception. Exercise cancellation and warning
+  failure together with a populated unread collector and the existing real
+  sweep. Check the exact note and original exception object.
+- [ ] Assert the receipt sees the observed before and after usage, filesystem,
+  unchanged whole counts and exact secondary note. Check both modes with and
+  without an ambient caller exception. Require omission of the warning
+  protection to fail the combined case. Check the joined code blobs, full
+  gates, CodeScene and hosted checks before promotion. The earlier installed
+  receipt remains historical pending a new admitted run.
+
+### EP-N5 verification extension after review 8217782717
+
+Keep the fixed two-mount examples. Add two generated real-tree checks beside
+them. Reuse the existing synthetic identities, frozen sweep, state store, lease
+registry and group builder. Each example owns its temporary root.
+
+- [ ] With distinct use times the oldest k eligible groups form a unique set.
+  Permuting offers cannot change that set, even if a newer group enters first.
+  Generate one to four mounts and one to three debug or release groups per
+  mount. Establish eligibility uncapped, then reverse the offers and check both
+  previews, actual attempts and disk contents against independent ages. Do not
+  assert a global execution order. Omit displacement in a private copy and
+  require a later older winner to be missed.
+- [ ] A failed reading disables only that filesystem. Lose its first, second
+  or third post-entry reading. Include another unit on that mount and at least
+  one later mount. Count initial and later readings, observe both lease levels
+  at failure and check the prefix, untouched suffix, warning, saved modes and
+  independent progress. Omit the stop in a private copy and require a later
+  operation to be detected.
+- [ ] Adopt the qualified PR155 revision including EP-U3. Repeat both
+  properties, named regressions, interruption cases, inventory, CodeScene, diff
+  counts and seven gates after the join. Keep the original branch and receipt
+  if an invariant fails. Retarget only after the integrated push.
+
+EP-N2 and EP-N4 have the directed evidence above. Progress after a slow first
+group remains unresolved. The installed EP-N3 receipt at 34861c37 is
+historical. EP-N3 stays open pending capacity and an installed repeat. EP-N4
+also awaits the joined gates and onward integration into PR131. Neither these
+synthetic identities nor generated timings certify native mounts. Leave 3.2.1
+unchecked.
+
+### EP-N5 integration evidence
+
+Against PR155 e58161ed065b65a01b15556ef9513bbcd7ae0850 the dispatcher, attempt
+and both batch test files match exactly. The joined diff now has 1,518
+additions and 186 deletions of code (1,704 total), 92 configuration and 141
+documentation lines outside plans. Count the 92 generated functions from the
+table. Preserve both the predecessor's busy-profile property and the caller's
+whole-veto property.
+
+All six warning combinations reproduced a replaced interruption before repair.
+All 44 reporting and interruption cases then passed, including the eight
+no-primary combinations, the exact secondary notes and the interrupted 10 to 9
+usage transition. Reuse the existing preservation context at the last callback.
+The warning still propagates when there is no local error.
+
+### EP-N5 target-stop join
+
+The counts and equality at e58161ed describe the first rehearsal only. Adopt
+PR155 at 2b8d18a18350125e3d399bece870fb95c4fd404a. Keep the repair for a
+changed target behind an existing profile stop. The dispatcher, lease protocol
+and direct controls match the new predecessor. The joined diff outside plans
+has 1,878 code lines, 94 configuration lines and 166 prose lines. The inventory
+now lists 94 generated properties. All 97 focused cases passed after
+integration, including the generated sweeps, interruption, behavioural cases
+and inventory comparison.
+
+Refusing all later offers once the cap was reached failed the reversed-order
+check. Continuing after a failed usage sample failed the prefix check. Each
+passed before and after the isolated change. Preserve the observation in the
+record callback. It runs after the inner guard releases but before the outer
+lease releases or another attempt starts. Moving it to the end of dispatch
+would permit a second mutation before knowing whether usage was measurable.
+
+The first joined lint pass detected a duplicate lease assertion. Share that
+check only between the two refresh tests. Separate fixture creation from
+permutation and use explicit unit positions for the expected prefix. These
+local test helpers replace nested logic flagged by CodeScene. The updated code
+count is 1,895 lines. The duplication gate passed. CodeScene retains the sweep
+and interruption module mean complexity warnings. The earlier 97-case receipt
+predates the test refactor.
+
 ## Normal sweep receipt
 
 At fa47ea190a934797e9660b5a11d0ed6b695e5b38 over PR129 f446057a, the seven
@@ -183,26 +342,6 @@ reported two fresh artefacts. The binary printed 42. The fixture was removed.
 Elapsed time was 16.008 seconds with peak child resident memory of 117224 KiB.
 This single serial run does not cover managed writers, the installed matrix or
 scheduling. The progress decision remains open.
-
-## Follow-up to review 8208361777
-
-The original EP-N2 receipt distinguishes a failed measurement or outer lease
-release during cancellation from a primary interruption at inner release. It
-does not combine a primary remover interruption with a secondary inner release
-failure. Retain the delivered primary instance and reason across that boundary
-too. With no prior exception a release failure must still propagate. Do not
-infer release after a second asynchronous interrupt. Preserve the original
-guard's entry and exit protocol and limit any adapter to attempt unwinding. Use
-the existing note convention. Add a red control after actual inner release,
-including the first unlink on either side of the syscall, and check the disk
-prefix, confirmed prefix, both releases and getter count.
-
-Before advancing again, exercise generated production selection through
-invalidation with an independent ancestry and unit oracle. Reconcile queued
-writer and lost-lock controls with the original plan. Use private disposable
-trees only. Rerun all seven gates and the installed smoke on the revised
-source. Keep the previous receipts separate, and leave the progress decision
-open. Forward this repair to PR131 after qualification.
 
 ## Inner release correction
 

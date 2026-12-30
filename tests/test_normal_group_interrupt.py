@@ -7,10 +7,11 @@ import typing as typ
 from unittest import mock
 
 import pytest
+from conftest import synthetic_identity
 from profile_guard_support import REQUIRED, states
 from test_artefact_preview import _sweep, _target, make_group
 
-from rust_cleanup import group_execution
+from rust_cleanup import group_execution, sweep
 from rust_cleanup.group_attempt import AttemptPorts
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
@@ -130,7 +131,9 @@ def _inject(
         Interrupted("release", 3, 4),
     ],
 )
-@pytest.mark.parametrize("secondary", ["none", "refresh", "outer", "inner"])
+@pytest.mark.parametrize(
+    "secondary", ["none", "refresh", "outer", "inner", "receipt", "warning"]
+)
 def test_interrupted_measurement(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, trial: Interrupted, secondary: str
 ) -> None:
@@ -156,6 +159,11 @@ def test_interrupted_measurement(
             ),
         )
         _inject(patch, trial, stop, target / f"debug/.fingerprint/p-{unit}")
+        receipt = mock.Mock(side_effect=RuntimeError("receipt"))
+        if secondary == "receipt":
+            patch.setattr(sweep, "record_receipts", receipt)
+        if secondary == "warning":
+            _unread(patch, target)
         if secondary == "outer":
             interrupt_release(patch, registry, target, RuntimeError())
         with pytest.raises(KeyboardInterrupt) as raised:
@@ -165,9 +173,15 @@ def test_interrupted_measurement(
                 prune_groups=True,
                 lease_guard=registry,
                 usage_getter=readings,
+                warn=mock.Mock(side_effect=RuntimeError("warning")),
                 monotonic=lambda: 0.0,
             )
+    assert receipt.call_count == int(secondary == "receipt"), "receipt count"
     assert raised.value is stop, "lost primary"
+    if secondary == "receipt":
+        _check_receipt(tmp_path, receipt, stop)
+    if secondary == "warning":
+        assert stop.__notes__ == ["Unread warning also failed (RuntimeError)"], stop
     assert readings.call_count == 2, "lost or repeated refresh"
     expected = secondary != "none" and (secondary, trial.point) != ("inner", "release")
     assert bool(getattr(stop, "__notes__", [])) == expected, secondary
@@ -229,3 +243,61 @@ def _check(
     assert record.completed_members == tuple(
         p.relative_to(target) for p in paths[: trial.confirmed]
     ), record
+
+
+def _check_receipt(tmp_path: Path, receipt: mock.Mock, stop: KeyboardInterrupt) -> None:
+    """Check the interrupted filesystem and its last observed usage."""
+    _, diagnostics = receipt.call_args.args
+    assert diagnostics.identity == synthetic_identity(tmp_path), diagnostics
+    assert (diagnostics.usage_before, diagnostics.usage_after) == (10.0, 9.0), (
+        diagnostics
+    )
+    assert diagnostics.deleted == diagnostics.failed == 0, diagnostics
+    assert stop.__notes__ == ["Receipt recording also failed (RuntimeError)"], stop
+
+
+def _unread(patch: pytest.MonkeyPatch, target: Path) -> None:
+    """Supply one missed discovery record to the actual final warning path."""
+    unread = sweep.UnreadEvidence()
+    unread(target, target / "unknown")
+    patch.setattr(sweep, "UnreadEvidence", lambda: unread)
+
+
+@pytest.mark.parametrize("combined", [False, True])
+@pytest.mark.parametrize("ambient", [False, True])
+@pytest.mark.parametrize("boundary", ["receipt", "warning"])
+def test_reporting_failure_without_primary(
+    tmp_path: Path, boundary: str, *, combined: bool, ambient: bool
+) -> None:
+    """An error handled by the caller cannot absorb a new reporting failure."""
+    target = _target(tmp_path, "kept")
+    make_group(target)
+    failure = RuntimeError(boundary)
+    failing_sink = mock.Mock(side_effect=failure)
+
+    def run() -> None:
+        """Require the exact reporting exception to escape the sweep."""
+        with pytest.raises(RuntimeError, match=boundary) as caught:
+            _sweep(
+                tmp_path,
+                dry_run=False,
+                prune_groups=combined,
+                lease_guard=LeaseRegistry(tmp_path / "leases"),
+                monotonic=lambda: 0.0,
+                warn=failing_sink if boundary == "warning" else None,
+            )
+        assert caught.value is failure, "lost reporting exception"
+
+    with pytest.MonkeyPatch.context() as patch:
+        if boundary == "receipt":
+            patch.setattr(sweep, "record_receipts", failing_sink)
+        else:
+            _unread(patch, target)
+        if ambient:
+            try:
+                (tmp_path / "missing").stat()
+            except FileNotFoundError:
+                run()
+        else:
+            run()
+    failing_sink.assert_called_once()
