@@ -1491,7 +1491,9 @@ regressions; it is not a new product port or a second remover.
 The [installed recovery record](design/installed-cargo-2026-12-28.md) pins a
 normal-mode run on XFS with relatime. Recheck the runtime and test trees before
 carrying evidence across a merge. A changed guard, dispatcher or command
-harness requires another installed run.
+harness requires another installed run. The
+[joined recovery record](design/installed-cargo-2026-12-30.md) covers the
+subsequent mixed-mode candidate on both supported layouts.
 
 The installed acceptance tests use a private directory named
 `build/installed-acceptance.*` inside a clean worktree. Build one wheel in its

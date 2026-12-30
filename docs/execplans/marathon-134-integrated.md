@@ -28,11 +28,11 @@ acceptance. Use Podman exclusively for separate systemd fixtures.
 
 ## Milestones
 
-- [ ] EP-I1. Review the actual dependency diff, admission, command and oracle
+- [x] EP-I1. Review the actual dependency diff, admission, command and oracle
   boundaries. Reconcile the older unchecked wrapper controls. Verify the clean
   joined source, installed wheel identity and pinned comparator before any
   installed trial. Keep build output inside this worktree.
-- [ ] EP-I2. Apply the original capacity and teardown checks on every case.
+- [x] EP-I2. Apply the original capacity and teardown checks on every case.
   Require all twelve installed corpus comparisons and six extra controls,
   fifteen host, custom and triple build cases and two check-first cases. Verify
   conditional lock creation and both clean and rebuild sequences. Retain the
@@ -71,3 +71,12 @@ Record physical retirement for each successful case and verify ownership again
 before stage removal. Retain only failed trees that still exist and remain
 owned. A later behavioural assertion can fail after fixture teardown. Record
 the observed lifetime and bounded failure evidence even then.
+
+## Joined evidence
+
+See the [verified candidate](../design/installed-cargo-2026-12-30.md). The
+installed run at `9825e6c1` incorporates PR133 at `68bb8973`. All 17 workspaces
+passed and all owned cases, the stage and export were retired. The wrapper
+replay confirmed both original failures and all repaired cases. The ordinary
+suite covers 93 passing installed-module tests alongside the separate mandatory
+invocations. Keep hosted checks and review pending.
