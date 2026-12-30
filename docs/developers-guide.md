@@ -1949,9 +1949,22 @@ Identification and the live scope check must retain the original name. These
 checks cannot detect a swap restored between observations.
 
 Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
-once before the sweep. The CLI sets CleanupRun.roots_selected so the names
-accepted before invocation locking remain authoritative. This flag only
-transfers selection context and grants no removal permission.
+once before the sweep. After invocation locking the CLI passes the names
+already selected to the internal cleanup_selected_roots entry point. Both
+routes construct one sweep. Repeating resolution at that boundary could follow
+a new alias. The stability predicate in scan_roots defaults to the filesystem
+check before, after and across walks. Only synthetic accounting tests should
+substitute a predicate for names that do not exist.
+
+### Generated redirection checks
+
+Run both generated histories in `tests/test_root_substitution.py` with the
+named examples in `tests/test_late_scope.py`. The first changes a selected
+parent before, at the end of, or after its walk. Only unchanged roots
+contribute candidates. The latter reuses the real exclusive lease and the
+stopped-removal fixture. Every move must preserve the contents and every
+restoration must allow another attempt. The final stable sweep must reclaim the
+original. These histories do not model a change reversed between checks.
 
 The fallback integration cases in tests/test_combined_root_custody.py reuse the
 private fence fixture and the CLI laboratory. Each conventional root gets a

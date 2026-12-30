@@ -83,26 +83,25 @@ def cleanup_scan_roots(
 ) -> CleanupOutcome:
     """Apply one pressure-aware sweep across every selected scan root.
 
-    Canonicalize library aliases once and keep CLI-selected roots fixed.
+    Returns
+    -------
+    CleanupOutcome
+        One result across direct inputs, resolving stable aliases once.
+    """
+    selected = tuple(path.resolve() for path in roots)
+    return cleanup_selected_roots(selected, run or CleanupRun())
 
-    Parameters
-    ----------
-    roots : collections.abc.Sequence[pathlib.Path]
-        Effective scan roots, already validated and free of nesting.
 
-    run : CleanupRun | None, default=None
-        Sweep options and injected adapters. ``None`` uses a default run.
+def cleanup_selected_roots(roots: tuple[Path, ...], run: CleanupRun) -> CleanupOutcome:
+    """Keep the selected names fixed through the combined sweep.
 
     Returns
     -------
     CleanupOutcome
-        Aggregate counts, mode decisions, per-target records, and
-        unresolved-pressure status.
+        One result. For example, a redirected root fails discovery.
     """
-    effective = run or CleanupRun()
-    selected = roots if effective.roots_selected else tuple(p.resolve() for p in roots)
     unread = UnreadEvidence()
-    sweep = _CleanupSweep(selected, effective, unread)
+    sweep = _CleanupSweep(roots, run, unread)
     try:
         return sweep.execute()
     finally:

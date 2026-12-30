@@ -101,7 +101,7 @@ def _invoke(lab: Lab, choice: Selection, flag: str, *, dry: bool) -> None:
         args.append(flag)
     lab.capture.readouterr()
     with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(cli, "cleanup_scan_roots", lab._sweep)
+        patch.setattr(cli, "cleanup_selected_roots", lab._sweep)
         code = cli.main([*args, *choice.positional])
     lab.errors = lab.capture.readouterr().err
     assert code == 0, lab.errors

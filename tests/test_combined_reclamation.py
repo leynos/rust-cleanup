@@ -10,10 +10,11 @@ import pytest_bdd
 from conftest import InactiveBuilds, make_target
 from test_artefact_preview import OLD, RECENT, make_group
 
-from rust_cleanup import cleanup_scan_roots, cli
+from rust_cleanup import cli
 from rust_cleanup.lease_identity import reclaim_unit
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
+from rust_cleanup.sweep import cleanup_selected_roots
 
 if typ.TYPE_CHECKING:
     from rust_cleanup import CleanupOutcome, CleanupRun
@@ -104,11 +105,11 @@ def arrange(tmp_path: Path, isolate_xdg: None, monkeypatch: pytest.MonkeyPatch) 
             active_build_detector=InactiveBuilds(),
             lease_guard=site.registry,
         )
-        outcome = cleanup_scan_roots(roots, isolated)
+        outcome = cleanup_selected_roots(roots, isolated)
         site.outcomes.append(outcome)
         return outcome
 
-    monkeypatch.setattr(cli, "cleanup_scan_roots", sweep)
+    monkeypatch.setattr(cli, "cleanup_selected_roots", sweep)
     site.preview({(recent, old)})
     _intact(recent, "a")
     return site

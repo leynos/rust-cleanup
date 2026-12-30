@@ -63,7 +63,7 @@ class Forest:
         self.lab.history = History(self.lab.home, {self.active: (70, 70, 59)})
         self.lab.capture.readouterr()
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(cli, "cleanup_scan_roots", self.lab._sweep)
+            patch.setattr(cli, "cleanup_selected_roots", self.lab._sweep)
             code = cli.main(["--artefacts"])
         self.lab.errors = self.lab.capture.readouterr().err
         assert code == 0, self.lab.errors

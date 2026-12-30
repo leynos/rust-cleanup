@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 115 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 117 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -128,6 +128,8 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `group_batch`: `busy_profiles_are_tried_only_once`                                                    | Each busy target and profile pair reaches its guard once, with all dispositions in plan order                       | More than 24 positions, actual lock contention                                                                         |
 | `group_survival_properties`: `only_the_units_own_names_ever_go`                                       | With two outputs optionally linked and an optional external alias, only a quiet unit loses its own names            | Changes during removal; over three neighbours; three profiles; other devices; kinds Cargo writes                       |
 | `normal_selection_history`: `whole_invalidation_never_admits_a_descendant_or_sibling`                 | The frozen whole-unit veto survives late activity and the independent group is removed                              | More than four shared units, real writer timing                                                                        |
+| `root_substitution`: `changed_root_loses_its_observations`                                            | Changed root observations lose authority before aggregation                                                         | Two to five roots, no substitution restored between observations                                                       |
+| `root_substitution`: `each_lease_rechecks_the_restored_name`                                          | Relocation prevents removal until the selected name is restored                                                     | Up to three moves, no continuously changing mount topology                                                             |
 | `root_accounting`: `root_partition`                                                                   | Selected and refused root counts partition generated declarations and emitted events                                | Concurrent path substitutions                                                                                          |
 | `root_accounting`: `default_containment`                                                              | Five default declarations reject aliases encompassing home without losing safe roots                                | Name changes after selection                                                                                           |
 | `root_accounting`: `walk_partition`                                                                   | Complete, holding and failed synthetic walks partition counts without dropping inspection failures                  | Real walk errors and live root replacement                                                                             |

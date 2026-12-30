@@ -1,11 +1,4 @@
-"""Discovery and identification for a multi-root sweep.
-
-A sweep may scan several roots, and the same build output can be reachable
-through more than one of them. These helpers keep that aggregation and its
-de-duplication out of :mod:`rust_cleanup.sweep`, which stays responsible for
-sequencing decisions and reclamation rather than for walking directories or
-identifying mounts.
-"""
+"""Aggregate and de-duplicate multiple walks before sweep planning."""
 
 import dataclasses
 import typing as typ
@@ -26,14 +19,12 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.filesystem import IdentityGetter
     from rust_cleanup.reclaim import MountCheck
 
-# A discovered path whose canonical form leaves every effective root. Reported
-# rather than silently dropped, so a root replaced or redirected mid-scan is
-# visible in the same list as any other declined candidate.
+    type StableRoot = cabc.Callable[[Path], bool]
+
+# Keep a redirected candidate visible alongside other declined entries.
 OMIT_OUTSIDE_ROOT = "outside-root"
 
-# Resolving a path can fail on a symlink loop (``RuntimeError``) or on an
-# unreadable filesystem (``OSError``). Both leave the question unanswered, which
-# protects the candidate rather than letting the failure escape the sweep.
+# A loop or failed lookup leaves scope uncertain and preserves the candidate.
 _RESOLUTION_FAILURES = (OSError, RuntimeError)
 
 
@@ -49,7 +40,10 @@ def _stable_root(root: Path) -> bool:
 
 
 def _checked_scan(
-    root: Path, fallback: discovery.FallbackChecker | None, mount: MountCheck
+    root: Path,
+    fallback: discovery.FallbackChecker | None,
+    mount: MountCheck,
+    stable: StableRoot,
 ) -> discovery.DiscoveryScan:
     """Keep a selected name authoritative on both sides of its walk.
 
@@ -58,13 +52,15 @@ def _checked_scan(
     discovery.DiscoveryScan
         A failed scan without candidates if, for example, a parent became a link.
     """
-    if not _stable_root(root):
+    if not stable(root):
         return discovery.DiscoveryScan((), failures=1)
     scan = discovery.scan_target_dirs(root, fallback, mount_check=mount)
-    return _check_name(root, scan)
+    return _check_name(root, scan, stable)
 
 
-def _check_name(root: Path, scan: discovery.DiscoveryScan) -> discovery.DiscoveryScan:
+def _check_name(
+    root: Path, scan: discovery.DiscoveryScan, stable: StableRoot
+) -> discovery.DiscoveryScan:
     """Discard observations reached through a redirected directory.
 
     Returns
@@ -72,7 +68,7 @@ def _check_name(root: Path, scan: discovery.DiscoveryScan) -> discovery.Discover
     discovery.DiscoveryScan
         Preserve existing inspection failures if the root disappears as well.
     """
-    if _stable_root(root):
+    if stable(root):
         return scan
     return discovery.DiscoveryScan((), failures=scan.failures + 1)
 
@@ -82,6 +78,7 @@ def scan_roots(
     fallback_check: discovery.FallbackChecker | None = None,
     *,
     mount_check: MountCheck = mount_reason,
+    stable: StableRoot = _stable_root,
 ) -> discovery.DiscoveryScan:
     """Scan every effective root, aggregating targets, omissions, and failures.
 
@@ -97,6 +94,8 @@ def scan_roots(
         ``None`` to apply the base rule alone.
     mount_check : MountCheck, default=mount_reason
         Answers whether anything is mounted at or below an accepted directory.
+    stable : StableRoot, default=_stable_root
+        Check the selected name before and after each walk and at aggregation.
 
     Returns
     -------
@@ -117,9 +116,9 @@ def scan_roots(
     scanned_roots = 0
     # A later walk can invalidate an earlier root. Check again as a set
     # before crediting any complete walk, without another traversal.
-    scans = [_checked_scan(root, fallback_check, mount_check) for root in roots]
+    scans = [_checked_scan(root, fallback_check, mount_check, stable) for root in roots]
     for root, observed in zip(roots, scans, strict=True):
-        scan = _check_name(root, observed) if observed.complete else observed
+        scan = _check_name(root, observed, stable) if observed.complete else observed
         targets.extend(scan.targets)
         omissions.extend(scan.omissions)
         failures += scan.failures

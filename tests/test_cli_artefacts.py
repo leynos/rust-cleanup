@@ -69,7 +69,7 @@ def _policy_of(argv: cabc.Sequence[str]) -> tuple[bool, int]:
     empty = CleanupOutcome(
         scanned=0, deleted=0, unresolved_pressure=False, filesystems=()
     )
-    with mock.patch.object(cli, "cleanup_scan_roots", return_value=empty) as sweep:
+    with mock.patch.object(cli, "cleanup_selected_roots", return_value=empty) as sweep:
         assert cli.main(list(argv)) == 0, "the command failed"
     policy = sweep.call_args.args[1].config.artefacts
     return policy.enabled, policy.stale_after_days
@@ -150,7 +150,7 @@ def test_only_an_explicit_request_enables_mutation(
     empty = CleanupOutcome(
         scanned=0, deleted=0, unresolved_pressure=False, filesystems=()
     )
-    with mock.patch.object(cli, "cleanup_scan_roots", return_value=empty) as run:
+    with mock.patch.object(cli, "cleanup_selected_roots", return_value=empty) as run:
         assert cli.main(argv) == 0, "the command failed"
     assert run.call_args.args[1].prune_groups is requested, options
 

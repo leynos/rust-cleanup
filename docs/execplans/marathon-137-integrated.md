@@ -133,3 +133,11 @@ external service test. This integration cannot certify that pair.
   revisions. Stop native trials at the existing resource floor. No account,
   service or deployment operation follows from this source join. Restore the
   original inputs if any combined path widens the selected scope.
+
+The first join takes PR124 at 6a00f95e into 43329a14 before the independent
+PR136 test updates. Keep each parent visible. The initial 85 focused cases
+passed. Use the existing immutable tuple of selected names throughout the CLI
+and the mixed test adapter. After narrowing that internal annotation, the
+direct alias, selected-name, final recheck and holding-name controls each
+failed on their respective omission and passed on restoration. Repeat the
+checks on the final PR136 join. The generated inventory contains 117 properties.

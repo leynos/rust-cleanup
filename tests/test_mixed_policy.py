@@ -8,8 +8,9 @@ from conftest import InactiveBuilds, make_target, recorded_lines, synthetic_iden
 from test_artefact_preview import make_group
 from test_group_pressure_faults import History, _output
 
-from rust_cleanup import cleanup_scan_roots, cli
+from rust_cleanup import cli
 from rust_cleanup.state import StateStore
+from rust_cleanup.sweep import cleanup_selected_roots
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -116,7 +117,7 @@ class Lab:
                 usage_getter=self.history.usage,
                 active_build_detector=InactiveBuilds(),
             )
-            self.last = cleanup_scan_roots(roots, isolated)
+            self.last = cleanup_selected_roots(roots, isolated)
         return self.last
 
     def command(
@@ -131,7 +132,7 @@ class Lab:
         before = stamp(self.state)
         self.capture.readouterr()
         with pytest.MonkeyPatch.context() as patch:
-            patch.setattr(cli, "cleanup_scan_roots", self._sweep)
+            patch.setattr(cli, "cleanup_selected_roots", self._sweep)
             try:
                 actual = cli.main([
                     "--config",

@@ -341,9 +341,9 @@ name at sweep construction and after discovery. If the selected path becomes a
 symlink to home, that resolution can turn a changed name into wider authority.
 Selection-time alias rejection alone cannot prevent it.
 
-- [ ] Reproduce on the published head using only a private home, a stale
+- [x] Reproduce on the published head using only a private home, a stale
       outside control and a deterministic replacement after selection.
-- [ ] Freeze the canonical path through both confinement and revalidation.
+- [x] Freeze the canonical path through both confinement and revalidation.
       Check the selected name immediately before and after each root walk.
       Treat an unresolvable or redirected name as an incomplete scan, with
       bounded failure counters. Do not rescan or substitute a different root.
@@ -414,3 +414,87 @@ this documentation correction. A fresh isolated service witness must use
 disposable Podman after the pilot is qualified.
 
 [^1]: [Issue 122, default roots and coverage](https://github.com/leynos/rust-cleanup/issues/122).
+
+## M3. Generate changes to the selected names
+
+On 30 December 2026 the installed command receipt remains historical and the
+new service trial remains blocked pending disposable Podman. Do not touch the
+host manager. Review 8135784589 requests generated redirection controls.
+Discussion 8218406401 records the scope. M1 changed 1,026 lines through
+2590a027. The distinct M2 fix subsequently changed 602 lines of code and tests.
+The combined comparison to 8710b3cb is 1,620, beyond the original 1,200.
+Shrinking M2 would remove redirection checks. Preserve that history, report the
+overrun and separate any functional refactor from this test work.
+
+Use a new allowance of 110 changed test lines and 25 non-plan prose lines
+against 4dc0b772. No production behaviour, configuration or dependency changes.
+Reuse the current private walk and lease fixtures. When a selected name changes
+and stays changed, its observations must be absent at the end of discovery. A
+valid spelling on the next invocation permits a new scan. The model cannot
+observe changes reversed between checks.
+
+- [ ] Generate a sequence of walks over private roots. Replace a parent
+  before a walk, at its end or during a subsequent walk. Require no widened
+  traversal, an incomplete scan, exactly the unchanged candidates and a
+  successful restored scan. Omit the final recheck in a private copy and
+  require detection.
+- [ ] Generate repeated moves of a target or holding during real exclusion.
+  Check the moved contents each time and reclaim after restoring the name.
+  Remove the held-name check in isolation and require the holding control to
+  fail between passing runs. Never follow a redirect outside the fixture.
+- [ ] Check the inventory, snapshots, CodeScene and all gates. Keep the prior
+  receipts and stop if a positive control cannot reclaim or an omission is
+  missed. This cannot establish native or installed service acceptance.
+
+### M3 controls
+
+At 1c1ed92c the two focused modules passed 26 tests including the new
+properties in the working tree. Omitting the final root check admitted stale
+observations. Omitting only the held name comparison recorded removal of the
+redirected holding. Both faults failed between passing runs. The diff adds 104
+test lines and removes two. This base has no verification-inventory file. The
+developers' guide records both properties. When joining into the combined
+branch add both rows to its existing inventory and check collection.
+
+Review 8218438988 requests actual visits. Compare the ordered root calls with
+the selected names and exclude the pre-walk failure. The initial lint gate
+reported a repeated type import block. Use the session temporary-path factory
+for a fresh directory per lease example. This preserves the original imports
+and avoids expanding the duplication exceptions.
+
+The second duplication check matched unchanged type imports with a production
+module. Keep both properties in test_root_substitution and reuse the existing
+late-scope fixtures. This leaves the other module unchanged and excludes no
+matches from future checks.
+
+## M4. Separate selected names from direct input
+
+Issue 122 and review 8218438988 require one authoritative name per root.
+Re-resolving after selection could follow a substitution. A caller-controlled
+flag on CleanupRun also lets direct callers skip alias resolution. There are
+two callers of the sweep boundary. Preserve the public signature and route the
+CLI straight to the selected-name function. Both paths must construct the same
+sweep exactly once. Keep the existing walk, lock, lease and reporting sequence.
+No other caller can select an alternate path through run options.
+
+- [ ] Remove the flag and document the selection boundary. Exercise a direct
+  alias, a changed CLI name and empty selection. In a private copy route the
+  CLI through the public entry point. The changed-name test must fail between
+  passes. Preserve original bytes outside the selected roots.
+- [ ] Pass a keyword-only stability predicate through the existing scan
+  checks. Default to the real filesystem check at all three observations.
+  Supply a deterministic predicate only in the synthetic accounting test.
+  Remove its patch of the private predicate. Repeat both generated schedules
+  from M3. Retain the limitation on changes reversed within one walk.
+- [ ] Compare the focused tests before and after, CodeScene and seven ordered
+  gates. Check hosted results and request another assessment of the complete
+  change. Restore the earlier boundary if direct aliases fail or a redirected
+  root receives credit. This change confers no deployment authority.
+
+M3 passed the seven gates at a152e079 with 2,084 tests, 513 skips and six
+snapshots. For M4 the initial focused suite passed 220 cases. The substitution
+suite including the added direct caller passed 12. Re-resolving the selected
+names under the lock failed the CLI redirection test. Passing unresolved
+aliases to the sweep failed the direct test. Dropping the final check or the
+held name check still failed the corresponding generated schedule. Each control
+passed before and after its private change.
