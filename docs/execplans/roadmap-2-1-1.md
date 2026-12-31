@@ -16,8 +16,9 @@ Roadmap item: `2.1.1` in `docs/roadmap.md`.
 `EP-M2` waits until the ordering and isolation properties of 1.3.3 (its
 `EP-M2`) are accepted. The finished branch is `roadmap-2-1-1-r1`, replayed
 above 1.3.2 (`0152338`), and published as `roadmap-2-1-1`. On 2026-12-27 the
-stack was replayed onto main; the boundary is now the head of the layer below,
-`roadmap-1-3-2`, and commit names below are those of before that replay.
+stack was replayed onto main, and commit names below are those of before that
+replay. Since 2026-12-31 the boundary is main at
+`8e21d97be3b533f369033dd2d341a19b4a74fa5a`, which carries 1.3.2 (#106).
 
 ## Purpose / big picture
 
@@ -77,8 +78,8 @@ This is the first production change of the combined-cleanup feature.
 
 ## Tolerances (exception triggers)
 
-The comparison base is the tip of the layer this branch sits on,
-`origin/roadmap-1-3-2` (at first the task 1.3.3 layer). Limits are net lines
+The comparison base is main at `8e21d97be3b533f369033dd2d341a19b4a74fa5a`,
+which carries 1.3.2 (at first the task 1.3.3 layer). Limits are net lines
 (`git diff --numstat`, additions minus deletions), excluding this file.
 
 | Category      | Paths                            | Limit |
@@ -376,8 +377,10 @@ Conditions of the approval:
   identity sources, as `CleanupRun` documents, through `run.chosen`. The
   selection by truth came from the layer below; a review found that it
   discarded a falsey source. The command injects none, so its decisions do not
-  change. Review work takes the test code and the files past 1,220 and 21 lines
-  and files by less than a fifth. Date/Author: 2026-12-31, implementer.
+  change. Review work took production to 195 net lines (180), test code to
+  1,266 (1,220) and files to 23 (21), each past its limit by less than a fifth;
+  documentation is at 38 of 60. The lead accepted these figures. Date/Author:
+  2026-12-31, implementer.
 
 ## Surprises after `EP-M2`
 
