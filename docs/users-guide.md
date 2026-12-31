@@ -1370,7 +1370,10 @@ participating processes.
 An unrecognized scope population record keeps custody and pending links in
 place until the original scope reports verified emptiness. The custodian
 attempts one `scope-unknown` diagnostic per wait. Diagnostic transport failure
-leaves custody intact.
+leaves custody intact. An `OSError` from a lifecycle diagnostic also cannot
+prevent removal of that invocation's fences after the original scope is
+verified empty. Scope uncertainty and persistence failures still preserve the
+remaining links for inspection.
 
 A `lease-custody-pending` protection reason means that persistent custody links
 prevent reclamation. It can describe an active custodian or a link left after

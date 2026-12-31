@@ -4,6 +4,7 @@ This adapter keeps fork, descriptor discovery and session creation injectable
 without changing the offered lease protocol.
 """
 
+import contextlib
 import dataclasses as dc
 import os
 import socket
@@ -49,6 +50,16 @@ class CustodyProcess:
     setsid: cabc.Callable[[], None] = os.setsid
     descriptors: cabc.Callable[[], tuple[int, ...]] = _descriptors
     report: cabc.Callable[[CustodyCategory], None] = record
+
+    def notice(self, category: CustodyCategory) -> None:
+        """Attempt a bounded diagnostic without interrupting custody cleanup.
+
+        For example, a failed ``scope-empty`` transport must not strand the
+        fences whose scope has already been established empty. Programmer
+        errors and process interruption retain their ordinary propagation.
+        """
+        with contextlib.suppress(OSError):
+            self.report(category)
 
 
 PROCESS = CustodyProcess()

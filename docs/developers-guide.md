@@ -1156,7 +1156,12 @@ Pass a `CustodyProcess` to `lease_launcher.main` to replace the reporter once.
 The launcher reports a failed custody start only after releasing the leases and
 writing the requested refusal marker. The custodian passes the same reporter
 into scope waiting and fence preparation cleanup. Kernel operations have no
-separate diagnostic sink.
+separate diagnostic sink. `CustodyProcess.notice` is the custodian-local safe
+reporting boundary: an `OSError` from its reporter cannot strand verified
+empty-scope fences or replace an original persistence error. It delegates to
+the same injected reporter, without swallowing programmer errors or process
+interruption. Reuse this boundary for custody lifecycle notices; do not create
+another logging port.
 
 The supervisor owns placement and launch gating. The custodian owns registry
 locks and fences. An uncertain read or failed acknowledgement never authorizes

@@ -56,23 +56,23 @@ def _watch(
     """
     events = receive_scope_or_close_rights(control, process.kernel)
     if events is None:
-        process.report("arm-rejected")
+        process.notice("arm-rejected")
         return False
     try:
-        pending = _fence(directory, locks, process.kernel, process.report)
+        pending = _fence(directory, locks, process.kernel, process.notice)
     except OSError:
-        process.report("fence-failed")
+        process.notice("fence-failed")
         raise
     control.sendall(b"armed")
-    process.report("armed")
-    _wait_for_empty(events, process.kernel, process.report)
-    process.report("scope-empty")
+    process.notice("armed")
+    _wait_for_empty(events, process.kernel, process.notice)
+    process.notice("scope-empty")
     try:
         _remove_fences(pending, process.kernel)
     except OSError:
-        process.report("fence-removal-failed")
+        process.notice("fence-removal-failed")
         raise
-    process.report("fences-removed")
+    process.notice("fences-removed")
     return True
 
 
@@ -105,11 +105,11 @@ def _child(
     try:
         process.setsid()
         _close_unrelated_descriptors(control, locks, process)
-        process.report("offer-accepted")
+        process.notice("offer-accepted")
         if _watch(control, directory, locks, process):
             exit_status = 0
     except OSError:
-        process.report("custody-failed")
+        process.notice("custody-failed")
     finally:
         # Never unwind into the workload launcher, even on a signal.
         os._exit(exit_status)
