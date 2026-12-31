@@ -251,3 +251,7 @@ at 6f69d580. The receipt names e66fd391 as its reference, which the published
 predecessor no longer contains. Its five reference digests match the same files
 at 6f69d580, and its seven source digests match this branch, so the recorded
 comparison still describes these sources.
+
+The slice was then replayed onto #114 at 86f78d31, which sits on newer main.
+One conflict, in the repository layout, kept both additions. No source that the
+receipt digests changed in that replay.
