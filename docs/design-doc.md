@@ -1258,6 +1258,15 @@ is:
   unreadable `fdinfo`, `mountinfo`, or `statvfs`): preserve partial candidates
   and report why.
 
+One classifier is made for each invocation. It looks a mount up again only when
+the mount ID, the directory's `st_dev`, or the fresh `statvfs` flags differ. A
+class is an observation and reserves nothing: a mount can change between the
+lookup and its use, and a replacement with the same ID, device, and flags goes
+unnoticed. The sources are refused, giving `unavailable`, when the table holds
+a NUL anywhere, an entry has an empty or malformed filesystem type or a mount
+ID of more than 20 digits, or `fdinfo` does not hold exactly one well-formed
+`mnt_id:` line.
+
 Human-readable output names the mount, the reason, and what to change;
 structured events carry no mount path. The reason codes are `atime-disabled`,
 `atime-overlay`, `atime-mount-unmatched`, `atime-sources-disagree`,
@@ -1290,9 +1299,10 @@ reproduced by the `mount-witness` workflow):
 - On a `noatime` mount a no-op `build`, `check`, or `test`, and a read, leave
   both `atime` and `mtime` old. Neither cargo-sweep's rule nor this design's
   can then see a group that is only read, so the `disabled` class is what
-  protects it: that class must not be removed or relaxed. The classifier is
+  protects it: that class must not be removed or relaxed. The rules are in
+  `rust_cleanup/atime_policy.py` and the kernel reads in
   `rust_cleanup/atime_mounts.py`, which the tests of this wording and the mount
-  witnesses run; nothing in the command calls it yet.
+  witnesses run; nothing in the command calls either yet.
 - A file Cargo creates anew, such as dep-info after an edit, has a fresh `atime`
   on a `noatime` mount too, being a new file.
 - A file rewritten without being read keeps its old `atime`; cargo-sweep's

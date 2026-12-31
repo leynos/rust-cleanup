@@ -790,11 +790,17 @@ tools.
 - `make atime-witness` runs the scenarios of
   `docs/design/access-time-evidence.json` on the mount that holds the checkout,
   with the pinned toolchains, and checks the dry-run cases.
-- `rust_cleanup/atime_mounts.py` is the mount classifier of design §11.7. Make
-  one `MountClassifier` for each invocation: it looks a mount up again only
-  when its ID, device, or flags differ, and answers `unavailable` rather than
-  raising. `preserves` says which classes keep partial candidates.
-  `tests/test_atime_mounts.py` covers it with crafted tables.
+- The mount classifier of design §11.7 is two modules.
+  `rust_cleanup/atime_policy.py` holds the rules: `classify_mount` takes what
+  each source says, and `preserves` says which classes keep partial candidates.
+  `rust_cleanup/atime_mounts.py` reads the kernel and translates: `mount_id`
+  reads the ID from `fdinfo`, `parse_mount_entries` (in `mount_table.py`) gives
+  each `MountEntry`, and `classify_sources` turns a table and `statvfs` flags
+  into a class. Make one `MountClassifier` for each invocation: it looks a
+  mount up again only when its ID, device, or flags differ, and answers
+  `unavailable` rather than raising. It reads through a `MountSources`, so
+  tests script that instead of patching. `tests/test_atime_mounts.py` covers it
+  with crafted tables.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
@@ -1093,7 +1099,8 @@ a cold cache; an older uv needs that warm-up before the first `make` run.
 
 ### Corroborating mount policy
 
-Keep the comparison of a parsed access-time policy with the live descriptor
-flags private to `atime_mounts._corroborate`. The caller still rejects
-malformed tables, absent or duplicate mount IDs and overlay mounts first. Reuse
-`classify_sources` for classification so a caller cannot omit those checks.
+Keep the comparison of a listed access-time policy with the live report in
+`atime_policy.classify_mount`, which also rejects absent or duplicate mount IDs
+and overlay mounts. `atime_mounts.classify_sources` rejects malformed tables
+before it. Reuse `classify_sources` for classification so a caller cannot omit
+those checks.

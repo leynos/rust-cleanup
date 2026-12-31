@@ -4,6 +4,9 @@ Crafted ``mountinfo`` and ``fdinfo`` files stand for mounts that a test cannot
 make; ``test_mount_witness`` classes real ones.
 """
 
+import dataclasses
+import functools
+import itertools
 import os
 import typing as typ
 
@@ -13,6 +16,7 @@ from rust_cleanup import atime_mounts
 from rust_cleanup.artefact_vocabulary import AtimeClass, PreservationReason
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 # A noatime bind of a filesystem mounted relatime: field 6 is per mount, the
@@ -131,28 +135,39 @@ def _open_descriptors() -> int:
     return len(os.listdir("/proc/self/fd"))  # ruff: ignore[os-listdir] - the count includes the listing's own descriptor both times.
 
 
-def _replace_source(
-    patch: pytest.MonkeyPatch, path: Path, source: str, content: bytes | None
-) -> None:
-    """Point the classifier at a crafted source, or at none.
+def _sources(
+    path: Path, source: str, content: bytes | None
+) -> atime_mounts.MountSources:
+    """Give live sources with one replaced by a crafted file, or by none.
 
     ``fdinfo`` is a directory, so it answers for whatever descriptor is opened.
+
+    Returns
+    -------
+    atime_mounts.MountSources
+        The sources to classify with.
     """
     crafted = path / "source"
-    if content is not None and source == "FDINFO":
+    if source == "MOUNTINFO":
+        if content is not None:
+            crafted.write_bytes(content)
+        return atime_mounts.MountSources(table=crafted.read_bytes)
+    if content is not None:
         crafted.mkdir()
         for descriptor in range(1024):
             (crafted / str(descriptor)).write_bytes(content)
-    elif content is not None:
-        crafted.write_bytes(content)
-    patch.setattr(atime_mounts, source, crafted)
+    return atime_mounts.MountSources(
+        mount_id=functools.partial(atime_mounts.mount_id, fdinfo=crafted)
+    )
 
 
-def _assert_unreadable_and_closed(directory: Path) -> None:
+def _assert_unreadable_and_closed(
+    directory: Path, sources: atime_mounts.MountSources
+) -> None:
     """Require the class of an unreadable source, with nothing left open."""
     before = _open_descriptors()
 
-    found = atime_mounts.MountClassifier().classify(directory)
+    found = atime_mounts.MountClassifier(sources).classify(directory)
 
     assert found == UNREADABLE, f"classed {found}"
     assert _open_descriptors() == before, "a descriptor was left open"
@@ -185,19 +200,14 @@ def test_a_source_that_cannot_be_read_is_unavailable(
     source: str,
     content: bytes | None,
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """No failure escapes, and the descriptor is closed."""
     directory = tmp_path / "fingerprint"
     directory.mkdir()
-    _replace_source(monkeypatch, tmp_path, source, content)
-
-    _assert_unreadable_and_closed(directory)
+    _assert_unreadable_and_closed(directory, _sources(tmp_path, source, content))
 
 
-def test_a_refused_statvfs_is_unavailable(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_refused_statvfs_is_unavailable(tmp_path: Path) -> None:
     """The flags are a source like the other two."""
 
     def refuse(descriptor: int) -> typ.NoReturn:
@@ -210,9 +220,7 @@ def test_a_refused_statvfs_is_unavailable(
         """
         raise OSError(descriptor)
 
-    monkeypatch.setattr(os, "fstatvfs", refuse)
-
-    _assert_unreadable_and_closed(tmp_path)
+    _assert_unreadable_and_closed(tmp_path, atime_mounts.MountSources(flags=refuse))
 
 
 @pytest.mark.parametrize("kind", ["absent", "file", "link"])
@@ -228,29 +236,66 @@ def test_what_is_not_a_directory_is_unavailable(kind: str, tmp_path: Path) -> No
     assert atime_mounts.MountClassifier().classify(path) == UNREADABLE, kind
 
 
-def test_a_mount_is_looked_up_once(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """A second directory on the same mount reads neither source again."""
+def test_a_mount_is_looked_up_once(tmp_path: Path) -> None:
+    """A second directory on the same mount does not read the table again."""
     for name in ("one", "two"):
         (tmp_path / name).mkdir()
-    classifier = atime_mounts.MountClassifier()
+    reads: list[bytes] = []
+
+    def table() -> bytes:
+        """Read the live table once, then fail.
+
+        Returns
+        -------
+        bytes
+            The table, on the first call.
+
+        Raises
+        ------
+        OSError
+            On every later call.
+        """
+        if reads:
+            raise OSError
+        reads.append(atime_mounts.MOUNTINFO.read_bytes())
+        return reads[0]
+
+    sources = atime_mounts.MountSources(table=table)
+    classifier = atime_mounts.MountClassifier(sources)
     first = classifier.classify(tmp_path / "one")
-    monkeypatch.setattr(atime_mounts, "MOUNTINFO", tmp_path / "absent")
 
     assert classifier.classify(tmp_path / "two") == first, "looked up again"
-    assert atime_mounts.MountClassifier().classify(tmp_path / "two") == UNREADABLE, (
-        "an answer outlived its classifier"
+    later = atime_mounts.MountClassifier(sources).classify(tmp_path / "two")
+    assert later == UNREADABLE, "an answer outlived its classifier"
+
+
+@dataclasses.dataclass(slots=True)
+class _Mount:
+    """A scripted mount with ID 36, which a test may change between lookups."""
+
+    table: bytes
+    flags: int = os.ST_RELATIME
+    device: int = 1
+    ids: cabc.Iterator[int] = dataclasses.field(
+        default_factory=lambda: itertools.repeat(36)
     )
 
+    def classifier(self) -> atime_mounts.MountClassifier:
+        """Make a classifier that asks this mount.
 
-def _relatime(patch: pytest.MonkeyPatch, path: Path, table: bytes) -> None:
-    """Give the classifier a crafted table and a ``relatime`` mount with ID 36."""
-    _replace_source(patch, path, "FDINFO", b"mnt_id:\t36\n")
-    (path / "mountinfo").write_bytes(table)
-    patch.setattr(atime_mounts, "MOUNTINFO", path / "mountinfo")
-    flags = os.statvfs_result((0, 0, 0, 0, 0, 0, 0, 0, os.ST_RELATIME, 0))
-    patch.setattr(os, "fstatvfs", lambda _: flags)
+        Returns
+        -------
+        atime_mounts.MountClassifier
+            One with nothing looked up.
+        """
+        return atime_mounts.MountClassifier(
+            atime_mounts.MountSources(
+                table=lambda: self.table,
+                mount_id=lambda _: next(self.ids),
+                flags=lambda _: self.flags,
+                device=lambda _: self.device,
+            )
+        )
 
 
 def _line(number: int, point: bytes) -> bytes:
@@ -264,26 +309,13 @@ def _line(number: int, point: bytes) -> bytes:
     return b"%d 1 8:1 / %b rw,relatime - ext4 /dev/sda1 rw\n" % (number, point)
 
 
-def _reports(patch: pytest.MonkeyPatch, *, flags: int, device: int) -> None:
-    """Give the opened directory these ``statvfs`` flags and device number."""
-    statvfs = os.statvfs_result((0, 0, 0, 0, 0, 0, 0, 0, flags, 0))
-    status = os.stat_result((0, 0, device, 0, 0, 0, 0, 0, 0, 0))
-    patch.setattr(os, "fstatvfs", lambda _: statvfs)
-    patch.setattr(os, "fstat", lambda _: status)
-
-
-def test_two_mounts_alike_but_for_their_id_are_classed_apart(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_two_mounts_alike_but_for_their_id_are_classed_apart(tmp_path: Path) -> None:
     """One device and one set of flags do not give two mounts one class."""
     for name in ("one", "two"):
         (tmp_path / name).mkdir()
     merged = b"37 1 8:1 / /merged rw,relatime - overlay overlay rw\n"
-    _relatime(monkeypatch, tmp_path, _line(36, b"/srv") + merged)
-    _reports(monkeypatch, flags=os.ST_RELATIME, device=1)
-    ids = iter([36, 37])
-    monkeypatch.setattr(atime_mounts, "mount_id", lambda _: next(ids))
-    classifier = atime_mounts.MountClassifier()
+    mount = _Mount(_line(36, b"/srv") + merged, ids=iter([36, 37]))
+    classifier = mount.classifier()
 
     first = classifier.classify(tmp_path / "one")
     assert first == (AtimeClass.COALESCED, None), "the first mount's class"
@@ -309,17 +341,14 @@ def test_two_mounts_alike_but_for_their_id_are_classed_apart(
 def test_a_changed_mount_is_looked_up_again(
     change: tuple[bytes, int, int, tuple[object, object]],
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A remount changes the flags; an ID given to a new mount, the device."""
-    _relatime(monkeypatch, tmp_path, _line(36, b"/srv"))
-    _reports(monkeypatch, flags=os.ST_RELATIME, device=1)
-    classifier = atime_mounts.MountClassifier()
+    mount = _Mount(_line(36, b"/srv"))
+    classifier = mount.classifier()
     assert classifier.classify(tmp_path) == (AtimeClass.COALESCED, None), "before"
     options, flags, device, expected = change
-    changed = b"36 1 8:1 / /srv %b /dev/sda1 rw\n" % options
-    (tmp_path / "mountinfo").write_bytes(changed)
-    _reports(monkeypatch, flags=flags, device=device)
+    mount.table = b"36 1 8:1 / /srv %b /dev/sda1 rw\n" % options
+    mount.flags, mount.device = flags, device
 
     assert classifier.classify(tmp_path) == expected, "a stale class"
 
@@ -334,13 +363,9 @@ def test_a_changed_mount_is_looked_up_again(
     ],
     ids=["no-break-space", "line-separator", "forged-entry", "not-utf-8"],
 )
-def test_an_odd_mount_path_changes_no_class(
-    table: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_an_odd_mount_path_changes_no_class(table: bytes, tmp_path: Path) -> None:
     """The kernel escapes few bytes; the rest of a path is only its name."""
-    _relatime(monkeypatch, tmp_path, table)
-
-    found = atime_mounts.MountClassifier().classify(tmp_path)
+    found = _Mount(table).classifier().classify(tmp_path)
 
     assert found == (AtimeClass.COALESCED, None), f"classed {found}"
 
@@ -350,10 +375,6 @@ def test_an_odd_mount_path_changes_no_class(
     [b"", _line(36, b"/srv")[:-20], _line(36, b"/srv")[:-1]],
     ids=["empty", "cut-mid-line", "no-newline"],
 )
-def test_a_table_that_is_not_whole_is_unreadable(
-    table: bytes, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
+def test_a_table_that_is_not_whole_is_unreadable(table: bytes, tmp_path: Path) -> None:
     """A torn read says nothing about any mount."""
-    _relatime(monkeypatch, tmp_path, table)
-
-    assert atime_mounts.MountClassifier().classify(tmp_path) == UNREADABLE, "class"
+    assert _Mount(table).classifier().classify(tmp_path) == UNREADABLE, "class"

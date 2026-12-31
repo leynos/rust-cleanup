@@ -1,73 +1,49 @@
-"""Class the access times of the mount that holds a directory (design §11.7).
+"""Read what the kernel says of the mount that holds a directory (design §11.7).
 
 The age of a group comes partly from access times, which a ``noatime`` or a
 read-only mount does not record. The mount's ``mountinfo`` entry and
-``statvfs`` flags must agree before those times are believed. Overlay is not
-classed: a read renews no time of a file held only in a lower layer. No file is
-opened in the directory, so classing a mount renews no access time.
-
-The class is a safety check on the evidence, not a list of approved filesystems.
+``statvfs`` flags must agree before those times are believed. This module reads
+both and translates them; :mod:`rust_cleanup.atime_policy` decides. Overlay is
+not classed: a read renews no time of a file held only in a lower layer. No
+file is opened in the directory, so classing a mount renews no access time.
 """
 
+import dataclasses
 import os
 import re
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.artefact_vocabulary import AtimeClass, PreservationReason
-from rust_cleanup.mount_table import parse_mount_entries
+from rust_cleanup.artefact_vocabulary import PreservationReason
+from rust_cleanup.atime_policy import (
+    AtimeOptions,
+    ListedMount,
+    MountClass,
+    classify_mount,
+    preserves,
+    unavailable,
+)
+from rust_cleanup.mount_table import MountEntry, parse_mount_entries
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+__all__ = [
+    "MountClass",
+    "MountClassifier",
+    "MountSources",
+    "classify_sources",
+    "mount_id",
+    "preserves",
+]
 
 MOUNTINFO = Path("/proc/self/mountinfo")
 FDINFO = Path("/proc/self/fdinfo")
-_WORKING = frozenset({AtimeClass.STRICT, AtimeClass.COALESCED})
 _MOUNT_ID = re.compile(r"mnt_id:[ \t]+([0-9]{1,20})")
+_UNREADABLE = unavailable(PreservationReason.ATIME_UNREADABLE)
 
 
-class MountClass(typ.NamedTuple):
-    """The class of one mount, and why it preserves partial candidates."""
-
-    atime_class: AtimeClass
-    reason: PreservationReason | None = None
-
-
-def _unavailable(reason: PreservationReason) -> MountClass:
-    """Give the class that nothing could establish, for a reason.
-
-    Returns
-    -------
-    MountClass
-        ``unavailable`` with that reason.
-    """
-    return MountClass(AtimeClass.UNAVAILABLE, reason)
-
-
-_UNREADABLE = _unavailable(PreservationReason.ATIME_UNREADABLE)
-
-
-def preserves(mount_class: AtimeClass) -> bool:
-    """Report whether partial candidates on a mount of this class are kept.
-
-    ``disabled`` protects what is only read: neither age rule sees such a use.
-
-    Parameters
-    ----------
-    mount_class : AtimeClass
-        The class of the mount holding a fingerprint directory.
-
-    Returns
-    -------
-    bool
-        ``True`` for every class but ``strict`` and ``coalesced``.
-
-    Examples
-    --------
-    >>> preserves(AtimeClass.DISABLED), preserves(AtimeClass.COALESCED)
-    (True, False)
-    """
-    return mount_class not in _WORKING
-
-
-def mount_id(descriptor: int) -> int:
+def mount_id(descriptor: int, fdinfo: Path = FDINFO) -> int:
     """Read the ID of the mount an open descriptor is on.
 
     A device number does not identify the mount: a btrfs subvolume reports one
@@ -79,6 +55,8 @@ def mount_id(descriptor: int) -> int:
     ----------
     descriptor : int
         An open file descriptor.
+    fdinfo : pathlib.Path, default=FDINFO
+        Directory holding one information file for each descriptor.
 
     Returns
     -------
@@ -97,7 +75,7 @@ def mount_id(descriptor: int) -> int:
     True
     >>> os.close(descriptor)
     """
-    info = (FDINFO / str(descriptor)).read_text("utf-8")
+    info = (fdinfo / str(descriptor)).read_text("utf-8")
     lines = [line for line in info.split("\n") if line.startswith("mnt_id:")]
     found = _MOUNT_ID.fullmatch(lines[0]) if len(lines) == 1 else None
     if found is None:
@@ -106,18 +84,37 @@ def mount_id(descriptor: int) -> int:
     return int(found[1])
 
 
-def _from_options(*, unrecorded: bool, relatime: bool) -> AtimeClass:
-    """Class what one source says.
+def _listed(entry: MountEntry) -> ListedMount:
+    """Translate a table entry into what it says about access times.
 
     Returns
     -------
-    AtimeClass
-        No times recorded (``noatime`` or ``ro``) wins over ``relatime``;
-        neither is ``strict``.
+    ListedMount
+        ``noatime``, or a read-only mount or superblock, records no times.
     """
-    if unrecorded:
-        return AtimeClass.DISABLED
-    return AtimeClass.COALESCED if relatime else AtimeClass.STRICT
+    options = entry.options.split(b",")
+    # The superblock can be read-only under a mount that says ``rw``.
+    # Only the leading mode counts. A btrfs subvolume can be named /a,ro,b.
+    read_only = b"ro" in options or entry.super_options.partition(b",")[0] == b"ro"
+    said = AtimeOptions(
+        unrecorded=read_only or b"noatime" in options,
+        relatime=b"relatime" in options,
+    )
+    return ListedMount(entry.filesystem_type == b"overlay", said)
+
+
+def _reported(flags: int) -> AtimeOptions:
+    """Translate ``statvfs`` flags into what they say about access times.
+
+    Returns
+    -------
+    AtimeOptions
+        ``ST_NOATIME`` or ``ST_RDONLY`` records no times.
+    """
+    return AtimeOptions(
+        unrecorded=bool(flags & (os.ST_NOATIME | os.ST_RDONLY)),
+        relatime=bool(flags & os.ST_RELATIME),
+    )
 
 
 def classify_sources(wanted: int, mountinfo: bytes, flags: int) -> MountClass:
@@ -148,44 +145,52 @@ def classify_sources(wanted: int, mountinfo: bytes, flags: int) -> MountClass:
     entries = parse_mount_entries(mountinfo)
     if entries is None:
         return _UNREADABLE
-    matched = [entry for entry in entries if entry.mount_id == wanted]
-    if len(matched) != 1:
-        return _unavailable(PreservationReason.ATIME_MOUNT_UNMATCHED)
-    entry = matched[0]
-    if entry.filesystem_type == b"overlay":
-        return _unavailable(PreservationReason.ATIME_OVERLAY)
-    options = entry.options.split(b",")
-    # The superblock can be read-only under a mount that says ``rw``.
-    # Only the leading mode counts. A btrfs subvolume can be named /a,ro,b.
-    read_only = b"ro" in options or entry.super_options.partition(b",")[0] == b"ro"
-    listed = _from_options(
-        unrecorded=read_only or b"noatime" in options,
-        relatime=b"relatime" in options,
-    )
-    return _corroborate(listed, flags)
+    matched = tuple(_listed(entry) for entry in entries if entry.mount_id == wanted)
+    return classify_mount(matched, _reported(flags))
 
 
-def _corroborate(listed: AtimeClass, flags: int) -> MountClass:
-    """Require the live filesystem flags to support the parsed mount policy.
+def _flags(descriptor: int) -> int:
+    """Read the ``statvfs`` flags of an open descriptor.
 
     Returns
     -------
-    MountClass
-        The agreed policy or a refusal.
-
-    Examples
-    --------
-    For example, a strict mount with a read-only flag has conflicting evidence.
+    int
+        ``f_flag``.
     """
-    reported = _from_options(
-        unrecorded=bool(flags & (os.ST_NOATIME | os.ST_RDONLY)),
-        relatime=bool(flags & os.ST_RELATIME),
-    )
-    if listed != reported:
-        return _unavailable(PreservationReason.ATIME_SOURCES_DISAGREE)
-    if listed is AtimeClass.DISABLED:
-        return MountClass(listed, PreservationReason.ATIME_DISABLED)
-    return MountClass(listed)
+    return os.fstatvfs(descriptor).f_flag
+
+
+def _device(descriptor: int) -> int:
+    """Read the device number of an open descriptor.
+
+    Returns
+    -------
+    int
+        ``st_dev``.
+    """
+    return os.fstat(descriptor).st_dev
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class MountSources:
+    """Where a classifier reads; each defaults to the live kernel.
+
+    Attributes
+    ----------
+    table : collections.abc.Callable[[], bytes]
+        The whole of ``mountinfo``.
+    mount_id : collections.abc.Callable[[int], int]
+        The mount ID of an open descriptor.
+    flags : collections.abc.Callable[[int], int]
+        The ``statvfs`` flags of an open descriptor.
+    device : collections.abc.Callable[[int], int]
+        The device number of an open descriptor.
+    """
+
+    table: cabc.Callable[[], bytes] = MOUNTINFO.read_bytes
+    mount_id: cabc.Callable[[int], int] = mount_id
+    flags: cabc.Callable[[int], int] = _flags
+    device: cabc.Callable[[int], int] = _device
 
 
 class MountClassifier:
@@ -204,8 +209,9 @@ class MountClassifier:
     'atime-unreadable'
     """
 
-    def __init__(self) -> None:
-        """Start with no mount looked up."""
+    def __init__(self, sources: MountSources | None = None) -> None:
+        """Start with no mount looked up, reading ``sources`` or the kernel."""
+        self._sources = sources or MountSources()
         self._known: dict[tuple[int, int, int], MountClass] = {}
 
     def classify(self, directory: Path) -> MountClass:
@@ -239,13 +245,13 @@ class MountClassifier:
         MountClass
             What the two sources give.
         """
-        wanted = mount_id(descriptor)
-        flags = os.fstatvfs(descriptor).f_flag
-        key = wanted, os.fstat(descriptor).st_dev, flags
+        wanted = self._sources.mount_id(descriptor)
+        flags = self._sources.flags(descriptor)
+        key = wanted, self._sources.device(descriptor), flags
         if key not in self._known:
             # One read, unlike mount_probe's several: a table that changed
             # under it can leave this mount unseen or seen twice, which gives
             # "unmatched" and keeps. There, a mount unseen would be deleted into.
-            table = MOUNTINFO.read_bytes()
+            table = self._sources.table()
             self._known[key] = classify_sources(wanted, table, flags)
         return self._known[key]

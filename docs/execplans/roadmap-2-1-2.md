@@ -403,6 +403,16 @@ Proposed, for approval.
   regressions and the opposing read-only flags case, bringing it to 450.
   Production still fits at 306 lines. The parser accepts the same tables.
 
+- (2026-12-31) Review asked for the access-time rules apart from the adapter
+  and for the sources to be injected, as the developers' guide's ports rule has
+  it. `rust_cleanup/atime_policy.py` now holds the rules; `atime_mounts.py`
+  keeps its name, reads the kernel through `MountSources`, and is what callers
+  and witnesses use. Design §11.7 now states the cache rule and the refusals.
+  This takes `EP-M1` past its production, documentation, and file limits: 456
+  production lines (315), 471 test lines (450), 47 documentation lines (30),
+  and 19 files (18). The split and the text are review work; the desk has to
+  accept the figures. Date/Author: implementer.
+
 ## Surprises & discoveries
 
 - (2026-12-26) The recorded corpus selections include output-less groups (P2).
