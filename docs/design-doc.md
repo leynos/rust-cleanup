@@ -165,6 +165,28 @@ produces no discovery record. Classify each built-in alias to home or an
 ancestor as unsafe before deduplication. If the strict home check fails,
 withhold all usable defaults and refuse the sweep.
 
+A canonical root selected before locking remains the boundary through
+discovery, identification and removal. `sweep.cleanup_selected_roots` is that
+selected-root boundary: it takes the names as given and never resolves them
+again. `cleanup_scan_roots` resolves aliases once and then calls it. The
+`root_coverage` module counts what selection accepted and declined. A changed
+name cannot delegate its authority to a new destination. Check the roots again
+before crediting completed scans. Discard a redirected walk and abandon the
+incomplete sweep. Revalidate canonical target and holding paths under the lease
+even when the same inode is reachable elsewhere in the selected set. This
+covers persistent changes at those observations. It cannot exclude a
+substitution and restoration between checks or a race after the final check. A
+pending child lookup during a pathname walk can read through a changed parent.
+Rejecting the observations prevents their use for reclamation. It cannot undo
+reads that occurred before the change was detected.
+
+Selection authorizes a canonical directory name. It does not capture the
+identity of a directory before it is first scanned. An ordinary directory
+created at that same name before discovery is subject to the same discovery
+rules. Once a candidate identity is recorded, replacing it invalidates the
+operation. A surviving inode reached through a different canonical path is also
+insufficient.
+
 Discovery considers directories named `target` and directories containing
 `.rustc_info.json`. It does not treat every marked cache as Rust output. A
 candidate the base rule declines as `unmarked-no-evidence` or `lookalike` may
@@ -1762,27 +1784,3 @@ succeeds, then retains ownership until the original scope is empty.
 [^hypothesis-stateful]: [Hypothesis stateful testing guidance](https://hypothesis.readthedocs.io/en/latest/stateful.html),
                         including when ordinary generated sequences suffice,
                         consulted 2026-11-12.
-
-### Selection and changes of canonical name
-
-A canonical root selected before locking remains the boundary through
-discovery, identification and removal. `sweep.cleanup_selected_roots` is that
-selected-root boundary: it takes the names as given and never resolves them
-again. `cleanup_scan_roots` resolves aliases once and then calls it. The
-`root_coverage` module counts what selection accepted and declined. A changed
-name cannot delegate its authority to a new destination. Check the roots again
-before crediting completed scans. Discard a redirected walk and abandon the
-incomplete sweep. Revalidate canonical target and holding paths under the lease
-even when the same inode is reachable elsewhere in the selected set. This
-covers persistent changes at those observations. It cannot exclude a
-substitution and restoration between checks or a race after the final check. A
-pending child lookup during a pathname walk can read through a changed parent.
-Rejecting the observations prevents their use for reclamation. It cannot undo
-reads that occurred before the change was detected.
-
-Selection authorizes a canonical directory name. It does not capture the
-identity of a directory before it is first scanned. An ordinary directory
-created at that same name before discovery is subject to the same discovery
-rules. Once a candidate identity is recorded, replacing it invalidates the
-operation. A surviving inode reached through a different canonical path is also
-insufficient.

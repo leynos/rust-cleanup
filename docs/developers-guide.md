@@ -1115,6 +1115,40 @@ runtime, so Ruff treats them accordingly. Vulture recognizes only the fully
 qualified step decorators as runtime entry points to avoid masking unrelated
 functions such as Hypothesis properties using `@given`.
 
+### Freeze selected root names
+
+Pass only absolute canonical roots from selection to the sweep. The private
+checked scan in sweep_discovery uses the existing strict resolver to check each
+name around its walk. It checks the set again before aggregating results
+because a later walk can invalidate an earlier root. This adds root metadata
+reads and no new directory traversal. Never promote a changed target or holding
+name to its replacement destination, even within another selected root.
+Identification and the live scope check must retain the original name. These
+checks cannot detect a swap restored between observations. A concurrent rename
+after a directory yield may redirect a pending child lookup. The pathname walk
+can therefore observe entries outside the selected root. If the redirection
+persists, the post-walk check rejects the entire result before the next root is
+checked.
+
+Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
+once before the sweep. After invocation locking the CLI passes the names
+already selected to the internal cleanup_selected_roots entry point. Both
+routes construct one sweep. Repeating resolution at that boundary could follow
+a new alias. The stability predicate in scan_roots defaults to the filesystem
+check before, after and across walks. Its type is the `StableRoot` alias in
+`sweep_discovery.py`, a callable from a root path to `bool`. Only synthetic
+accounting tests should substitute a predicate for names that do not exist.
+
+### Generated redirection checks
+
+Run both generated histories in `tests/test_root_substitution.py` with the
+named examples in `tests/test_late_scope.py`. The first changes a selected
+parent before, at the end of, or after its walk. Only unchanged roots
+contribute candidates. The latter reuses the real exclusive lease and the
+stopped-removal fixture. Every move must preserve the contents and every
+restoration must allow another attempt. The final stable sweep must reclaim the
+original. These histories do not model a change reversed between checks.
+
 ## Build-tree leases
 
 The lease protocol is documented in
@@ -1589,37 +1623,3 @@ descriptor numbers.
 The [repaired producer receipt](design/repaired-producer-custody-2026-12-28.md)
 records the subsequent runtime and detailed checkout observations; the earlier
 source and combined receipts remain bound to their own pins.
-
-### Freeze selected root names
-
-Pass only absolute canonical roots from selection to the sweep. The private
-checked scan in sweep_discovery uses the existing strict resolver to check each
-name around its walk. It checks the set again before aggregating results
-because a later walk can invalidate an earlier root. This adds root metadata
-reads and no new directory traversal. Never promote a changed target or holding
-name to its replacement destination, even within another selected root.
-Identification and the live scope check must retain the original name. These
-checks cannot detect a swap restored between observations. A concurrent rename
-after a directory yield may redirect a pending child lookup. The pathname walk
-can therefore observe entries outside the selected root. If the redirection
-persists, the post-walk check rejects the entire result before the next root is
-checked.
-
-Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
-once before the sweep. After invocation locking the CLI passes the names
-already selected to the internal cleanup_selected_roots entry point. Both
-routes construct one sweep. Repeating resolution at that boundary could follow
-a new alias. The stability predicate in scan_roots defaults to the filesystem
-check before, after and across walks. Its type is the `StableRoot` alias in
-`sweep_discovery.py`, a callable from a root path to `bool`. Only synthetic
-accounting tests should substitute a predicate for names that do not exist.
-
-### Generated redirection checks
-
-Run both generated histories in `tests/test_root_substitution.py` with the
-named examples in `tests/test_late_scope.py`. The first changes a selected
-parent before, at the end of, or after its walk. Only unchanged roots
-contribute candidates. The latter reuses the real exclusive lease and the
-stopped-removal fixture. Every move must preserve the contents and every
-restoration must allow another attempt. The final stable sweep must reclaim the
-original. These histories do not model a change reversed between checks.
