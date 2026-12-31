@@ -60,7 +60,6 @@ def _resolve_and_run(execution: Execution, *, print_units: bool) -> int:
     except LeaseIdentityError as error:
         return _refuse(execution, RefusalClass.UNRESOLVED, str(error))
     if print_units:
-        # There is no stream to write to when descriptor 1 was closed.
         if sys.stdout:
             write_units(units, sys.stdout.buffer)
         return 0
@@ -88,8 +87,8 @@ def main(
         A refusal or start-failure status. A started workload replaces this
         process, so its status is the process's own.
     """
-    dependencies = dependencies or LaunchDependencies()
     fill_standard_descriptors()
+    dependencies = dependencies or LaunchDependencies()
     args = build_parser().parse_args(argv)
     command = command_words(args.command)
     channel = RefusalChannel(args.refusal_fd)

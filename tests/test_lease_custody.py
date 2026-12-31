@@ -242,12 +242,14 @@ def test_failed_offer_releases_before_diagnostic(
     registry = LeaseRegistry(tmp_path / "registry")
     diagnostics: list[str] = []
 
-    def inspect_during_write(message: str) -> None:
+    def inspect_during_write(message: str, _stream: object) -> None:
         """Try cleanup while the synchronous diagnostic has yet to return."""
         diagnostics.append(message)
         _assert_released(registry, workspace / "target")
 
-    monkeypatch.setattr("rust_cleanup.lease_refusal._say", inspect_during_write)
+    monkeypatch.setattr(
+        "rust_cleanup.lease_refusal.write_diagnostic", inspect_during_write
+    )
     status = main(
         ["--lease-handoff", "v1", "--", "cargo", "build"],
         lease_registry=registry,
