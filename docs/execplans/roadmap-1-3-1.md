@@ -191,8 +191,8 @@ under review, so the runner and its tests carry about 30% contingency.
   all pass, the tests on four workers (`PYTEST_XDIST_WORKERS=4`): 2,105 passed,
   513 skipped.
 - [x] (2026-12-31) Rebased onto main and listed its new generated property in
-  the inventory, which now covers 65. Separated the runner's dependencies and
-  rendering (D24); the hang tests run on a fake clock.
+  the inventory; with two more from a later rebase it covers 67. Separated the
+  runner's dependencies and rendering (D24); the hang tests run on a fake clock.
 
 ## Surprises & discoveries
 
@@ -607,7 +607,7 @@ different input representation. Their own `make verify-contracts` run checks
 one environment, with two negative controls. The separate 1.3.2 spread included
 the revised pressure file but used an extended retention file. A separate D20
 replay below qualified both current files at all 24 sizes. The inventory covers
-all 65 generated properties and the one state machine, and a test keeps the
+all 67 generated properties and the one state machine, and a test keeps the
 properties complete. No production code changed and no production defect was
 found. The hosted workflow has not run: it can be dispatched only once it is on
 the default branch.

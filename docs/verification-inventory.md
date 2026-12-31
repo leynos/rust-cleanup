@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 65 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 67 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -33,6 +33,8 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `lease_inspection_properties`: `the_answer_is_none_exactly_when_a_pass_fails`                         | `None` exactly when some pass fails                                                                            | The content of a successful answer                                             |
 | `lease_inspection_properties`: `a_table_that_shrinks_after_its_first_read_still_yields_what_was_seen` | Every delivered inode is returned; none is invented                                                            | Growth within the first pass; change within one read                           |
 | `lease_printing`: `units_are_written_as_their_own_bytes`                                              | Each unit is written as its own bytes, one a line, in order                                                    | NUL, newline or `/` in a name; a stream that fails                             |
+| `baseline_share_properties`: `the_share_is_that_of_the_run_units`                                     | The share is in bounds, is the run units' bytes over all, and counts each file once                            | More than four units; three profiles; unreadable trees                         |
+| `cargo_removal_properties`: `removing_a_unit_takes_it_whole_and_nothing_else`                         | The names returned are exactly the unit's own, and only they are gone                                          | More than three units; refused units; concurrent writers                       |
 | `lease_identity`: `lease_units_cover_every_ancestor_for_generated_paths`                              | Targets and ancestors, once each, byte order, input-order free                                                 | Links; odd names; paths that exist                                             |
 | `lease_identity`: `reclaim_unit_is_the_outermost_generated_marker`                                    | Result is the outermost shaped ancestor                                                                        | Ancestors above the temporary root; links; unreadable directories              |
 | `lease_registry_properties`: `generated_acquisitions_match_the_holder_model`                          | Lock table agrees with a holder model                                                                          | One unit; no other processes; over 12 operations                               |
