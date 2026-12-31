@@ -50,8 +50,9 @@ engineering references.
   the reusable target inventory was built.
 - [Execution plan for roadmap 2.2.1](execplans/roadmap-2-2-1.md) records how
   the artefact settings and day durations were built.
-- [Proposed artefact policy](design/artefact-policy-proposal.toml) shows TTL
-  in whole days, default `2d`; it is not a current config.
+- [Artefact policy](design/artefact-policy-proposal.toml) shows the artefact
+  TTL in whole days, default `2d`; the settings are accepted and checked but
+  have no effect yet.
 - [Combined-sweep contract cases](design/combined-sweep-cases.json) specify
   TTL, timestamp, name, planning, and recovery witnesses for implementation.
 
