@@ -76,7 +76,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.discovery import FallbackChecker
     from rust_cleanup.observability import EventPort
     from rust_cleanup.pressure import FilesystemIdentity
-    from rust_cleanup.reclaim import ActivityGetter, TargetCandidate
+    from rust_cleanup.reclaim import TargetCandidate
 
 
 def cleanup_scan_roots(
@@ -124,11 +124,8 @@ class _CleanupSweep:
         """Adopt the filesystem adapters ``run`` injects, defaulting the rest."""
         self.usage_getter = run.usage_getter or usage_percent
         self.identity_getter = run.identity_getter or filesystem_identity
-        self.activity_getter: ActivityGetter = (
-            run.activity_getter
-            if run.activity_getter is not None
-            else discovery.newest_mtime
-        )
+        source = run.activity_getter
+        self.activity_getter = discovery.newest_mtime if source is None else source
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory
             if run.delete_directory is not None
