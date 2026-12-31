@@ -204,17 +204,21 @@ def _start(
 
 
 _PART = "verified (partial run: searched only control_contracts)"
+_OK = "info: Confirmed over all paths."
+_FAR = f"{_OK}\n{runner.MANIFEST[1].path}:{'9' * 5000}: {_OK}"
 
 
 @pytest.mark.parametrize(
     "case",
     [
-        ("info: Confirmed over all paths.", (), 0, "verified"),
+        (_OK, (), 0, "verified"),
         ("error: false when calling it", (), 1, "REFUTED"),
         ("info: Not confirmed.", (), 2, "NOT VERIFIED"),
+        (f"{_OK}\na\0b:1: {_OK}", (), 2, "NOT VERIFIED"),
+        (_FAR, (), 2, "NOT VERIFIED"),
         ("info: Not confirmed.", ("--module", "control_contracts"), 0, _PART),
     ],
-    ids=["verified", "refuted", "unverified", "partial"],
+    ids=["verified", "refuted", "unverified", "no path", "no line", "partial"],
 )
 def test_the_script_exits_with_its_verdict(
     tmp_path: Path,

@@ -712,7 +712,7 @@ that shows it (`INV-no-vacuous-pass`).
 
 | Fact                                                            | Refused by                                              | Shown by                                                                                                  |
 | --------------------------------------------------------------- | ------------------------------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| CrossHair is the one installed with the runner                  | `SCRIPTS` in `_crosshair`                               | `test_only_the_interpreters_own_crosshair_is_run`                                                         |
+| CrossHair is the one installed with the runner                  | `Launch.scripts`, read by `_launch_parameters`          | `test_only_the_interpreters_own_crosshair_is_run`                                                         |
 | Tool versions are the pinned ones                               | `uv sync --locked` under Make, pins in the script block | `test_the_script_block_pins_what_the_project_pins`; a run by hand in another environment only prints them |
 | There is a harness, and a target in each                        | guard in `verify`                                       | `test_a_run_with_nothing_of_its_own_to_search_is_not_verified`                                            |
 | `rust_cleanup` comes from `--source`, not the installed package | guard in `verify`; `--source` leads `PYTHONPATH`        | the same test; `test_each_target_is_searched_on_its_own_with_the_path_limit`                              |
@@ -722,7 +722,7 @@ that shows it (`INV-no-vacuous-pass`).
 | The harness has as many claims as declared                      | `check_targets`                                         | `test_a_claim_count_that_drifts_from_the_harness_fails`                                                   |
 | Each claim is reported once, in known words                     | `read_report`, `status_of`                              | `test_any_other_report_fails` (no report, unknown message), the "twice" case above                        |
 | The process ended as its report says, and silently              | `read_report`                                           | `test_a_report_must_agree_with_how_the_process_ended`, `test_a_tool_failure_is_not_a_counterexample`      |
-| The search finished in time, or started at all                  | `_crosshair`                                            | `test_a_hung_search_stops_at_the_wall_clock_limit`, `test_a_search_that_cannot_start_is_not_verified`     |
+| The search finished in time, or started at all                  | `_launch_parameters`, `run_crosshair`                   | `test_a_hung_search_stops_at_the_wall_clock_limit`, `test_a_search_that_cannot_start_is_not_verified`     |
 | Every harness file is in `MANIFEST`, controls included          | a test, not the runner                                  | `test_every_shipped_claim_is_declared`                                                                    |
 | A narrowed run is not read as a whole one                       | the "partial run" label                                 | `test_the_command_takes_no_option_from_the_environment`                                                   |
 
@@ -756,8 +756,8 @@ Taken on trust, with nothing to refuse the bad case:
   compares the names with the inventory table. Red: a table with one row
   removed. Artefact: `tests/test_verify_contracts_shipped.py`.
 - Added on 2026-12-26: a failing target hides no other, each target has its own
-  process, and no caller's variable reaches a search. Artefact:
-  `tests/test_verify_contracts_isolation.py`.
+  process, and no caller's variable reaches a search except `PATH`, `HOME` and
+  `TMPDIR`. Artefact: `tests/test_verify_contracts_isolation.py`.
 
 No formal proof is needed: the predicates are small comparisons, and the risk
 this task addresses is a tool that reports nothing, not an unproved algorithm.
