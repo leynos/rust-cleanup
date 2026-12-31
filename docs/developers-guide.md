@@ -480,18 +480,18 @@ Tests script the ports instead of patching module attributes.
   `inventory_getter` makes from the `ActivityGetter` the sweep chose, once, for
   both passes: given `newest_mtime` it walks, and with any other it asks the
   adapter and walks nothing. A `Collector` is given the target and every entry
-  in it with its `lstat` result, except the cache marker and anything in a
-  holding directory, the holding directory included. A call with `None` for the
-  status means that something could not be read and the entries are not the
-  complete set. The collector's errors propagate. A collector costs one extra
-  `lstat` per file; the command supplies none yet. `tests/legacy_activity.py`
-  is a frozen copy of the earlier walk, kept until roadmap 2.1.2 is merged. It
-  shares `entered_directories` and the marker name with production.
-  `tests/activity_trees.py` draws the trees on which the two walks are
-  compared, and `tests/listing_probe.py` counts, in a child process, the
-  directories one planning sweep lists. The probe uses one synthetic filesystem
-  and stops at the first `filesystem_decision` start event. A missing event
-  fails the measurement.
+  in it with its `lstat` result, except the target's own cache marker and what
+  is inside a holding directory. Neither a cache marker nor a holding directory
+  counts as activity. A call with `None` for the status means that something
+  could not be read and the entries are not the complete set. The collector's
+  errors propagate. A collector costs one extra `lstat` per file; the command
+  supplies none yet. `tests/legacy_activity.py` is a frozen copy of the earlier
+  walk, kept until roadmap 2.1.2 is merged. It shares `entered_directories` and
+  the marker name with production. `tests/activity_trees.py` draws the trees on
+  which the two walks are compared, and `tests/listing_probe.py` counts, in a
+  child process, the directories one planning sweep lists. The probe uses one
+  synthetic filesystem and stops at the first `filesystem_decision` start
+  event. A missing event fails the measurement.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
@@ -673,6 +673,24 @@ fails when the contract cases disagree with the code, and
 does, so change them together. `tests/test_combined_properties.py` holds the
 rules over generated inputs.
 
+Grouping is in four modules, which nothing in the command calls yet.
+`ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
+keeps what a group could hold; its `device` and `partial` say what the walk saw.
+`find_groups` (`artefact_layout`) arranges those records by design §11.2. It
+requires the device, the records, and the keyword `partial`, and raises
+`ValueError` for a partial walk or one without a device. `manifest_of`
+(`artefact_manifest`) reduces one `Listing` to a digest and returns its last
+use with it, so compare both. `artefact_members` has `member_reason`, which
+takes the device, a group's roots, and all its members and says why they keep
+it whole, `marks_a_target`, the rule it applies to each, and `name_of`;
+anything that lists a group again must apply `member_reason`.
+`tests/artefact_trees.py` builds records with known groups.
+
+`artefact_vocabulary` also holds the names of Cargo's layout (`CONTAINERS`,
+`HASHED`, `SKIPPED` and `PROFILE_DEPTHS`), `CACHEDIR_TAG` and `HOLDING_PREFIX`;
+`holding` and `cargo_layout` take theirs from there. So the grouping modules do
+not import `artefact_collect`, or any module that walks a target.
+
 ### Selection and pressure properties
 
 `tests/pressure_strategies.py` draws configurations through `load_config`, and
@@ -754,7 +772,7 @@ the newest row. To certify a version, add it to `observed` and
 `docs/design/upstream-corpus.json` records trees, what cargo-sweep 0.8.0
 selects from them, what design §11.2 selects, and a label for each difference.
 `tests/test_upstream_corpus.py` checks the native side and the labels in the
-default suite, with a test-local grouping that roadmap 2.1.2 replaces.
+default suite, selecting with the production grouping.
 
 - `make cargo-sweep-pinned` downloads the crate, checks its SHA-256, and builds
   it below `build/cargo-sweep/`. It prints what it installs and leaves any
@@ -1055,6 +1073,18 @@ The `CS_ACCESS_TOKEN` secret must be configured when CodeScene coverage upload
 is required. The main coverage publisher checks for it in a `codescene-token`
 step and skips the upload when it is absent; the uploader pins its own CLI, so
 no digest variable or refresh workflow is needed.
+
+## Freezing group listings
+
+Keep layout recognition and profile vetoes in `artefact_layout`. Index legacy
+names using the same rule for outputs and fingerprints, with distinct maps for
+each profile and kind. Per-unit entries take their own route. Rejecting a
+container preserves the first reason found, including for unmatched outputs.
+
+Use `GroupRoots.listing` in `artefact_manifest` only after checking every
+member. It freezes paths and records without deciding ownership. The same
+module's `layout_of` orders the preserved paths. Neither helper reads a file or
+confers eligibility on any record.
 
 ## Shared spelling configuration
 
