@@ -30,6 +30,7 @@ from rust_cleanup.cargo_artefacts import MINIMUM_FAMILIES
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
+
 # Fixed omission tokens. They are part of the operator-facing contract and of
 # the local receipts, so they are stable and never carry a path.
 OMIT_FALLBACK_GIT = "fallback-not-git-ignored"
@@ -331,7 +332,8 @@ def fallback_check(path: Path) -> str | None:
     """
     from rust_cleanup import fallback_survey  # deferred: this module stays value-only.
 
-    return decline(fallback_survey.survey(path))
+    # This record-free default keeps no notice of a renewed access time.
+    return decline(fallback_survey.survey(path, on_atime_renewed=lambda: None))
 
 
 def veto_token(path: Path) -> str | None:

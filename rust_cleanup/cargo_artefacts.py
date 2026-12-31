@@ -33,6 +33,7 @@ import typing as typ
 from rust_cleanup.bounded_reads import child_directories, read_prefix, regular_files
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 # rustc's metadata magic. The header is b"rust\0\0\0" followed by a
@@ -157,7 +158,9 @@ def is_dep_info(data: bytes | None) -> bool:
     return _DEP_INFO_TARGET.search(dependencies) is not None
 
 
-def _holds_fingerprint_record(record: Path) -> bool:
+def _holds_fingerprint_record(
+    record: Path, on_atime_renewed: cabc.Callable[[], object]
+) -> bool:
     """Report whether one record directory holds a valid fingerprint document.
 
     The read asks for one byte past the cap, so a file larger than
@@ -171,7 +174,9 @@ def _holds_fingerprint_record(record: Path) -> bool:
         the cap.
     """
     return any(
-        _is_complete_record(read_prefix(path, MAX_FINGERPRINT_BYTES + 1))
+        _is_complete_record(
+            read_prefix(path, MAX_FINGERPRINT_BYTES + 1, on_atime_renewed)
+        )
         for path in regular_files(record, ".json")
     )
 
@@ -191,16 +196,21 @@ def _is_complete_record(data: bytes | None) -> bool:
     return is_fingerprint_record(data)
 
 
-def has_fingerprint_record(profile: Path) -> bool:
+def has_fingerprint_record(
+    profile: Path, *, on_atime_renewed: cabc.Callable[[], object]
+) -> bool:
     """Report whether ``profile`` holds one structurally valid record.
 
     Cargo writes ``<profile>/.fingerprint/<crate>-<hash>/lib-<crate>.json``, so
-    the record is one level below the container.
+    the record is one level below the container. A record's access time dates
+    its group (design §11.7), so it is read without renewing that time.
 
     Parameters
     ----------
     profile : pathlib.Path
         Profile directory whose freshness database is inspected.
+    on_atime_renewed : collections.abc.Callable[[], object]
+        Called when the kernel refuses that and a plain open is needed.
 
     Returns
     -------
@@ -215,11 +225,13 @@ def has_fingerprint_record(profile: Path) -> bool:
     Examples
     --------
     >>> from pathlib import Path
-    >>> has_fingerprint_record(Path("/nonexistent/debug"))
+    >>> has_fingerprint_record(Path("/nonexistent/debug"), on_atime_renewed=list)
     False
     """  # ruff: ignore[extraneous-docstring-exception] - child_directories raises.
     records = child_directories(profile / ".fingerprint", limit=MAX_FINGERPRINT_RECORDS)
-    return any(_holds_fingerprint_record(record) for record in records)
+    return any(
+        _holds_fingerprint_record(record, on_atime_renewed) for record in records
+    )
 
 
 def has_rustc_output(profile: Path) -> bool:
@@ -298,7 +310,9 @@ def _holds_session(session: Path) -> bool:
     )
 
 
-def profile_families(profile: Path) -> frozenset[str]:
+def profile_families(
+    profile: Path, *, on_atime_renewed: cabc.Callable[[], object]
+) -> frozenset[str]:
     """Return the validated Cargo artefact families inside one profile.
 
     Parameters
@@ -306,6 +320,8 @@ def profile_families(profile: Path) -> frozenset[str]:
     profile : pathlib.Path
         Directory in the position a profile occupies, such as ``debug`` or
         ``target/x86_64-unknown-linux-gnu/debug``.
+    on_atime_renewed : collections.abc.Callable[[], object]
+        As for :func:`has_fingerprint_record`.
 
     Returns
     -------
@@ -322,11 +338,11 @@ def profile_families(profile: Path) -> frozenset[str]:
     Examples
     --------
     >>> from pathlib import Path
-    >>> sorted(profile_families(Path("/nonexistent/debug")))
+    >>> sorted(profile_families(Path("/nonexistent/debug"), on_atime_renewed=list))
     []
     """  # ruff: ignore[extraneous-docstring-exception] - helpers raise it.
     found: set[str] = set()
-    if has_fingerprint_record(profile):
+    if has_fingerprint_record(profile, on_atime_renewed=on_atime_renewed):
         found.add(FAMILY_FINGERPRINT)
     if has_rustc_output(profile):
         found.add(FAMILY_RUSTC_OUTPUT)

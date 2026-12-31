@@ -11,6 +11,7 @@ must treat the scan as incomplete.
 
 import contextlib
 import dataclasses
+import errno
 import os
 import stat
 import typing as typ
@@ -94,7 +95,9 @@ def scan_entries(directory: Path, limit: int | None = None) -> tuple[Entry, ...]
 
 
 @contextlib.contextmanager
-def opened_regular(path: Path) -> cabc.Generator[int | None]:
+def opened_regular(
+    path: Path, on_atime_renewed: cabc.Callable[[], object] | None = None
+) -> cabc.Generator[int | None]:
     """Open ``path`` as a bounded, no-follow regular-file descriptor.
 
     A link, an absent entry, a special file, or an unreadable file all yield
@@ -105,6 +108,9 @@ def opened_regular(path: Path) -> cabc.Generator[int | None]:
     ----------
     path : pathlib.Path
         File whose descriptor is opened.
+    on_atime_renewed : collections.abc.Callable[[], object] | None, default=None
+        Given to ask that reading leave the access time alone; see
+        :func:`open_without_renewal`.
 
     Yields
     ------
@@ -112,9 +118,7 @@ def opened_regular(path: Path) -> cabc.Generator[int | None]:
         A read-only descriptor for a regular file, or ``None``.
     """
     try:
-        descriptor = os.open(
-            path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-        )
+        descriptor = _open_read(path, on_atime_renewed)
     except OSError:
         yield None
         return
@@ -130,7 +134,63 @@ def opened_regular(path: Path) -> cabc.Generator[int | None]:
         _close_quietly(descriptor)
 
 
-def read_prefix(path: Path, limit: int) -> bytes | None:
+def open_without_renewal(
+    path: Path, flags: int, on_atime_renewed: cabc.Callable[[], object]
+) -> int:
+    """Open a file without renewing its access time, or plainly if refused.
+
+    This is the open strategy for evidence whose access time is itself evidence.
+    Linux allows ``O_NOATIME`` to the file's owner and to a privileged process,
+    and refuses it to others with ``EPERM``. ``on_atime_renewed`` is then called
+    and the file is opened once more without the flag. Any other error is raised
+    without a retry. A filesystem that accepts the flag and ignores it is not
+    detected: a read there can set a time to the present. That keeps longer what
+    had a past time, but can bring a future one back, so its group can age out
+    sooner.
+
+    Returns
+    -------
+    int
+        The descriptor.
+
+    Raises
+    ------
+    OSError
+        If the file cannot be opened.
+    """
+    try:
+        return os.open(path, flags | os.O_NOATIME)
+    except OSError as error:
+        if error.errno != errno.EPERM:
+            raise
+        on_atime_renewed()
+    return os.open(path, flags)
+
+
+def _open_read(path: Path, on_atime_renewed: cabc.Callable[[], object] | None) -> int:
+    """Open a file for reading, by the strategy the caller asked for.
+
+    Returns
+    -------
+    int
+        The descriptor.
+
+    Raises
+    ------
+    OSError
+        If the file cannot be opened.
+    """  # ruff: ignore[extraneous-docstring-exception] - os.open raises it.
+    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+    if on_atime_renewed is None:
+        return os.open(path, flags)
+    return open_without_renewal(path, flags, on_atime_renewed)
+
+
+def read_prefix(
+    path: Path,
+    limit: int,
+    on_atime_renewed: cabc.Callable[[], object] | None = None,
+) -> bytes | None:
     """Read at most ``limit`` bytes from a regular file without following links.
 
     Parameters
@@ -139,6 +199,9 @@ def read_prefix(path: Path, limit: int) -> bytes | None:
         File whose opening bytes are read.
     limit : int
         Maximum number of bytes to read.
+    on_atime_renewed : collections.abc.Callable[[], object] | None, default=None
+        Given to ask that reading leave the access time alone. Called when the
+        kernel refuses, before a plain open that can fail or renew the time.
 
     Returns
     -------
@@ -147,7 +210,7 @@ def read_prefix(path: Path, limit: int) -> bytes | None:
         a regular file, or unreadable. A file that cannot be read supplies no
         evidence rather than failing the scan.
     """
-    with opened_regular(path) as descriptor:
+    with opened_regular(path, on_atime_renewed) as descriptor:
         if descriptor is None:
             return None
         try:
