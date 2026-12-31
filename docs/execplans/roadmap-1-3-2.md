@@ -87,10 +87,9 @@ lines.
 - Risk: claims over the default configuration repeat what pytest examples
   already sample. Severity: low. Likelihood: certain. They differ in covering
   every finite usage in each range, not the sampled points.
-- Risk: the hosted workflow has never run, because a dispatched workflow must
-  first exist on the default branch. Severity: medium. Likelihood: medium that
-  a claim is slower there. Mitigation: the largest claim so far used a ninth of
-  its budget; dispatch it once 1.3.1 lands and record the result.
+- Risk: a claim is slower on the hosted runner than here. Severity: medium.
+  Likelihood: low: the hosted workflow has passed once (see `Progress`).
+  Limitation: one run, of `verify-contracts` only.
 - Risk: 1.3.1 changes under review. Mitigation: replay from the boundary.
 
 ## Progress
@@ -141,6 +140,16 @@ lines.
   main's three properties. Final gate run: `make fmt`, `check-fmt`, `lint`,
   `typecheck`, `markdownlint`, `nixie`, `audit` and `test` all pass, the tests
   on four workers (`PYTEST_XDIST_WORKERS=4`): 2,125 passed, 513 skipped.
+- [x] (2026-12-31) The hosted "Verify contracts"
+  [run 53024637710](https://github.com/leynos/rust-cleanup/actions/runs/53024637710)
+  passed on `e0ff0d1e` with 33 confirmed claims.
+- [x] (2026-12-31) Two review follow-ups to 1.3.1, after both layers landed,
+  tests first: a missing CrossHair or Z3 distribution gives `NOT VERIFIED` (the
+  spread: `NOT QUALIFIED`) and status 2, where the traceback's status 1 claimed
+  a counterexample; and the fallback temporary directory comes through
+  `crosshair_process.Launch`. A third suggestion, to move the command
+  construction into `crosshair_process.py`, was not taken: it lives in
+  `contract_search.py` by this task's design.
 
 ## Surprises & discoveries
 

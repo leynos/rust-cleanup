@@ -7,7 +7,8 @@ be kept up to date as work proceeds.
 
 Status: locally qualified on 28 December 2026. Previously complete (approved by
 the desk on 2026-12-25, with conditions; reopened and completed on 2026-12-26).
-One thing is open: the hosted workflow has not run.
+The hosted workflow first ran on 31 December 2026 and passed (the 1.3.2 plan
+records the run).
 
 Branch: `roadmap-1-3-1`, stacked on `roadmap-1-3-5`. Its exclusive boundary is
 the head of that layer: every commit after it belongs to this task. On
@@ -618,8 +619,8 @@ the revised pressure file but used an extended retention file. A separate D20
 replay below qualified both current files at all 24 sizes. The inventory covers
 all 67 generated properties and the one state machine, and a test keeps the
 properties complete. No production code changed and no production defect was
-found. The hosted workflow has not run: it can be dispatched only once it is on
-the default branch.
+found. The hosted workflow first ran on 31 December 2026, once it was on the
+default branch, and passed (the 1.3.2 plan records the run).
 
 Limits were raised on the way: the runner from 300 to 580 lines, harnesses from
 220 to 410, other tests from 350 to 760, and files from 16 to 21, each because

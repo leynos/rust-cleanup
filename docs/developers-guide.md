@@ -100,15 +100,16 @@ expectations, `judge` applies it to a module and `render` words the result.
 
 The launcher in `scripts/crosshair_process.py` sets the executable and
 deadline. It takes what it needs from its surroundings from a `Launch`: the
-CrossHair directory, the names and values of the caller's variables, the clock
-and the process runner. `verify` accepts one and defaults to this process's
-own; give a test its own `Launch` rather than patching a module. The default
-runner is `run_within` in `scripts/process_run.py`, which returns the command
-result even for a non-zero exit and raises `TimeoutError` at the deadline. It
-is the one deadline implementation: scripts import it directly, and test
-helpers use it through `tests/checked_run.py`. Nothing under `scripts/` imports
-from `tests/`. In tests, `stubbed_launch` in `tests/crosshair_double.py` lets
-the runner find the CmdMox double and pass its socket and timeout settings.
+CrossHair directory, the names and values of the caller's variables, the
+temporary directory that stands in for one the caller lacks, the clock and the
+process runner. `verify` accepts one and defaults to this process's own; give a
+test its own `Launch` rather than patching a module. The default runner is
+`run_within` in `scripts/process_run.py`, which returns the command result even
+for a non-zero exit and raises `TimeoutError` at the deadline. It is the one
+deadline implementation: scripts import it directly, and test helpers use it
+through `tests/checked_run.py`. Nothing under `scripts/` imports from `tests/`.
+In tests, `stubbed_launch` in `tests/crosshair_double.py` lets the runner find
+the CmdMox double and pass its socket and timeout settings.
 
 Run `make verify-contracts`, or dispatch the "Verify contracts" workflow,
 before merging a change to `initial_mode`, `transition_mode`, `mode_cutoff`,

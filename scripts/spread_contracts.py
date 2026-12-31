@@ -227,7 +227,12 @@ def run(*, claim: list[str] | None = None) -> int:
     int
         0 if all qualify, 1 for a counterexample, 2 for anything else.
     """
-    print(versions())
+    try:
+        print(versions())
+    except UnverifiedError as fault:
+        print(fault, file=sys.stderr)
+        print(_last_line(UNVERIFIED, claim))
+        return UNVERIFIED
     print(f"sizes: {' '.join(map(str, SIZES))}")
     status = spread(MANIFEST, claim).status
     print(_last_line(status, claim))

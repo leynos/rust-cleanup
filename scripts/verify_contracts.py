@@ -210,7 +210,12 @@ def run(
         print(f"Unknown harness in {module}", file=sys.stderr)
         return UNVERIFIED
     limits = Limits(module_limit, run_limit)
-    print(_header(limits))
+    try:
+        print(_header(limits))
+    except UnverifiedError as fault:
+        print(fault, file=sys.stderr)
+        print(_last_line(UNVERIFIED, chosen))
+        return UNVERIFIED
     outcome = verify(chosen, limits, source.resolve())
     print(*outcome.lines, sep="\n")
     print(_last_line(outcome.status, chosen))

@@ -9,7 +9,6 @@ prints or judges; :mod:`scripts.crosshair_process` runs the process.
 import dataclasses
 import functools
 import os
-import tempfile
 import typing as typ
 
 from scripts import crosshair_process
@@ -66,7 +65,7 @@ def environment(search_path: str, launch: crosshair_process.Launch) -> dict[str,
     >>> sorted(environment("/tree", launch))
     ['HOME', 'LANG', 'PATH', 'PYTHONHASHSEED', 'PYTHONPATH', 'TMPDIR']
     """
-    fallback = tempfile.gettempdir()
+    fallback = launch.temporary()
     passed = {name: launch.inherited.get(name, fallback) for name in launch.passed}
     return passed | FIXED | {"PYTHONPATH": search_path}
 
