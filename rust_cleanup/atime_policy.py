@@ -15,21 +15,45 @@ _WORKING = frozenset({AtimeClass.STRICT, AtimeClass.COALESCED})
 
 
 class MountClass(typ.NamedTuple):
-    """The class of one mount, and why it preserves partial candidates."""
+    """The class of one mount, and why it preserves partial candidates.
+
+    Attributes
+    ----------
+    atime_class : AtimeClass
+        Whether the mount's access times can be believed.
+    reason : PreservationReason | None
+        Why partial candidates are kept; ``None`` for ``strict`` and ``coalesced``.
+    """
 
     atime_class: AtimeClass
     reason: PreservationReason | None = None
 
 
 class AtimeOptions(typ.NamedTuple):
-    """What one source says about a mount's access times."""
+    """What one source says about a mount's access times.
+
+    Attributes
+    ----------
+    unrecorded : bool
+        No access time is recorded.
+    relatime : bool
+        Access times are recorded at most about once a day.
+    """
 
     unrecorded: bool
     relatime: bool
 
 
 class ListedMount(typ.NamedTuple):
-    """One entry of the mount table that carries the wanted mount ID."""
+    """One entry of the mount table that carries the wanted mount ID.
+
+    Attributes
+    ----------
+    overlay : bool
+        The filesystem type is ``overlay``.
+    options : AtimeOptions
+        What the entry says about access times.
+    """
 
     overlay: bool
     options: AtimeOptions

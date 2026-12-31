@@ -56,7 +56,21 @@ _DELETED = b"//deleted"
 
 
 class MountEntry(typ.NamedTuple):
-    """One mount, as its line of the table gives it."""
+    """One mount, as its line of the table gives it.
+
+    Attributes
+    ----------
+    mount_id : int
+        Field 1, the kernel's ID of the mount.
+    point : bytes
+        Where it is mounted, with the kernel's escapes undone.
+    options : bytes
+        The per-mount options, comma-separated.
+    filesystem_type : bytes
+        The type named after the separator.
+    super_options : bytes
+        The superblock's options, comma-separated.
+    """
 
     mount_id: int
     point: bytes
