@@ -29,7 +29,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # OIDC workflow-source resolution
-    uses: leynos/shared-actions/.github/workflows/mutation-mutmut.yml@2b7a65ae7235c95fffa4447078afaf31590ff4a2
+    uses: leynos/shared-actions/.github/workflows/mutation-mutmut.yml@0b6e8b7d56f831ce95d423ea89c3f2b2237bc68a
     with:
       # Flat package layout: the package directory sits at the
       # repository root, so no module prefix is stripped.
