@@ -571,3 +571,31 @@ label on withheld arguments and a wrong failed count. Omitting only the
 post-walk check also failed the yield-time control. The test additions came to
 about 100 lines, over the 75-line limit above, because of the parent case.
 CodeScene and hosted review are still outstanding.
+
+## Scheduled-service qualification, 31 December 2026
+
+Decision: M2 and M3 waited for a disposable Podman environment before making a
+new service claim. The issue asks for a disposable scheduled-service context,
+so this run uses transient user units instead, as M1 did, with every unit's
+`HOME` and XDG directory inside one new tree. No managed timer or installed
+service was touched.
+
+Source `973bb5145c11d3c7b91c1ce3e8da254d3a080942` with runtime Git tree
+`69a37828b5d2c23b9b8a2b68632cd22f04ed0a89` built a wheel with SHA-256
+`6ba069c8408f0b674d22d01e64c7f8b59a97ff12ee5c49eec30e869b46e1c5a9`. It was
+installed into a new environment and run under systemd 258 with
+`systemd-run --user --wait --collect` and `/usr/bin/env -i`. Before each dry
+run a unit resolved the selection with the installed package and required every
+root to lie inside the tree. Each dry run changed no file, and its output named
+no path outside the tree. The real run followed.
+
+| Declaration  | Origin    | Roots walked | Targets removed | Run          |
+| ------------ | --------- | ------------ | --------------- | ------------ |
+| None         | `builtin` | 5            | 5               | `run_9a7caa` |
+| Two roots    | `config`  | 2            | 2               | `run_755b9d` |
+| `roots = []` | `config`  | 0            | 0               | `run_0519bb` |
+
+No walk failed. A marked target outside the roots, an unmarked `target`
+directory and an ordinary file under `scratch` survived every run. All nine
+units reported `LoadState` `not-found` afterwards. This establishes root scope
+and removal in a transient unit, not any host's installed state.
