@@ -66,10 +66,15 @@ its child may sweep), `tests/baseline_record.py` (the record and the commit it
 names), and `tests/baseline_share.py` (the run-unit share of a target);
 `tests/test_baseline_record.py` and `tests/test_atime_observe.py` check the
 record's writes and the access-time observation.
-`tests/fixtures/rust-cleanup.timer.j2` is a copy of the upstream Ansible timer
-template for opt-in host acceptance tests. `examples/systemd/` contains
-copyable user service and timer units based on the dev-env-rocky deployment;
-installation and operation are documented in the
+`tests/test_baseline_share_properties.py` checks the run-unit share over
+generated targets, and `tests/test_cargo_removal_properties.py` checks that
+removing a unit whole takes that unit and nothing else. `tests/fixed_host.py`
+starts the command in a child that is given a half-full disk and an empty
+process detector, which finds no build and reads no processes, for tests that
+assert what a run does. `tests/fixtures/rust-cleanup.timer.j2` is a copy of the
+upstream Ansible timer template for opt-in host acceptance tests.
+`examples/systemd/` contains copyable user service and timer units based on the
+dev-env-rocky deployment; installation and operation are documented in the
 [users' guide](users-guide.md#install-a-systemd-user-timer). It also holds the
 optional metrics collector unit and the service drop-in that enables the export.
 `examples/statsd_exporter/mapping.yml` maps the exported series to Prometheus

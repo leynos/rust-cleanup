@@ -159,6 +159,17 @@ profile in force, Hypothesis's `ci` profile included, and an explicit
 `--hypothesis-profile` replaces the profile, deadline and all. pytest's time
 limit, in `pyproject.toml` or a test's `timeout` mark, stops a hung test.
 
+No test may depend on how full the machine's filesystem is, or on which
+processes are running on it, unless that is its subject. A test that sweeps in
+process supplies `usage_getter` and, where the result depends on it,
+`active_build_detector` to `cli.main`. These keyword arguments feed the existing
+`CleanupRun` ports for one invocation. Neither has a command-line or
+configuration equivalent. `cli.py` carries the pair to `_dispatch` as the
+private `_HostPorts` value, so `_dispatch` names each of its inputs and builds
+the run itself. A test that asserts what a run of the command does starts it
+through `tests/fixed_host.py`, which gives the child both before it calls the
+command's entry point.
+
 ## Command-line parser
 
 `rust_cleanup/cli_arguments.py` owns the grammar of `rust-cleanup` and nothing
@@ -534,7 +545,10 @@ child with cmd-mox; the witnesses run the real tools.
   the share under build script run units. That report is in
   `tests/baseline_share.py`; the record and its commit are handled in
   `tests/baseline_record.py`, and the child's refusals in
-  `tests/baseline_admission.py`.
+  `tests/baseline_admission.py`. Keep generated layout builders private to
+  their property tests. The share fixture records written sizes and visible
+  markers. The removal fixture derives owned directories from the generated
+  paths. Both must obtain expected answers independently of the measured code.
 
 ## Metrics export
 

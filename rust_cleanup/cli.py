@@ -45,8 +45,18 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
     from rust_cleanup.cli_arguments import CliArguments
+    from rust_cleanup.filesystem import UsageGetter
+    from rust_cleanup.reclaim import ActiveBuildDetector
 
 UNRESOLVED_PRESSURE_EXIT_STATUS = 3
+
+
+@dataclasses.dataclass(frozen=True, slots=True)
+class _HostPorts:
+    """The host observations a caller of :func:`main` may supply."""
+
+    usage_getter: UsageGetter | None
+    active_build_detector: ActiveBuildDetector | None
 
 
 def _report_error(error: object) -> None:
@@ -90,6 +100,7 @@ def _run_cleanup(
     int
         The CLI status for lock contention, failure, or pressure outcome.
     """
+    run = dataclasses.replace(run, events=events)
     correlation = run.correlation
     try:
         with advisory_lock(lock_path()) as acquired:
@@ -129,7 +140,9 @@ def _status_outcome(status: int) -> str:
     return "completed" if status == 0 else "failed"
 
 
-def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
+def _dispatch(
+    args: CliArguments, events: EventPort, correlation: str, host: _HostPorts
+) -> int:
     """Resolve the effective roots, load configuration, and run one sweep.
 
     Explicit paths are validated before the lock is taken or any configuration
@@ -162,8 +175,9 @@ def _dispatch(args: CliArguments, events: EventPort, correlation: str) -> int:
     run = CleanupRun(
         config=config,
         dry_run=args.dry_run,
-        events=events,
         correlation=correlation,
+        usage_getter=host.usage_getter,
+        active_build_detector=host.active_build_detector,
     )
     return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
 
@@ -247,13 +261,22 @@ def _select_roots(
     return selection
 
 
-def main(argv: cabc.Sequence[str] | None = None) -> int:
+def main(
+    argv: cabc.Sequence[str] | None = None,
+    *,
+    usage_getter: UsageGetter | None = None,
+    active_build_detector: ActiveBuildDetector | None = None,
+) -> int:
     """Run the CLI, returning a distinct status for unresolved pressure.
 
     Parameters
     ----------
     argv : cabc.Sequence[str] | None, default=None
         Command-line arguments to parse. ``None`` reads :data:`sys.argv`.
+    usage_getter : UsageGetter | None
+        Optional usage port. For example, a test can supply a half-full disk.
+    active_build_detector : ActiveBuildDetector | None
+        Optional process observations. The installed command inspects the host.
 
     Returns
     -------
@@ -274,7 +297,8 @@ def main(argv: cabc.Sequence[str] | None = None) -> int:
     correlation = new_correlation()
     span = Span()
     events.emit("invocation", "start", correlation=correlation)
-    status = _dispatch(args, events, correlation)
+    host = _HostPorts(usage_getter, active_build_detector)
+    status = _dispatch(args, events, correlation, host)
     events.emit(
         "invocation",
         "finish",
