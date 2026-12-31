@@ -21,15 +21,15 @@ rejected, 1 for a counterexample, 2 for anything unverified or broken.
 
 The claims are in ``tests/contracts/`` and ``MANIFEST`` lists them;
 :mod:`scripts.contract_report` judges what CrossHair prints, and
-``tests/checked_run.py`` runs it under a deadline. ``make verify-contracts``
+:mod:`scripts.crosshair_process` runs it under a deadline. ``make verify-contracts``
 and the "Verify contracts" workflow run this script.
 """
 
 import dataclasses
+import functools
 import os
 import sys
 import tempfile
-import time
 from importlib import metadata
 from pathlib import Path
 
@@ -45,8 +45,9 @@ from scripts.contract_report import (
     UNVERIFIED,
     VERIFIED,
     Verdict,
-    describe,
+    judge,
     read_report,
+    render,
 )
 from scripts.contract_source import (
     Expect,
@@ -68,9 +69,8 @@ PER_CONDITION = 60
 # cure: a query can still run out of time and leave its claim unconfirmed.
 PER_PATH = 30
 _BUDGET = f"--per_condition_timeout={PER_CONDITION}"
-# All that CrossHair is given. How many variables a process has can decide
-# whether a claim is confirmed, so none of the caller's others reach it.
-PASSED = ("PATH", "HOME", "TMPDIR")
+_LAST = {VERIFIED: "verified", REFUTED: "REFUTED", UNVERIFIED: "NOT VERIFIED"}
+# Set for every search, beside the caller's variables that a launch passes on.
 FIXED = {"LANG": "C.UTF-8", "PYTHONHASHSEED": "0"}
 
 
@@ -130,67 +130,104 @@ MANIFEST = (
 )
 
 
-def environment(search_path: str) -> dict[str, str]:
+def environment(search_path: str, launch: crosshair_process.Launch) -> dict[str, str]:
     """Give the variables of a search, the same number for every caller.
 
     Returns
     -------
     dict[str, str]
         The environment CrossHair is started with.
+
+    Examples
+    --------
+    >>> launch = crosshair_process.Launch(inherited={"PATH": "/bin", "OWN": "1"})
+    >>> sorted(environment("/tree", launch))
+    ['HOME', 'LANG', 'PATH', 'PYTHONHASHSEED', 'PYTHONPATH', 'TMPDIR']
     """
-    passed = {name: os.environ.get(name, tempfile.gettempdir()) for name in PASSED}
+    fallback = tempfile.gettempdir()
+    passed = {name: launch.inherited.get(name, fallback) for name in launch.passed}
     return passed | FIXED | {"PYTHONPATH": search_path}
 
 
+def _check_arguments(name: str, *options: str) -> tuple[str, ...]:
+    """Build the arguments of ``crosshair check`` over a module or a function.
+
+    Returns
+    -------
+    tuple[str, ...]
+        The arguments.
+    """
+    limit = f"--per_path_timeout={PER_PATH}"
+    return ("check", *options, limit, "--analysis_kind=PEP316", name)
+
+
+def _commands(
+    harness: ParsedHarness,
+) -> tuple[tuple[str, ...], dict[str, tuple[str, ...]]]:
+    """Build the commands of a harness's search.
+
+    Returns
+    -------
+    tuple[tuple[str, ...], dict[str, tuple[str, ...]]]
+        The arguments that list its targets, and those that check each
+        function, by ``module.function``.
+    """
+    module = harness.path.stem
+    listing = _check_arguments(module, "--list_targets", "--json")
+    names = (f"{module}.{target.function}" for target in harness.targets)
+    checks = {name: _check_arguments(name, "--report_all", _BUDGET) for name in names}
+    return listing, checks
+
+
+def _check_listing(harness: ParsedHarness, answer: tuple[int, str, str]) -> None:
+    """Require CrossHair to list every declared target as one it will check.
+
+    Raises
+    ------
+    UnverifiedError
+        If the listing failed or differs from the manifest.
+    """
+    status, stdout, stderr = answer
+    if status != 0 or stderr:
+        message = f"could not list targets:\n{stderr[-2000:]}"
+        raise UnverifiedError(message)
+    check_targets(harness, stdout)
+
+
 def _search(
-    harness: ParsedHarness, source: Path, deadline: float
+    harness: ParsedHarness,
+    source: Path,
+    deadline: float,
+    launch: crosshair_process.Launch,
 ) -> tuple[dict[int, tuple[Verdict, str]], list[str]]:
     """List a harness's targets and then check each one's contracts.
 
     Each target has a CrossHair process to itself: in a shared one, the search
     of one claim changes how the next ones go, and claims that are confirmed
-    alone are not.
+    alone are not. A listing that fails, or differs from the manifest, ends the
+    harness's search with ``UnverifiedError``.
 
     Returns
     -------
     tuple[dict[int, tuple[Verdict, str]], list[str]]
         The verdict and report line for each postcondition's source line, and
         a line for each target whose search gave none.
-
-    Raises
-    ------
-    UnverifiedError
-        If the harness's claims differ from the manifest, or its targets
-        cannot be listed.
     """
     search_path = os.pathsep.join((str(source), str(harness.path.parent)))
-
-    def check(name: str, *options: str) -> tuple[int, str, str]:
-        """Run ``crosshair check`` over this harness or one of its functions.
-
-        Returns
-        -------
-        tuple[int, str, str]
-            Exit status, standard output, and standard error.
-        """
-        limit = f"--per_path_timeout={PER_PATH}"
-        arguments = ("check", *options, limit, "--analysis_kind=PEP316", name)
-        return crosshair_process.run_crosshair(
-            arguments, source, environment(search_path), deadline
-        )
-
-    status, stdout, stderr = check(harness.path.stem, "--list_targets", "--json")
-    if status != 0 or stderr:
-        message = f"could not list targets:\n{stderr[-2000:]}"
-        raise UnverifiedError(message)
-    check_targets(harness, stdout)
+    setting = crosshair_process.Setting(
+        source, environment(search_path, launch), deadline
+    )
+    run_one = functools.partial(
+        crosshair_process.run_crosshair, setting=setting, launch=launch
+    )
+    listing, checks = _commands(harness)
+    _check_listing(harness, run_one(listing))
     reports: dict[int, tuple[Verdict, str]] = {}
     faults: list[str] = []
-    for target in harness.targets:
-        name = f"{harness.path.stem}.{target.function}"
+    for name, arguments in checks.items():
+        function = name.removeprefix(f"{harness.path.stem}.")
         try:
-            said = check(name, "--report_all", _BUDGET)
-            reports |= read_report(harness, target.function, said)
+            reports |= read_report(harness, function, run_one(arguments))
         except UnverifiedError as fault:
             faults.append(f"not verified: {name}: {fault}")
     return reports, faults
@@ -211,8 +248,35 @@ def _searchable(harnesses: tuple[Harness, ...], source: Path) -> bool:
     return package.is_file() and os.pathsep not in str(source)
 
 
+def _verify_one(
+    harness: Harness,
+    source: Path,
+    deadline: float,
+    launch: crosshair_process.Launch,
+) -> tuple[list[str], int]:
+    """Search one harness and set its claims against what was reported.
+
+    Returns
+    -------
+    tuple[list[str], int]
+        One line per claim or fault, and the status of the module.
+    """
+    try:
+        parsed = read_harness(harness)
+        reports, faults = _search(parsed, source, deadline, launch)
+        claims, status = judge(parsed, reports)
+    except UnverifiedError as fault:
+        return [f"not verified: {harness.path.stem}: {fault}"], UNVERIFIED
+    if faults and status == VERIFIED:
+        status = UNVERIFIED
+    return render(claims) + faults, status
+
+
 def verify(
-    harnesses: tuple[Harness, ...], limits: Limits, source: Path = ROOT
+    harnesses: tuple[Harness, ...],
+    limits: Limits,
+    source: Path = ROOT,
+    launch: crosshair_process.Launch | None = None,
 ) -> Outcome:
     """Search every harness and describe each claim.
 
@@ -224,6 +288,8 @@ def verify(
         Wall-clock limits for each module and for the whole run.
     source : Path
         The directory ``rust_cleanup`` is imported from.
+    launch : crosshair_process.Launch | None
+        The clock, variables and CrossHair to use; this process's by default.
 
     Returns
     -------
@@ -232,26 +298,56 @@ def verify(
         ``UNVERIFIED`` if anything went unverified, else ``VERIFIED``; and one
         line per claim or fault.
     """
-    run_ends = time.monotonic() + limits.run
+    launch = launch or crosshair_process.Launch()
+    run_ends = launch.now() + limits.run
     lines: list[str] = []
     statuses = [VERIFIED]
     if not _searchable(harnesses, source):
         return Outcome(UNVERIFIED, (f"not verified: nothing to search in {source}",))
     for harness in harnesses:
-        deadline = min(run_ends, time.monotonic() + limits.module)
-        try:
-            parsed = read_harness(harness)
-            reports, faults = _search(parsed, source, deadline)
-            described, status = describe(parsed, reports)
-        except UnverifiedError as fault:
-            described, status = [], UNVERIFIED
-            faults = [f"not verified: {harness.path.stem}: {fault}"]
-        if faults and status == VERIFIED:
-            status = UNVERIFIED
-        lines += described + faults
+        deadline = min(run_ends, launch.now() + limits.module)
+        described, status = _verify_one(harness, source, deadline, launch)
+        lines += described
         statuses.append(status)
     worst = REFUTED if REFUTED in statuses else max(statuses)
     return Outcome(worst, tuple(lines))
+
+
+def _header(limits: Limits) -> str:
+    """Word what a run searches with, to print before its long search.
+
+    Returns
+    -------
+    str
+        The interpreter and tool versions, and the budgets.
+    """
+    versions = " ".join(
+        f"{name} {metadata.version(name)}" for name in ("crosshair-tool", "z3-solver")
+    )
+    return (
+        f"Python {sys.version.split()[0]} {versions}\n"
+        f"per condition {PER_CONDITION} CPU s, per path {PER_PATH} CPU s; "
+        f"wall clock: module {limits.module} s, run {limits.run} s"
+    )
+
+
+def _last_line(status: int, chosen: tuple[Harness, ...]) -> str:
+    """Word the verdict of a run, saying so if it searched only part.
+
+    Returns
+    -------
+    str
+        The last line a run prints.
+
+    Examples
+    --------
+    >>> _last_line(VERIFIED, MANIFEST)
+    'verified'
+    """
+    if len(chosen) == len(MANIFEST):
+        return _LAST[status]
+    searched = ", ".join(harness.path.stem for harness in chosen)
+    return f"{_LAST[status]} (partial run: searched only {searched})"
 
 
 # No configuration from the environment: an inherited variable must not narrow a
@@ -289,20 +385,11 @@ def run(
     if len(chosen) != len(set(module or (h.path.stem for h in MANIFEST))):
         print(f"Unknown harness in {module}", file=sys.stderr)
         return UNVERIFIED
-    versions = " ".join(
-        f"{name} {metadata.version(name)}" for name in ("crosshair-tool", "z3-solver")
-    )
-    print(f"Python {sys.version.split()[0]} {versions}")
-    print(
-        f"per condition {PER_CONDITION} CPU s, per path {PER_PATH} CPU s; "
-        f"wall clock: module {module_limit} s, run {run_limit} s"
-    )
-    outcome = verify(chosen, Limits(module_limit, run_limit), source.resolve())
+    limits = Limits(module_limit, run_limit)
+    print(_header(limits))
+    outcome = verify(chosen, limits, source.resolve())
     print(*outcome.lines, sep="\n")
-    last = {VERIFIED: "verified", REFUTED: "REFUTED", UNVERIFIED: "NOT VERIFIED"}
-    searched = ", ".join(harness.path.stem for harness in chosen)
-    part = f" (partial run: searched only {searched})"
-    print(last[outcome.status] + (part if len(chosen) < len(MANIFEST) else ""))
+    print(_last_line(outcome.status, chosen))
     return outcome.status
 
 

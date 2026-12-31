@@ -2,10 +2,15 @@
 
 Nothing here runs a process. :mod:`scripts.verify_contracts` does that, hands
 each report here, and takes anything this module cannot recognize as not
-verified. No function here reads a file. The listing, reports and verdict use
-the same line numbers from ``scripts.contract_source.read_harness``.
+verified. :func:`judge` decides what each claim came to and :func:`render`
+words it. No function here reads a file's contents; the one filesystem access
+is in ``_read_line``, which resolves the path CrossHair names and the
+harness's own, so that a link to the harness counts as the harness. The
+listing, reports and verdict use the same line numbers from
+``scripts.contract_source.read_harness``.
 """
 
+import dataclasses
 import enum
 import re
 from pathlib import Path
@@ -144,30 +149,81 @@ def read_report(
     return reports
 
 
-def describe(
+@dataclasses.dataclass(frozen=True, slots=True)
+class Claim:
+    """What one declared postcondition came to.
+
+    Attributes
+    ----------
+    name : str
+        The harness module and function, as ``module.function``.
+    line : int
+        The source line of the postcondition.
+    expect : Expect
+        What the manifest says it must come to.
+    verdict : Verdict
+        What CrossHair said of it.
+    said : str
+        CrossHair's report line; empty when there was none.
+    """
+
+    name: str
+    line: int
+    expect: Expect
+    verdict: Verdict
+    said: str
+
+
+def judge(
     harness: ParsedHarness, reports: dict[int, tuple[Verdict, str]]
-) -> tuple[list[str], int]:
+) -> tuple[tuple[Claim, ...], int]:
     """Set each declared claim against what CrossHair reported.
 
     Returns
     -------
-    tuple[list[str], int]
-        One line per claim, and the status of the module.
+    tuple[tuple[Claim, ...], int]
+        Each claim of the module, and the status of the module.
+
+    Examples
+    --------
+    >>> claims, status = judge(parsed, {})  # doctest: +SKIP
     """
-    claims: list[tuple[Expect, Verdict]] = []
+    claims = tuple(
+        Claim(
+            f"{harness.path.stem}.{target.function}",
+            number,
+            expect,
+            *reports.get(number, (Verdict.MISSING, "")),
+        )
+        for target in harness.targets
+        for number, expect in zip(
+            harness.post[target.function], target.expect, strict=True
+        )
+    )
+    return claims, status_of([(claim.expect, claim.verdict) for claim in claims])
+
+
+def render(claims: tuple[Claim, ...]) -> list[str]:
+    """Word each claim for a reader.
+
+    Returns
+    -------
+    list[str]
+        One line per claim, with CrossHair's own line under a counterexample.
+
+    Examples
+    --------
+    >>> claim = Claim("demo.held", 7, Expect.CONFIRMED, Verdict.CONFIRMED, "")
+    >>> render((claim,))
+    ['confirmed: demo.held line 7 [confirmed]']
+    """
     lines: list[str] = []
-    found = harness.post
-    for target in harness.targets:
-        for number, expect in zip(found[target.function], target.expect, strict=True):
-            verdict, said = reports.get(number, (Verdict.MISSING, ""))
-            claims.append((expect, verdict))
-            shown = verdict.value
-            if expect is Expect.OPTIONAL and verdict is not Verdict.CONFIRMED:
-                shown = f"not verified ({shown})"
-            lines.append(
-                f"{shown}: {harness.path.stem}.{target.function} line {number} "
-                f"[{expect.value}]"
-            )
-            if verdict is Verdict.REFUTED:
-                lines.append(f"    {said}")
-    return lines, status_of(claims)
+    for claim in claims:
+        shown = claim.verdict.value
+        optional = claim.expect is Expect.OPTIONAL
+        if optional and claim.verdict is not Verdict.CONFIRMED:
+            shown = f"not verified ({shown})"
+        lines.append(f"{shown}: {claim.name} line {claim.line} [{claim.expect.value}]")
+        if claim.verdict is Verdict.REFUTED:
+            lines.append(f"    {claim.said}")
+    return lines

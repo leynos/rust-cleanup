@@ -9,6 +9,7 @@ on:
       - .github/workflows/mount-witness.yml
       - Makefile
       - tests/mount_images.py
+      - scripts/process_run.py
       - tests/checked_run.py
       - tests/test_mount_witness.py
       - tests/atime_support.py

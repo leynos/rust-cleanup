@@ -21,6 +21,7 @@ import yaml
 
 from scripts import contract_report as report_reader
 from scripts import contract_source as contracts
+from scripts import crosshair_process
 from scripts import verify_contracts as runner
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -94,6 +95,25 @@ def test_the_workflow_runs_only_on_request_with_pinned_actions() -> None:
     assert steps[-1]["run"] == "make verify-contracts", "the target is not run"
 
 
+def test_production_code_imports_nothing_from_the_tests() -> None:
+    """What ships must not depend on the test harness."""
+    ours = {"tests"} | {path.stem for path in (ROOT / "tests").glob("*.py")}
+    imported = {
+        (path.name, name.partition(".")[0])
+        for package in ("rust_cleanup", "scripts")
+        for path in (ROOT / package).rglob("*.py")
+        for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
+        if isinstance(node, ast.Import | ast.ImportFrom)
+        for name in (
+            [node.module or ""]
+            if isinstance(node, ast.ImportFrom)
+            else [alias.name for alias in node.names]
+        )
+    }
+
+    assert not {pair for pair in imported if pair[1] in ours}, imported
+
+
 def test_the_inventory_lists_every_generated_property() -> None:
     """A property added, renamed or removed must change its inventory row."""
     text = (ROOT / "docs/verification-inventory.md").read_text(encoding="utf-8")
@@ -112,71 +132,17 @@ def test_the_inventory_lists_every_generated_property() -> None:
     assert sorted(listed) == sorted(found), set(listed) ^ set(found)
 
 
-@pytest.mark.parametrize(
-    "case",
-    [
-        (0, (), "verified"),
-        (1, (), "REFUTED"),
-        (2, (), "NOT VERIFIED"),
-        (
-            0,
-            ("--module", "control_contracts"),
-            "verified (partial run: searched only control_contracts)",
-        ),
-    ],
-    ids=["verified", "refuted", "unverified", "partial"],
-)
-def test_the_command_takes_no_option_from_the_environment(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-    case: tuple[int, tuple[str, ...], str],
-) -> None:
-    """An inherited variable must not narrow a run or move it to another tree."""
-    status, arguments, last = case
-    inherited = {"INPUT_MODULE": "control_contracts", "INPUT_SOURCE": "/elsewhere"}
-    for name, value in inherited.items():
-        monkeypatch.setitem(os.environ, name, value)
-    searched: list[tuple[list[str], Path]] = []
-
-    def verify(
-        harnesses: tuple[contracts.Harness, ...],
-        _limits: runner.Limits,
-        source: Path,
-    ) -> runner.Outcome:
-        """Note what would be searched.
-
-        Returns
-        -------
-        runner.Outcome
-            The status under test.
-        """
-        searched.append(([harness.path.stem for harness in harnesses], source))
-        return runner.Outcome(status, ())
-
-    monkeypatch.setattr(runner, "verify", verify)
-
-    with pytest.raises(SystemExit) as ended:
-        runner.app(arguments)
-
-    wanted = list(arguments[1:]) or [harness.path.stem for harness in runner.MANIFEST]
-    assert searched == [(wanted, ROOT)], searched
-    assert ended.value.code == status, ended.value.code
-    assert capsys.readouterr().out.splitlines()[-1] == last, "wrong last line"
-
-
-def test_only_the_interpreters_own_crosshair_is_run(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
-) -> None:
+def test_only_the_interpreters_own_crosshair_is_run(tmp_path: Path) -> None:
     """Another on ``PATH`` would not be the version the run says it used."""
     impostor = tmp_path / "crosshair"
     impostor.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     impostor.chmod(0o755)
-    monkeypatch.setitem(
-        os.environ, "PATH", f"{tmp_path}{os.pathsep}{os.environ['PATH']}"
+    path = f"{tmp_path}{os.pathsep}{os.environ['PATH']}"
+    launch = crosshair_process.Launch(
+        scripts=str(tmp_path / "none"), inherited=os.environ | {"PATH": path}
     )
-    monkeypatch.setattr(runner.crosshair_process, "SCRIPTS", str(tmp_path / "none"))
 
-    outcome = runner.verify(runner.MANIFEST[:1], runner.Limits())
+    outcome = runner.verify(runner.MANIFEST[:1], runner.Limits(), launch=launch)
 
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
     assert any("could not start" in line for line in outcome.lines), outcome.lines
@@ -214,9 +180,9 @@ def _double(
 
 
 def _start(
-    double: Path, script: str, *options: str
+    double: Path, *options: str, root: Path = ROOT
 ) -> subprocess.CompletedProcess[str]:
-    """Run a script as ``__main__`` in a process that finds ``double``'s CrossHair.
+    """Run the runner as ``__main__`` in a process that finds ``double``'s CrossHair.
 
     Returns
     -------
@@ -227,7 +193,7 @@ def _start(
         f"import runpy,sys,sysconfig;sysconfig.get_path=lambda _:{str(double)!r};"
         "sys.argv.pop(0);runpy.run_path(sys.argv[0],run_name='__main__')"
     )
-    path = str(ROOT / f"scripts/{script}.py")
+    path = str(root / "scripts/verify_contracts.py")
     return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - ours.
         [sys.executable, "-c", launcher, path, *options],
         check=False,
@@ -237,30 +203,55 @@ def _start(
     )
 
 
+_PART = "verified (partial run: searched only control_contracts)"
+
+
 @pytest.mark.parametrize(
     "case",
     [
-        ("info: Confirmed over all paths.", 0, "verified"),
-        ("error: false when calling it", 1, "REFUTED"),
-        ("info: Not confirmed.", 2, "NOT VERIFIED"),
-        ("--module=no", 2, "Unknown harness in ['no']"),
+        ("info: Confirmed over all paths.", (), 0, "verified"),
+        ("error: false when calling it", (), 1, "REFUTED"),
+        ("info: Not confirmed.", (), 2, "NOT VERIFIED"),
+        ("info: Not confirmed.", ("--module", "control_contracts"), 0, _PART),
     ],
+    ids=["verified", "refuted", "unverified", "partial"],
 )
 def test_the_script_exits_with_its_verdict(
-    tmp_path: Path, case: tuple[str, int, str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    case: tuple[str, tuple[str, ...], int, str],
 ) -> None:
     """A process gives the status and last line, the double beside its interpreter.
 
+    An inherited variable must not narrow the run or move it to another tree.
     The launcher redirects ``sysconfig`` and runs the script as ``__main__``;
     the shebang and the real lookup of CrossHair are left out.
     """
-    told, status, last = case
+    told, options, status, last = case
+    inherited = {"INPUT_MODULE": "control_contracts", "INPUT_SOURCE": "/elsewhere"}
+    for name, value in inherited.items():
+        monkeypatch.setitem(os.environ, name, value)
     _double(tmp_path, told)
-    options = [told] * ("--" in told)
-    ended = _start(tmp_path, "verify_contracts", *options)
 
-    said = ended.stderr if options else ended.stdout
+    ended = _start(tmp_path, *options)
+
+    said = ended.stdout
     assert (ended.returncode, said.splitlines()[-1]) == (status, last), said
+    wanted = list(options[1:]) or [harness.path.stem for harness in runner.MANIFEST]
+    searched = [
+        harness.path.stem
+        for harness in runner.MANIFEST
+        if f" {harness.path.stem}." in said
+    ]
+    assert searched == wanted, said
+
+
+def test_an_unknown_harness_is_not_verified(tmp_path: Path) -> None:
+    """A misspelt name must not leave a run with less to search."""
+    ended = _start(tmp_path, "--module=no")
+
+    said = ended.stderr.splitlines()[-1]
+    assert (ended.returncode, said) == (2, "Unknown harness in ['no']"), said
 
 
 @pytest.mark.skipif(shutil.which("make") is None, reason="make is not installed")
@@ -286,27 +277,22 @@ def test_make_passes_the_script_nothing_from_the_environment() -> None:
 def test_unreadable_harness_exits_two(tmp_path: Path, content: bytes | None) -> None:
     """A broken harness must not escape the process as a refutation."""
     _double(tmp_path, "info: Confirmed over all paths.")
-    path = tmp_path / runner.MANIFEST[0].path.name
-    if content is not None:
+    tree = tmp_path / "tree"
+    for part in ("scripts", "tests/contracts"):
+        shutil.copytree(ROOT / part, tree / part)
+    path = tree / "tests/contracts/control_contracts.py"
+    if content is None:
+        path.unlink()
+    else:
         path.write_bytes(content)
-    launcher = (
-        "import dataclasses; from scripts import verify_contracts as runner;"
-        f"runner.crosshair_process.SCRIPTS = {str(tmp_path)!r};"
-        "runner.MANIFEST = (dataclasses.replace(runner.MANIFEST[0],"
-        f"path=runner.Path({str(path)!r})),); runner.app()"
-    )
-    ended = subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - ours.
-        [sys.executable, "-c", launcher],
-        cwd=ROOT,
-        check=False,
-        capture_output=True,
-        text=True,
-        timeout=120,
+
+    ended = _start(
+        tmp_path, "--module=control_contracts", "--source", str(ROOT), root=tree
     )
 
     assert ended.returncode == 2, ended.stderr
     assert "not verified: control_contracts: " in ended.stdout, ended.stdout
-    assert ended.stdout.splitlines()[-1] == "NOT VERIFIED", ended.stdout
+    assert ended.stdout.splitlines()[-1].startswith("NOT VERIFIED"), ended.stdout
 
 
 @pytest.mark.parametrize(
@@ -326,7 +312,7 @@ def test_malformed_listing_exits_two(tmp_path: Path, change: dict[str, object]) 
     """A successful tool process cannot qualify a malformed listing."""
     _double(tmp_path, "info: Confirmed over all paths.", change)
 
-    ended = _start(tmp_path, "verify_contracts")
+    ended = _start(tmp_path)
 
     assert ended.returncode == 2, (ended.stdout, ended.stderr)
     assert "unreadable target list" in ended.stdout, ended.stdout

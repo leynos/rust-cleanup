@@ -190,6 +190,9 @@ under review, so the runner and its tests carry about 30% contingency.
   `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` and `test`
   all pass, the tests on four workers (`PYTEST_XDIST_WORKERS=4`): 2,105 passed,
   513 skipped.
+- [x] (2026-12-31) Rebased onto main and listed its new generated property in
+  the inventory, which now covers 65. Separated the runner's dependencies and
+  rendering (D24); the hang tests run on a fake clock.
 
 ## Surprises & discoveries
 
@@ -377,11 +380,12 @@ package from this checkout.
   Old head `890ec38`; `git range-diff` showed only the two manifests and
   context changed. Date/Author: 2026-12-25, desk. Later note, 2026-12-26: the
   branch was replayed again, onto the roadmap 1.3.5 layer.
-- D13. Decision: `tests/checked_run.py` gains `run_within`, which returns how a
-  command ended, and both `run_checked` and the contract runner use it.
-  Rationale: the runner must read output after a non-zero exit, which
-  `run_checked` turns into an exception, and its own deadline code could wait
-  for ever on a pipe held by a grandchild. Date/Author: 2026-12-25, implementer.
+- D13. (Superseded in part by D24.) Decision: `tests/checked_run.py` gains
+  `run_within`, which returns how a command ended, and both `run_checked` and
+  the contract runner use it. Rationale: the runner must read output after a
+  non-zero exit, which `run_checked` turns into an exception, and its own
+  deadline code could wait for ever on a pipe held by a grandchild.
+  Date/Author: 2026-12-25, implementer.
 
 - D14. Decision: the `tests/contracts/` limit is 350 net lines and the limit
   for other test code is 500. Rationale: `initial_normal_threshold` did not
@@ -452,9 +456,8 @@ alternating the default with `--per_path_timeout=30` gave 30 confirmed of 30 at
 load 19 to 30.
 
 - The solver's clock is neither shown to cause the failure described below nor
-  excluded as a part of it. Every
-  unconfirmed result seen with `-v` came with Z3 returning "unknown: timeout",
-  but `-v` itself changes the queries.
+  excluded as a part of it. Every unconfirmed result seen with `-v` came with
+  Z3 returning "unknown: timeout", but `-v` itself changes the queries.
 - Not shown: that 30 helps under heavy load, since no comparison was made
   there.
 - Against: with `-v` on, which itself changes the queries, one query of
@@ -490,14 +493,14 @@ on the Python heap layout. Earlier "alone" runs used the calling shell's
 environment with `PYTHONPATH` set, not the environment `make` gives the runner.
 
 The cause is not known, and neither machine load nor the path limit is ruled
-out. Failures at loads of 13 to 40 and passes at 57 to 110 show only that a heavy
-load was not needed for the failure, and failures with a path limit of 30 do not
-exclude the per-query timeout; the developer guide records both as open. In the
-hand replay, neither the length of environment values nor the way the runner
-starts the process changed the outcome. Unshown
-hypothesis: CrossHair names some solver terms after object addresses, so
-whatever moves the heap steers the search; the three claims flipping together
-would follow. Reporting this upstream is the user's decision.
+out. Failures at loads of 13 to 40 and passes at 57 to 110 show only that a
+heavy load was not needed for the failure, and failures with a path limit of 30
+do not exclude the per-query timeout; the developer guide records both as open.
+In the hand replay, neither the length of environment values nor the way the
+runner starts the process changed the outcome. Unshown hypothesis: CrossHair
+names some solver terms after object addresses, so whatever moves the heap
+steers the search; the three claims flipping together would follow. Reporting
+this upstream is the user's decision.
 
 Repeated runs in one environment are one sample. See D19 to D21.
 
@@ -584,6 +587,17 @@ entry into critical over every usage, not confirmed within 60 CPU seconds;
 exactly when usage is below `pe`" at the start, not confirmed within 120. The
 unsplit result for entry into critical at the start was measured in a
 whole-module run, before D15.
+
+- D24. Decision: after the architecture assessment of pull request 105. The
+  deadline runner moves to `scripts/process_run.py`, so that no script imports
+  from `tests/`. What a launch takes from its surroundings (the CrossHair
+  directory, the variable names and their values, the clock and the process
+  runner) is one frozen `crosshair_process.Launch`, so tests pass their own
+  instead of patching module variables. `contract_report.judge` decides and
+  `render` words. The parser keeps its one `Path.resolve` call, now named in
+  its docstring, because a report through a link must count. The lines under
+  `scripts/` grow past the limit of D17 and its later additions, which the move
+  and the split account for. Date/Author: 2026-12-31, desk.
 
 ## Outcomes & retrospective
 

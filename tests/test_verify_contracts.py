@@ -11,7 +11,6 @@ with ``crosshair`` doubled; see ``tests/crosshair_double.py``.
 
 import dataclasses
 import json
-import time
 import typing as typ
 from pathlib import Path
 from unittest import mock
@@ -23,6 +22,7 @@ from hypothesis import strategies as st
 from scripts import contract_report as report_reader
 from scripts import contract_source as contracts
 from scripts import verify_contracts as runner
+from tests.crosshair_double import stubbed_launch
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -31,11 +31,7 @@ if typ.TYPE_CHECKING:
     from cmd_mox.ipc import Invocation
 
 # The double is armed by hand, after it has been told what to answer.
-pytest_plugins = ("tests.crosshair_double",)
-pytestmark = [
-    pytest.mark.cmd_mox(auto_lifecycle=False),
-    pytest.mark.usefixtures("let_the_stub_answer"),
-]
+pytestmark = pytest.mark.cmd_mox(auto_lifecycle=False)
 HARNESS = '''"""A harness."""
 
 
@@ -129,7 +125,8 @@ def _run_against(
     """
     cmd_mox.stub("crosshair").runs(answer)
     cmd_mox.replay()
-    return runner.verify((harness,), limits or runner.Limits())
+    limits = limits or runner.Limits()
+    return runner.verify((harness,), limits, launch=stubbed_launch())
 
 
 def _share(printed: str, name: str) -> str:
@@ -335,44 +332,23 @@ def test_success_needs_every_required_claim_confirmed(
     ), f"{verdicts!r} gave {status}"
 
 
-def test_a_hung_search_stops_at_the_wall_clock_limit(
-    cmd_mox: CmdMox, harness: contracts.Harness
-) -> None:
-    """Budgets count CPU seconds, so only the runner can end a stuck solver."""
-
-    def hang(_invocation: Invocation) -> tuple[str, str, int]:
-        """Outlast the limit, as a stuck solver would.
-
-        Returns
-        -------
-        tuple[str, str, int]
-            An empty answer, too late.
-        """
-        time.sleep(3)
-        return "", "", 0
-
-    outcome = _run_against(cmd_mox, harness, hang, runner.Limits(module=0.5))
-
-    assert outcome.status == report_reader.UNVERIFIED, outcome.lines
-    assert any("wall-clock" in line for line in outcome.lines), outcome.lines
-
-
 @pytest.mark.parametrize(
     "case",
-    [(None, 0.0, "wall-clock"), ("", 60.0, "could not start")],
+    [({}, 0.0, "wall-clock"), ({"PATH": ""}, 60.0, "could not start")],
     ids=["spent run limit", "no crosshair"],
 )
 def test_a_search_that_cannot_start_is_not_verified(
     harness: contracts.Harness,
     monkeypatch: pytest.MonkeyPatch,
-    case: tuple[str | None, float, str],
+    case: tuple[dict[str, str], float, str],
 ) -> None:
     """Nothing was verified, and nothing was refuted either."""
-    path, run_limit, reason = case
-    if path is not None:
-        monkeypatch.setenv("PATH", path)
+    changes, run_limit, reason = case
+    for name, value in changes.items():
+        monkeypatch.setenv(name, value)
 
-    outcome = runner.verify((harness,), runner.Limits(run=run_limit))
+    limits = runner.Limits(run=run_limit)
+    outcome = runner.verify((harness,), limits, launch=stubbed_launch())
 
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
     assert any(reason in line for line in outcome.lines), outcome.lines

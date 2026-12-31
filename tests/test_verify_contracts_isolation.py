@@ -1,15 +1,14 @@
 """One target's search must neither hide another's result nor speak for it.
 
-Each target has a CrossHair process to itself, so a process can fail, or hang,
-beside others that found something. These also cover what a report and a run
+Each target has a CrossHair process to itself, so a process can fail beside
+others that found something; ``tests/test_verify_contracts_deadline.py`` covers
+one that hangs. These also cover what a report and a run
 must show before they are believed. Companion to
 ``tests/test_verify_contracts.py``.
 """
 
 import dataclasses
-import json
 import os
-import time
 import typing as typ
 
 import pytest
@@ -17,6 +16,7 @@ import pytest
 from scripts import contract_report as report_reader
 from scripts import contract_source as contracts
 from scripts import verify_contracts as runner
+from tests.crosshair_double import stubbed_launch, trio_listing, write_trio
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -25,24 +25,7 @@ if typ.TYPE_CHECKING:
     from cmd_mox.ipc import Invocation
 
 # The double is armed by hand, after it has been told what to answer.
-pytest_plugins = ("tests.crosshair_double",)
-pytestmark = [
-    pytest.mark.cmd_mox(auto_lifecycle=False),
-    pytest.mark.usefixtures("let_the_stub_answer"),
-]
-NAMES = ("one", "two", "three")
-TRIO = "".join(
-    f'''def {name}(usage: int) -> int:
-    """Claim.
-
-    post: __return__ == usage
-    """
-    return usage
-
-
-'''
-    for name in NAMES
-)
+pytestmark = pytest.mark.cmd_mox(auto_lifecycle=False)
 CONFIRMED = "info: Confirmed over all paths."
 REFUTED = "error: false when calling one(0) (which returns 1)"
 # What the second target's process does instead of reporting.
@@ -51,25 +34,19 @@ FAILURES = {
     "killed": ("", "", 137),
     "crashes": ("", "Traceback\ncrosshair.util.CrossHairInternal\n", 1),
     "says nothing": ("", "", 0),
-    "hangs": None,
 }
 
 
 @pytest.fixture
 def trio(tmp_path: Path) -> contracts.Harness:
-    """Write a harness of three targets, each with one required claim.
+    """Give the harness of three targets.
 
     Returns
     -------
     contracts.Harness
-        The harness.
+        The harness, in a temporary directory.
     """
-    path = tmp_path / "trio.py"
-    path.write_text(TRIO, encoding="utf-8")
-    once = (contracts.Expect.CONFIRMED,)
-    return contracts.Harness(
-        path, tuple(contracts.Target(name, once) for name in NAMES)
-    )
+    return write_trio(tmp_path)
 
 
 def _line(harness: contracts.Harness, name: str, message: str) -> str:
@@ -82,19 +59,6 @@ def _line(harness: contracts.Harness, name: str, message: str) -> str:
     """
     number = contracts.read_harness(harness).post[name][0]
     return f"{harness.path}:{number}: {message}\n"
-
-
-def _listing() -> str:
-    """Write the CrossHair target list.
-
-    Returns
-    -------
-    str
-        The JSON text of the list.
-    """
-    return json.dumps({
-        "targets": [{"name": f"trio.{name}", "checked": True} for name in NAMES]
-    })
 
 
 @pytest.mark.parametrize("failure", FAILURES)
@@ -113,26 +77,23 @@ def test_a_failing_target_hides_no_other(
             Standard output, standard error, and the status.
         """
         if "--list_targets" in invocation.args:
-            return _listing(), "", 0
+            return trio_listing(), "", 0
         name = invocation.args[-1].removeprefix("trio.")
         if name != "two":
             message = REFUTED if refuted and name == "one" else CONFIRMED
             return _line(trio, name, message), "", int(message == REFUTED)
-        if FAILURES[failure] is None:
-            time.sleep(6)
-        return FAILURES[failure] or ("", "", 0)
+        return FAILURES[failure]
 
     cmd_mox.stub("crosshair").runs(answer)
     cmd_mox.replay()
 
-    outcome = runner.verify((trio,), runner.Limits(module=4.0))
+    outcome = runner.verify((trio,), runner.Limits(), launch=stubbed_launch())
 
     text = "\n".join(outcome.lines)
     assert outcome.status == (1 if refuted else 2), text
     assert f"{'refuted' if refuted else 'confirmed'}: trio.one" in text, text
     assert "confirmed: trio.two" not in text, text
-    last = "not verified: trio.three" if failure == "hangs" else "confirmed: trio.three"
-    assert last in text, text
+    assert "confirmed: trio.three" in text, text
 
 
 def test_each_target_is_searched_on_its_own_with_the_path_limit(
@@ -157,14 +118,14 @@ def test_each_target_is_searched_on_its_own_with_the_path_limit(
         first = invocation.env["PYTHONPATH"].split(os.pathsep)[0]
         assert first == str(runner.ROOT), "another tree would be searched first"
         if "--list_targets" in invocation.args:
-            return _listing(), "", 0
+            return trio_listing(), "", 0
         name = invocation.args[-1].removeprefix("trio.")
         return _line(trio, name, CONFIRMED), "", 0
 
     cmd_mox.stub("crosshair").runs(answer)
     cmd_mox.replay()
 
-    runner.verify((trio,), runner.Limits())
+    runner.verify((trio,), runner.Limits(), launch=stubbed_launch())
 
     asked = [command[-1] for command in commands[1:]]
     assert asked == ["trio.one", "trio.two", "trio.three"], commands
@@ -186,14 +147,14 @@ def test_a_counterexample_outranks_an_unverified_module(
             Standard output, standard error, and the status.
         """
         if "--list_targets" in invocation.args:
-            return _listing(), "", 0
+            return trio_listing(), "", 0
         name = invocation.args[-1].removeprefix("trio.")
         return _line(trio, name, REFUTED), "", 1
 
     cmd_mox.stub("crosshair").runs(answer)
     cmd_mox.replay()
 
-    outcome = runner.verify((trio, drifted), runner.Limits())
+    outcome = runner.verify((trio, drifted), runner.Limits(), launch=stubbed_launch())
 
     assert outcome.status == report_reader.REFUTED, outcome.lines
 
@@ -238,14 +199,14 @@ def test_a_search_does_not_inherit_the_callers_environment(
         """
         seen.append({n for n in invocation.env if not n.startswith("CMOX_")})
         if "--list_targets" in invocation.args:
-            return _listing(), "", 0
+            return trio_listing(), "", 0
         name = invocation.args[-1].removeprefix("trio.")
         return _line(trio, name, CONFIRMED), "", 0
 
     cmd_mox.stub("crosshair").runs(answer)
     cmd_mox.replay()
 
-    outcome = runner.verify((trio,), runner.Limits())
+    outcome = runner.verify((trio,), runner.Limits(), launch=stubbed_launch())
 
     assert outcome.status == 0, outcome.lines
     allowed = {"PATH", "HOME", "TMPDIR", "LANG", "PYTHONHASHSEED", "PYTHONPATH"}
@@ -326,7 +287,10 @@ def test_a_run_with_nothing_of_its_own_to_search_is_not_verified(
     harnesses = () if lack == "harnesses" else searched
     sources = {"package": tmp_path, "separator": tmp_path / "a:b"}
 
-    outcome = runner.verify(harnesses, runner.Limits(), sources.get(lack, runner.ROOT))
+    source = sources.get(lack, runner.ROOT)
+    launch = stubbed_launch()
+
+    outcome = runner.verify(harnesses, runner.Limits(), source, launch)
 
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
     assert any("nothing to search" in line for line in outcome.lines), outcome.lines

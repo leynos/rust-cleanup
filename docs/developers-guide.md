@@ -93,12 +93,20 @@ parser checks each entry, even a skipped target, for a non-blank string name
 and a JSON Boolean `checked`. A string such as `"false"` fails the listing
 before any claim in the module is searched. The checked names must match the
 manifest. In `scripts/contract_report.py`, `read_report` associates reports
-with claims and `status_of` compares observed verdicts with expectations. The
-launcher in `scripts/crosshair_process.py` sets the executable and deadline. It
-uses `tests/checked_run.py`'s `run_within` to return the command result even
-for a non-zero exit or raise `TimeoutError` at the deadline. In tests, the
-`let_the_stub_answer` fixture in `tests/crosshair_double.py` lets the runner
-find the CmdMox double and pass its socket and timeout settings.
+with claims, `status_of` compares observed verdicts with expectations, `judge`
+applies it to a module and `render` words the result.
+
+The launcher in `scripts/crosshair_process.py` sets the executable and
+deadline. It takes what it needs from its surroundings from a `Launch`: the
+CrossHair directory, the names and values of the caller's variables, the clock
+and the process runner. `verify` accepts one and defaults to this process's
+own; give a test its own `Launch` rather than patching a module. The default
+runner is `run_within` in `scripts/process_run.py`, which returns the command
+result even for a non-zero exit and raises `TimeoutError` at the deadline. It
+is the one deadline implementation: scripts import it directly, and test
+helpers use it through `tests/checked_run.py`. Nothing under `scripts/` imports
+from `tests/`. In tests, `stubbed_launch` in `tests/crosshair_double.py` lets
+the runner find the CmdMox double and pass its socket and timeout settings.
 
 Run `make verify-contracts`, or dispatch the "Verify contracts" workflow,
 before merging a change to `initial_mode`, `transition_mode`, `mode_cutoff`,
@@ -658,9 +666,10 @@ The `sweep-witness` workflow runs on changes to the corpus or its tests.
 These test helpers follow the [scripting standards](scripting-standards.md).
 Their command lines use Cyclopts. Each runs its commands through cuprum with a
 catalogue of its own, and `tests/checked_run.py` turns a non-zero exit or an
-expired deadline into a failure. The contract runner takes its deadline from
-the same module. Tests stand in for git and for the measured child with
-cmd-mox; the witnesses run the real tools.
+expired deadline into a failure. Its deadline is that of
+`scripts/process_run.py`, which the contract runner also uses. Tests stand in
+for git and for the measured child with cmd-mox; the witnesses run the real
+tools.
 
 ### Access times and the baseline
 

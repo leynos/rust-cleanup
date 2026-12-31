@@ -353,7 +353,7 @@ exclude = ["*/tests/contracts/*"]
 # Scope and review policy: docs/developers-guide.md#static-analysis-exceptions
 ignore_names = [
     "test_*", "pytestmark", "pytest_plugins", "_restore_package_logging",
-    "_isolate_xdg", "isolate_xdg", "_accept_admission", "let_the_stub_answer",
+    "_isolate_xdg", "isolate_xdg", "_accept_admission",
     "_isolated_cargo_environment", "_never_replace_the_test_process", "__call__",
     "send", "dry_run", "state_store", "file_identity", "descriptors",
     "active_build_detector", "usage_getter", "identity_getter", "events",
@@ -760,3 +760,6 @@ reason = "An import block matches by shape alone: both import the pressure funct
 [[tool.duplication_gate.allow]]
 members = ["tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
 reason = "Imports and the doubled report messages match by shape: both script the same CrossHair output against different harnesses."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_verify_contracts_deadline.py::trio", "tests/test_verify_contracts_isolation.py::trio"]
+reason = "Each module binds the shared three-target writer as its own fixture; pytest resolves fixtures by module, and naming the writer's module as a plugin would import it twice."
