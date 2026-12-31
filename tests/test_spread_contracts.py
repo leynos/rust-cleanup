@@ -163,8 +163,13 @@ def test_a_run_that_names_no_claim_searches_every_required_one() -> None:
 
     outcome = spread.spread(contract_manifest.MANIFEST, None, launch)
 
-    required = sorted(spread.required_claims(contract_manifest.MANIFEST))
-    assert sorted(searched) == required, searched
+    expected = sorted(
+        f"{module.path.stem}.{target.function}"
+        for module in contract_manifest.MANIFEST
+        if module.path.stem != "control_contracts"
+        for target in module.targets
+    )
+    assert sorted(searched) == expected, searched
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
 
 
