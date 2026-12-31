@@ -9,6 +9,7 @@ must show before they are believed. Companion to
 
 import dataclasses
 import os
+import tempfile
 import typing as typ
 from importlib import metadata
 
@@ -376,3 +377,4 @@ def test_a_variable_the_caller_lacks_comes_from_the_launch() -> None:
     )
 
     assert contract_search.environment("/tree", launch)["TMPDIR"] == "/scratch", "tmp"
+    assert crosshair_process.Launch().temporary is tempfile.gettempdir, "default"
