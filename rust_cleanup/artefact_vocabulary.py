@@ -87,6 +87,63 @@ class PreservationReason(enum.StrEnum):
     NESTED_TARGET_ROOT = "nested-target-root"
     MEMBER_LINK = "member-link"
     MEMBER_OTHER_DEVICE = "member-other-device"
+    UNWITNESSED_KIND = "unwitnessed-kind"
+    NO_OUTPUT = "no-output"
+    SHARED_FINGERPRINT = "shared-fingerprint"
+    RUN_GROUP_CAP = "run-group-cap"
+
+
+class MountClass(typ.NamedTuple):
+    """The class of one mount, and why it preserves partial candidates."""
+
+    atime_class: AtimeClass
+    reason: PreservationReason | None = None
+
+    @property
+    def preservation_reason(self) -> PreservationReason | None:
+        """Give the veto used when planning or checking the mount again.
+
+        Returns
+        -------
+        PreservationReason | None
+            Only a working class without a veto permits a candidate.
+
+        Examples
+        --------
+        >>> MountClass(AtimeClass.DISABLED).preservation_reason.value
+        'atime-disabled'
+        """
+        if self.reason is not None or not preserves(self.atime_class):
+            return self.reason
+        if self.atime_class is AtimeClass.DISABLED:
+            return PreservationReason.ATIME_DISABLED
+        return PreservationReason.ATIME_UNREADABLE
+
+
+_WORKING = frozenset({AtimeClass.STRICT, AtimeClass.COALESCED})
+
+
+def preserves(mount_class: AtimeClass) -> bool:
+    """Report whether partial candidates on a mount of this class are kept.
+
+    ``disabled`` protects what is only read: neither age rule sees such a use.
+
+    Parameters
+    ----------
+    mount_class : AtimeClass
+        The class of the mount holding a fingerprint directory.
+
+    Returns
+    -------
+    bool
+        ``True`` for every class but ``strict`` and ``coalesced``.
+
+    Examples
+    --------
+    >>> preserves(AtimeClass.DISABLED), preserves(AtimeClass.COALESCED)
+    (True, False)
+    """
+    return mount_class not in _WORKING
 
 
 class GroupState(enum.StrEnum):

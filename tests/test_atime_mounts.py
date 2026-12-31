@@ -10,7 +10,11 @@ import typing as typ
 import pytest
 
 from rust_cleanup import atime_mounts
-from rust_cleanup.artefact_vocabulary import AtimeClass, PreservationReason
+from rust_cleanup.artefact_vocabulary import (
+    AtimeClass,
+    PreservationReason,
+    preserves,
+)
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -104,7 +108,7 @@ def test_only_a_working_class_leaves_candidates(mount_class: AtimeClass) -> None
     """``disabled`` and ``unavailable`` preserve; the other two do not."""
     working = mount_class in {AtimeClass.STRICT, AtimeClass.COALESCED}
 
-    assert atime_mounts.preserves(mount_class) is not working, mount_class
+    assert preserves(mount_class) is not working, mount_class
 
 
 def test_the_lookup_of_a_real_directory_succeeds(tmp_path: Path) -> None:
@@ -343,6 +347,29 @@ def test_an_odd_mount_path_changes_no_class(
     found = atime_mounts.MountClassifier().classify(tmp_path)
 
     assert found == (AtimeClass.COALESCED, None), f"classed {found}"
+
+
+@pytest.mark.parametrize(
+    ("others", "exact"),
+    [(b"", True), (_line(37, b"/other"), True), (_line(36, b"/other"), False)],
+    ids=["one-mount", "another-id", "one-id-twice"],
+)
+def test_the_mount_point_is_that_of_the_one_entry_with_the_id(
+    others: bytes,
+    exact: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - pytest
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A person told to remount needs the mount point, not the directory asked."""
+    below = tmp_path / "target" / "debug"
+    below.mkdir(parents=True)
+    _relatime(monkeypatch, tmp_path, others + _line(36, os.fsencode(tmp_path)))
+    classifier = atime_mounts.MountClassifier()
+
+    _, point = classifier.locate(below)
+
+    assert point == (tmp_path if exact else None), point
+    assert classifier.locate(below)[1] == point, "not remembered"
 
 
 @pytest.mark.parametrize(

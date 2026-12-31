@@ -11,23 +11,18 @@ The class is a safety check on the evidence, not a list of approved filesystems.
 
 import os
 import re
-import typing as typ
 from pathlib import Path
 
-from rust_cleanup.artefact_vocabulary import AtimeClass, PreservationReason
+from rust_cleanup.artefact_vocabulary import (
+    AtimeClass,
+    MountClass,
+    PreservationReason,
+)
 from rust_cleanup.mount_table import parse_mount_entries
 
 MOUNTINFO = Path("/proc/self/mountinfo")
 FDINFO = Path("/proc/self/fdinfo")
-_WORKING = frozenset({AtimeClass.STRICT, AtimeClass.COALESCED})
 _MOUNT_ID = re.compile(r"mnt_id:[ \t]+([0-9]{1,20})")
-
-
-class MountClass(typ.NamedTuple):
-    """The class of one mount, and why it preserves partial candidates."""
-
-    atime_class: AtimeClass
-    reason: PreservationReason | None = None
 
 
 def _unavailable(reason: PreservationReason) -> MountClass:
@@ -42,29 +37,6 @@ def _unavailable(reason: PreservationReason) -> MountClass:
 
 
 _UNREADABLE = _unavailable(PreservationReason.ATIME_UNREADABLE)
-
-
-def preserves(mount_class: AtimeClass) -> bool:
-    """Report whether partial candidates on a mount of this class are kept.
-
-    ``disabled`` protects what is only read: neither age rule sees such a use.
-
-    Parameters
-    ----------
-    mount_class : AtimeClass
-        The class of the mount holding a fingerprint directory.
-
-    Returns
-    -------
-    bool
-        ``True`` for every class but ``strict`` and ``coalesced``.
-
-    Examples
-    --------
-    >>> preserves(AtimeClass.DISABLED), preserves(AtimeClass.COALESCED)
-    (True, False)
-    """
-    return mount_class not in _WORKING
 
 
 def mount_id(descriptor: int) -> int:
@@ -188,6 +160,19 @@ def _corroborate(listed: AtimeClass, flags: int) -> MountClass:
     return MountClass(listed)
 
 
+def _point(wanted: int, mountinfo: bytes) -> Path | None:
+    """Find where one mount is mounted.
+
+    Returns
+    -------
+    Path | None
+        Its mount point, if one entry of a readable table names it.
+    """
+    entries = parse_mount_entries(mountinfo) or ()
+    points = [entry.point for entry in entries if entry.mount_id == wanted]
+    return Path(os.fsdecode(points[0])) if len(points) == 1 else None
+
+
 class MountClassifier:
     """Class directories, looking a mount up once while it stays the same.
 
@@ -206,10 +191,10 @@ class MountClassifier:
 
     def __init__(self) -> None:
         """Start with no mount looked up."""
-        self._known: dict[tuple[int, int, int], MountClass] = {}
+        self._known: dict[tuple[int, int, int], tuple[MountClass, Path | None]] = {}
 
     def classify(self, directory: Path) -> MountClass:
-        """Class the mount that holds a directory.
+        """Class the mount that holds a directory, as :meth:`locate` does.
 
         Parameters
         ----------
@@ -222,6 +207,21 @@ class MountClassifier:
             ``unavailable`` with ``atime-unreadable`` for any failure to open,
             read, or parse; nothing is raised for one.
         """
+        return self.locate(directory)[0]
+
+    def locate(self, directory: Path) -> tuple[MountClass, Path | None]:
+        """Class the mount that holds a directory, and say where it is mounted.
+
+        Parameters
+        ----------
+        directory : pathlib.Path
+            As :meth:`classify` takes it.
+
+        Returns
+        -------
+        tuple[MountClass, pathlib.Path | None]
+            The class, and the mount point when one entry names the mount.
+        """
         try:
             descriptor = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
             try:
@@ -229,15 +229,15 @@ class MountClassifier:
             finally:
                 os.close(descriptor)
         except OSError, ValueError:
-            return _UNREADABLE
+            return _UNREADABLE, None
 
-    def _classify_descriptor(self, descriptor: int) -> MountClass:
+    def _classify_descriptor(self, descriptor: int) -> tuple[MountClass, Path | None]:
         """Look up the mount of an open directory, unless it is unchanged.
 
         Returns
         -------
-        MountClass
-            What the two sources give.
+        tuple[MountClass, pathlib.Path | None]
+            What the two sources give, and the mount point.
         """
         wanted = mount_id(descriptor)
         flags = os.fstatvfs(descriptor).f_flag
@@ -247,5 +247,6 @@ class MountClassifier:
             # under it can leave this mount unseen or seen twice, which gives
             # "unmatched" and keeps. There, a mount unseen would be deleted into.
             table = MOUNTINFO.read_bytes()
-            self._known[key] = classify_sources(wanted, table, flags)
+            found = classify_sources(wanted, table, flags)
+            self._known[key] = found, _point(wanted, table)
         return self._known[key]

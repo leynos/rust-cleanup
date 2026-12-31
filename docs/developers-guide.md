@@ -664,16 +664,18 @@ Tests script the ports instead of patching module attributes.
 
 `rust_cleanup/artefact_contracts.py` holds the records, age rule, and batch
 bounds for design §11, and `rust_cleanup/artefact_vocabulary.py` the fixed
-tokens and lock-set rule. The command uses only `TargetInventory`, for a
-target's activity, and no group contract yet. `activity.partial_inventory`
-translates a whole-target inspection into an inventory without groups, so the
-contracts do not depend on the adapter. `tests/test_combined_contracts.py`
-fails when the contract cases disagree with the code, and
-`tests/test_combined_design.py` when the proposed policy file or design §11
-does, so change them together. `tests/test_combined_properties.py` holds the
-rules over generated inputs.
+tokens, the lock-set rule, the layout's names, and `preserves`. `order_key`
+(`artefact_contracts`) is the one planning order: `GroupBudget` and whatever
+plans must both use it, so add no other. The command uses only
+`TargetInventory`, for a target's activity, and no group contract yet.
+`activity.partial_inventory` translates a whole-target inspection into an
+inventory without groups, so the contracts do not depend on the adapter.
+`tests/test_combined_contracts.py` fails when the contract cases disagree with
+the code, and `tests/test_combined_design.py` when the proposed policy file or
+design §11 does, so change them together. `tests/test_combined_properties.py`
+holds the rules over generated inputs.
 
-Grouping is in four modules, which nothing in the command calls yet.
+Grouping is in six modules, which nothing in the command calls yet.
 `ArtefactCollector` (`artefact_collect`) is given to `inventory_target` and
 keeps what a group could hold; its `device` and `partial` say what the walk saw.
 `find_groups` (`artefact_layout`) arranges those records by design §11.2. It
@@ -683,8 +685,27 @@ requires the device, the records, and the keyword `partial`, and raises
 use with it, so compare both. `artefact_members` has `member_reason`, which
 takes the device, a group's roots, and all its members and says why they keep
 it whole, `marks_a_target`, the rule it applies to each, and `name_of`;
-anything that lists a group again must apply `member_reason`.
-`tests/artefact_trees.py` builds records with known groups.
+anything that lists a group again must apply `member_reason`. `assemble`
+(`artefact_inventory`) takes a target's inventory, its walk result, and an
+`Invocation` of the time, the policy, and the mount lookup; with the policy
+disabled it supplies no candidate. It marks what is kept (`artefact_kinds`
+holds the rules on a unit's own files) and records only candidates, and
+`GroupBudget` bounds them over a run. A budget serves one run, and its byte
+count is an estimate measured on CPython. `assemble` asks its mount lookup and
+walk result through the `MountLookup` and `WalkResult` protocols. Use
+`MountClass.preservation_reason` for both planning and revalidation. An
+explicit reason always vetoes removal. A disabled or unavailable mount without
+a reason supplies `atime-disabled` or `atime-unreadable` respectively.
+`unit_reason` judges `Member.nlink`, so any new listing must fill it. Pass
+`renewed` to `assemble` to say whether the fallback survey had to read a record
+of the target normally. A new unit kind becomes eligible only with a real-Cargo
+witness, in `docs/design/cargo-lock-matrix.json` and `ELIGIBLE_KINDS` together.
+A `TargetInventory` says what was kept in four fields. `preserved` lists some
+of the entries that yield no group, each with its reason. `preserved_entries`
+counts all of those by reason. `preserved_groups` counts by reason the groups
+that age selects and a mark keeps, and those over the run's budget.
+`unusable_mounts` names each mount whose access times kept a group, for a
+person to act on. `tests/artefact_trees.py` builds records with known groups.
 
 `artefact_vocabulary` also holds the names of Cargo's layout (`CONTAINERS`,
 `HASHED`, `SKIPPED` and `PROFILE_DEPTHS`), `CACHEDIR_TAG` and `HOLDING_PREFIX`;
@@ -763,9 +784,10 @@ crate there. A `build.target` in a Cargo configuration file moves the profile
 directory, so the harness fails and names the setting; unset it for the run.
 
 The `cargo-witness` workflow runs each version on changes to the matrix, the
-set, or the witnesses, and weekly. The weekly run also holds current stable to
-the newest row. To certify a version, add it to `observed` and
-`certified_rows`, run the witnesses, and update design §11.6 in the same change.
+set, the witnesses, `rust_cleanup/artefact_*.py`, `atime_mounts.py`, or
+`mount_table.py`, and weekly. The weekly run also holds current stable to the
+newest row. To certify a version, add it to `observed` and `certified_rows`,
+run the witnesses, and update design §11.6 in the same change.
 
 ### Comparing with cargo-sweep
 
@@ -798,8 +820,10 @@ cmd-mox; the witnesses run the real tools.
 - `rust_cleanup/atime_mounts.py` is the mount classifier of design §11.7. Make
   one `MountClassifier` for each invocation: it looks a mount up again only
   when its ID, device, or flags differ, and answers `unavailable` rather than
-  raising. `preserves` says which classes keep partial candidates.
-  `tests/test_atime_mounts.py` covers it with crafted tables.
+  raising. `MountClassifier.locate` also gives the mount point, or `None`, from
+  the same per-invocation cache: it is for a person to act on and must not
+  reach structured events. `tests/test_atime_mounts.py` covers it with crafted
+  tables.
 - The fallback survey reads fingerprint records with `O_NOATIME`, through
   `bounded_reads.open_without_renewal`. Only on `EPERM` does it call
   `on_atime_renewed` and then retry without the flag, so the notice says that a
