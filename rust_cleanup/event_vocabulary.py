@@ -4,6 +4,8 @@
 drops what falls outside them; the StatsD names are derived from them.
 """
 
+from rust_cleanup.scan_errors import SCAN_COUNTERS
+
 OPERATIONS = frozenset({
     "invocation",
     "sweep",
@@ -41,8 +43,8 @@ OUTCOMES = frozenset({
     "unresolved",
     "refused",
 })
-# How many candidates each fixed protection reason kept.
-_PROTECTION_COUNTERS = frozenset({
+# Why candidates were kept, and what discovery could not inspect.
+_REASON_COUNTERS = SCAN_COUNTERS | frozenset({
     "protected_active_build",
     "protected_changed",
     "protected_lease_held",
@@ -50,7 +52,7 @@ _PROTECTION_COUNTERS = frozenset({
     "protected_lease_unknown",
     "protected_path_replaced",
 })
-COUNTER_FIELDS = _PROTECTION_COUNTERS | frozenset({
+COUNTER_FIELDS = _REASON_COUNTERS | frozenset({
     "duration_ms",
     "scanned",
     "protected",

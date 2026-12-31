@@ -156,6 +156,20 @@ The walk skips `.git`, `.svn`, `.hg`, `node_modules`, `__pycache__`,
 `.pytest_cache`, `.cargo`, and `.rustup`. It does not clean Cargo's downloaded
 package cache or installed Rust toolchains.
 
+### Directories that vanish, and directories that cannot be read
+
+A directory that cannot be read may hold anything, so one permission, input or
+output, or stale file handle error makes the scan incomplete: the sweep deletes
+nothing, on any root, and exits 1. A directory that was removed while the walk
+ran holds nothing to delete or protect. It is dropped, and the sweep continues.
+It counts as removed only when the error says it does not exist and a second
+check agrees. Losing or replacing a scan root during the walk still makes the
+scan incomplete.
+
+The `discovery` event's `vanished` field counts the removed paths. Its
+`failed_denied`, `failed_missing`, `failed_stale`, `failed_io`, and
+`failed_other` fields say what made a scan incomplete, without naming any path.
+
 ### Mounted directories
 
 Deleting a directory also deletes the contents of anything mounted inside it,

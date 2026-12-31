@@ -120,6 +120,36 @@ mappings:
     help: "Candidates discovery declined to offer for deletion."
     honor_labels: true
     labels: *labels
+  - match: "rust_cleanup.*.vanished"
+    name: "rust_cleanup_${1}_vanished_total"
+    help: "Paths removed while discovery walked them."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.failed_denied"
+    name: "rust_cleanup_${1}_failed_denied_total"
+    help: "Discovery inspections refused for lack of permission."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.failed_missing"
+    name: "rust_cleanup_${1}_failed_missing_total"
+    help: "Discovery inspections of a path that should exist and did not."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.failed_stale"
+    name: "rust_cleanup_${1}_failed_stale_total"
+    help: "Discovery inspections that met a stale file handle."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.failed_io"
+    name: "rust_cleanup_${1}_failed_io_total"
+    help: "Discovery inspections that met an input or output error."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.failed_other"
+    name: "rust_cleanup_${1}_failed_other_total"
+    help: "Discovery inspections that failed for any other reason."
+    honor_labels: true
+    labels: *labels
   - match: "rust_cleanup.*.roots"
     name: "rust_cleanup_${1}_roots_total"
     help: "Effective scan roots one operation walked."

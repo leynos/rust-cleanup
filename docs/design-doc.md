@@ -114,6 +114,12 @@ separates an untrusted discovery result from a known target that cannot be
 assigned a policy. Filesystems without discovered targets receive no capacity
 assessment.[^sweep]
 
+A path below a root that was removed while the walk ran does not make the scan
+incomplete, because it holds nothing to delete or protect. It must raise
+`FileNotFoundError` and still be absent on a fresh `lstat`; the root itself
+must still be the directory that was there when the walk began. A candidate
+judged and then found absent is dropped.
+
 ## 4. Configuration, roots, and discovery
 
 Configuration precedence is command-line retention options over TOML values

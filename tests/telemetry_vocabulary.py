@@ -24,6 +24,7 @@ COUNTER_FIELDS = frozenset(
     "duration_ms scanned protected eligible deleted failed holdings "
     "filesystems unknown_activity unidentified omitted roots retry_rounds "
     "uncertain_inspections retried_processes unsettled_processes "
+    "vanished failed_denied failed_missing failed_stale failed_io failed_other "
     "protected_active_build protected_changed protected_lease_held "
     "protected_lease_unknown protected_lease_custody_pending "
     "protected_path_replaced count".split()

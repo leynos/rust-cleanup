@@ -981,6 +981,11 @@ examines. Optional fallback evidence that cannot be inspected is declined as a
 can still carry such an omission; a caller that needs to know about one inspects
 `scan.omissions`.
 
+A path removed during the walk is neither: `vanished` counts it, and `complete`
+ignores it. Report a traversal or inspection `OSError` through
+`scan_errors.ScanErrors.record`, which decides between the two; do not catch
+`FileNotFoundError` and ignore it. `causes` holds one class per failure.
+
 Keep that distinction when adding discovery code:
 
 - Return the failure count, or a value that carries it, from any new query. Do
