@@ -218,7 +218,8 @@ task changes. `INV-decisions` below covers that method.
 - [x] (2026-12-31) Only `None` selects a default port (D18): the activity
   source in `25ef0a33`, all three ports through `run.chosen` in `7ed48253`,
   with the sweep module kept within its line limit in `cc2b19cb`.
-- [x] (2026-12-31) Two vacuous checks repaired after a review (D19).
+- [x] (2026-12-31) Two vacuous checks repaired after a review (D19), then a
+  third (D20).
 
 ## Surprises & discoveries
 
@@ -395,6 +396,15 @@ Conditions of the approval:
   never does. The production code needed no change. Date/Author: 2026-12-31,
   lead.
 
+- D20 (2026-12-31). The next review found that `INV-decisions` checked only the
+  filesystem records it was given, so a planner that returned none in both dry
+  runs passed. The records must now be exactly the filesystems drawn, and each
+  must count every target drawn on it. Planted faults, each rejected: no
+  groups; only the first group; only the first target of each group. The count
+  of entry kinds is 13, not 14 as first recorded: the empty tree is a named
+  example, and a superuser draws 12, because no directory is unreadable to one.
+  Date/Author: 2026-12-31, lead.
+
 ## Surprises after `EP-M2`
 
 - (2026-12-26) One full `make test` run failed: a workload-baseline test hit the
@@ -409,27 +419,33 @@ now used (D18). The evidence is that a differential property against the frozen
 walk, a listing count, and dry runs held against drawn ages all agree. A
 collector is offered every entry, and nothing collects yet.
 
-One `make baseline` on each side (three repeats each), in separate worktrees,
-base `0152338` then head `22d6419`, on one machine under other work. Later
-commits up to 2026-12-28 left the measured code alone. Those of 2026-12-31
-changed `sweep.py` and `run.py` (D18): how a port is chosen, once for each
-sweep, not the walk. Neither the baseline nor the earlier planted faults were
-repeated after them, and the figures below are not claimed for the final head.
+One `make baseline` on each side (three repeats each), in separate worktrees on
+one machine under other work, on 2026-12-31. The base is `e0ff0d1`, whose tree
+is that of main at `8e21d97`; the head is `0115aa0`, whose production code is
+that of the finished branch. The sides ran twenty minutes apart: a first
+attempt at the head recorded nothing, because the tool refuses uncommitted
+changes.
 
-| Figure (median of three)      | Base       | Head       |
-| ----------------------------- | ---------- | ---------- |
-| `planning_scans`, every run   | 1001       | 1001       |
-| `process_scans`, every run    | 101        | 101        |
-| Peak resident memory, KiB     | 35560      | 35560      |
-| Total seconds                 | 32         | 12         |
-| Total seconds, each run       | 43, 11, 32 | 26, 8, 12  |
-| Seconds to first removal      | 3.3        | 0.7        |
-| Load average, start to finish | 5.9 to 4.6 | 4.6 to 5.8 |
+| Figure (median of three)      | Base          | Head          |
+| ----------------------------- | ------------- | ------------- |
+| `planning_scans`, every run   | 1001          | 1001          |
+| `process_scans`, every run    | 101           | 101           |
+| Peak resident memory, KiB     | 34048         | 34304         |
+| Total seconds                 | 16            | 17            |
+| Total seconds, each run       | 10, 35, 16    | 17, 23, 10    |
+| Seconds to first removal      | 0.9           | 1.4           |
+| First removal, each run       | 0.9, 1.0, 0.9 | 1.4, 8.8, 0.7 |
+| Load average, start to finish | 19.9 to 16.6  | 22.4 to 15.5  |
 
-The times vary fourfold between repeats of one revision, so the lower ones at
-the head are not a finding. The claim rests on the equal counts, which do not
-depend on load, and on memory. No tolerance is met. An earlier pair, `fefbda5`
-and `c2226f8`, gave the same counts and similar memory under a load above 20.
+The times vary up to twelvefold between repeats of one revision, so no
+difference in them is a finding. The claim rests on the equal counts, which do
+not depend on load, and on memory, which is within 1%. No tolerance is met. Two
+earlier pairs, `0152338` with `22d6419` and `fefbda5` with `c2226f8`, gave the
+same counts, and equal or similar memory.
+
+The faults planted before 2026-12-31 were not repeated after that day's changes
+to `sweep.py` and `run.py` (D18), which concern how a port is chosen, once for
+each sweep, and not the walk.
 
 The real-Cargo witnesses passed in CI on `22d6419` for every pinned
 toolchain.[^1]
@@ -616,7 +632,7 @@ These are exercised by pytest; no BDD runner is added.
   follow links to files; count the marker; count directory times; enter holding
   directories; treat an error as empty. Each must be rejected. `event` labels
   are read by hand from `--hypothesis-show-statistics`, and nothing enforces
-  them; the named examples are what guarantee each class. All 14 kinds were
+  them; the named examples are what guarantee each class. All 13 kinds were
   drawn in the run of 2026-12-31. Residual gap: a change made between the
   `lstat` and the `stat` of a link.
 - `INV-listings`. Planning lists each directory of each accepted target once
