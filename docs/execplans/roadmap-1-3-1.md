@@ -82,9 +82,9 @@ allowance, to 1,115, for process controls and the shared script launcher
 brought forward from 1.3.2. Other limits stand.
 
 Count against the stack boundary with
-`git diff --numstat c97a21e5...HEAD -- . ':(exclude)docs/execplans/'`, where
-`c97a21e5` is the commit of main the branch now sits on (records dated before
-2026-12-31 counted from `8710b3cb`). Net lines are additions minus deletions.
+`git diff --numstat d7dfb257...HEAD -- . ':(exclude)docs/execplans/'`, where
+`d7dfb257` is the commit of main the branch now sits on. Earlier records name
+the boundary they were counted from. Net lines are additions minus deletions.
 `uv.lock` is generated and is checked by package name instead.
 
 - Files: more than 28, not counting `uv.lock`, stop and escalate (raised from
@@ -191,6 +191,10 @@ under review, so the runner and its tests carry about 30% contingency.
   `check-fmt`, `lint`, `typecheck`, `markdownlint`, `nixie`, `audit` and `test`
   all pass, the tests on four workers (`PYTEST_XDIST_WORKERS=4`): 2,105 passed,
   513 skipped.
+- [x] (2026-12-31) Repaired one escape from the verdict contract: a report
+  line with a NUL in its path, or a line number too long for Python to read,
+  ended the runner with a traceback. Both now end in `NOT VERIFIED` and status
+  2; the tests failed first.
 - [x] (2026-12-31) Rebased onto main and listed its new generated property in
   the inventory; with two more from a later rebase it covers 67. Separated the
   runner's dependencies and rendering (D24); the hang tests run on a fake clock.

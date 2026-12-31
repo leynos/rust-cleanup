@@ -263,6 +263,32 @@ def test_one_report_from_the_harness_itself_is_believed(
         )
 
 
+@pytest.mark.parametrize("place", ["\0:1", f":{'9' * 5000}"], ids=["path", "line"])
+def test_a_report_that_names_no_possible_place_is_not_verified(
+    trio: contracts.Harness, cmd_mox: CmdMox, place: str
+) -> None:
+    """A NUL, or a number Python refuses to read, ends in a verdict."""
+
+    def answer(invocation: Invocation) -> tuple[str, str, int]:
+        """List the targets, then name an impossible place for each.
+
+        Returns
+        -------
+        tuple[str, str, int]
+            Standard output, standard error, and the status.
+        """
+        if "--list_targets" in invocation.args:
+            return trio_listing(), "", 0
+        return f"{trio.path}{place}: {CONFIRMED}\n", "", 0
+
+    cmd_mox.stub("crosshair").runs(answer)
+    cmd_mox.replay()
+
+    outcome = runner.verify((trio,), runner.Limits(), launch=stubbed_launch())
+
+    assert outcome.status == report_reader.UNVERIFIED, outcome.lines
+
+
 def test_a_report_through_a_link_is_the_same_file(
     trio: contracts.Harness,
 ) -> None:

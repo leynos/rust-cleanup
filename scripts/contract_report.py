@@ -73,18 +73,26 @@ def _read_line(path: Path, line: str) -> tuple[int, Verdict]:
     Raises
     ------
     UnverifiedError
-        If the line has no known meaning, or is about another file.
+        If the line has no known meaning, is about another file, or names a
+        path or line number that cannot exist.
     """
-    match = _REPORT.match(line)
-    # A line number is only evidence about the file it was read from.
-    if match is not None and Path(match["path"]).resolve() == path.resolve():
-        verdict = _SAID.get((match["kind"], match["said"]))
-        if match["kind"] == "error" and match["said"].startswith("false when calling"):
-            verdict = Verdict.REFUTED
-        if verdict is not None:
-            return int(match["line"]), verdict
     message = f"unrecognized output: {line}"
-    raise UnverifiedError(message)
+    match = _REPORT.match(line)
+    if match is None:
+        raise UnverifiedError(message)
+    try:
+        # A line number is only evidence about the file it was read from.
+        is_about_harness = Path(match["path"]).resolve() == path.resolve()
+        number = int(match["line"])
+    except (OSError, ValueError) as fault:
+        # A NUL in the path or thousands of digits cannot name a real line.
+        raise UnverifiedError(message) from fault
+    verdict = _SAID.get((match["kind"], match["said"]))
+    if match["kind"] == "error" and match["said"].startswith("false when calling"):
+        verdict = Verdict.REFUTED
+    if verdict is None or not is_about_harness:
+        raise UnverifiedError(message)
+    return number, verdict
 
 
 def _reported_claims(
