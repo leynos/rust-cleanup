@@ -14,6 +14,7 @@ import pytest
 
 from rust_cleanup import cli, holding
 from rust_cleanup.discovery import scan_target_dirs
+from rust_cleanup.sweep_discovery import scan_roots
 from tests.conftest import make_target, recorded_lines
 
 if typ.TYPE_CHECKING:
@@ -228,6 +229,40 @@ def test_an_error_other_than_not_found_is_a_failure_even_on_a_gone_path(
     scan = scan_target_dirs(root)
 
     assert (scan.vanished, scan.causes) == (0, {"stale": 1}), "it must be a failure"
+
+
+def test_failures_of_one_class_are_counted_across_directories_and_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Three refused listings, two of them in one root, count as three."""
+    roots = (tmp_path / "one", tmp_path / "two")
+    refused = {roots[0] / "a", roots[0] / "b", roots[1] / "c"}
+    for directory in refused:
+        directory.mkdir(parents=True)
+    real: cabc.Callable[..., object] = os.scandir
+
+    def denying(path: str) -> object:
+        """Refuse to list the chosen directories.
+
+        Returns
+        -------
+        object
+            The real listing of any other directory.
+
+        Raises
+        ------
+        PermissionError
+            For a chosen directory.
+        """
+        if Path(path) in refused:
+            raise PermissionError(13, "denied", path)
+        return real(path)
+
+    monkeypatch.setattr(os, "scandir", denying)
+
+    scan = scan_roots(roots)
+
+    assert (scan.failures, scan.causes) == (3, {"denied": 3}), "each must count"
 
 
 @pytest.mark.parametrize("vanishing", [True, False], ids=["vanished", "unreadable"])
