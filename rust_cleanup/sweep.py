@@ -125,7 +125,9 @@ class _CleanupSweep:
         self.usage_getter = run.usage_getter or usage_percent
         self.identity_getter = run.identity_getter or filesystem_identity
         self.activity_getter: ActivityGetter = (
-            run.activity_getter or discovery.newest_mtime
+            run.activity_getter
+            if run.activity_getter is not None
+            else discovery.newest_mtime
         )
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory

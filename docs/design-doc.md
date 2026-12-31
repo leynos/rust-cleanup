@@ -923,9 +923,9 @@ As of roadmap 2.1.1, planning takes each accepted target's activity from such
 an inventory, which lists every directory once and can hand each entry to a
 collector. No collector is supplied yet, so no profiles, groups, or member
 records are collected. The collector is not offered a holding directory or
-anything in it, and it costs one extra `lstat` per file. It is told when
-something could not be read, so that a partial set of entries is never taken
-for a complete one.
+anything in it, and it costs one extra `lstat` for each file, and one for the
+target and each directory in it. It is told when something could not be read,
+so that a partial set of entries is never taken for a complete one.
 
 "One ordinary planning traversal" per target does not cover admission. A target
 admitted through the partial-output fallback is also surveyed, and listed

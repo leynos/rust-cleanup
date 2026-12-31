@@ -219,14 +219,14 @@ def test_a_collecting_walk_opens_only_holding_markers(
     ], opened
 
 
-def test_a_falsey_source_is_ignored_by_planning_and_deletion_alike(
+def test_a_falsey_source_is_still_the_source(
     tmp_path: Path,
 ) -> None:
-    """Both passes choose the activity source by truth, or they disagree."""
+    """Only ``None`` selects the default, as ``CleanupRun`` documents."""
     asked: list[Path] = []
 
     class Falsey:
-        """A source that says it is not there."""
+        """A source that reads as false."""
 
         def __bool__(self) -> bool:
             """Read as absent.
@@ -254,8 +254,8 @@ def test_a_falsey_source_is_ignored_by_planning_and_deletion_alike(
         tmp_path / "root", tmp_path, activity_getter=Falsey(), now=10**7
     )
 
-    assert not asked, "neither pass asks it"
-    assert not target.exists(), f"stale by its own files, so removed: {outcome}"
+    assert asked == [target], "planning asked the adapter"
+    assert target.exists(), f"new by the adapter, so kept: {outcome}"
 
 
 def test_a_source_whose_truth_changes_serves_both_passes(tmp_path: Path) -> None:

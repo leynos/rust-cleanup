@@ -321,7 +321,8 @@ Conditions of the approval:
   calls: `Path.stat` for each file. The plan had it read `lstat` first and
   follow only links, but an existing test injects a failure into `Path.stat`,
   and leaving the calls alone is the stronger equivalence. A collector costs
-  one extra `lstat` per file, which 2.1.2 may remove.
+  one extra `lstat` for each file, and one for the target and each directory in
+  it, which 2.1.2 may remove.
 - D9 (2026-12-26). The collector takes `os.stat_result | None`. `None` reports
   that something at that path could not be read; the entries are the complete
   set only if no such call is made (C2). It covers the case activity cannot
@@ -371,6 +372,12 @@ Conditions of the approval:
   counting at the first `filesystem_decision` start. Both targets share one
   synthetic filesystem, so this start follows their entire plan and precedes
   any reclamation.
+- D18 (2026-12-31). Only `None` selects the default activity source, as
+  `CleanupRun` documents. The selection by truth came from the layer below; a
+  review found that it discarded a falsey source. The command injects none, so
+  its decisions do not change. Review work takes the test code to 1,229 lines
+  and the files to 22 (the documentation contents), past 1,220 and 21 by less
+  than a fifth. Date/Author: 2026-12-31, implementer.
 
 ## Surprises after `EP-M2`
 
@@ -608,9 +615,9 @@ These are exercised by pytest; no BDD runner is added.
   walk's time of the wrong target, or drops unknown.
 - `INV-adapter`. With an injected `activity_getter`, planning calls it once per
   target, lists nothing in the target, and supplies no groups. The source is
-  chosen once for both passes, so a falsey one is ignored by both and one whose
-  truth changes serves both. Method: examples, sweeps with such sources, and
-  the listing count.
+  chosen once for both passes, and only `None` selects the default (D18), so a
+  falsey source, or one whose truth changes, serves both. Method: examples,
+  sweeps with such sources, and the listing count.
 - `INV-revalidate`. An unchanged old target is deleted, with production defaults
   for both reads. Method: one real sweep over a temporary target. Planted
   fault: the planning value is rounded.
