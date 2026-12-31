@@ -93,6 +93,11 @@ def _hold_to_the_ages(
 ) -> None:
     """Require each filesystem's plan to be the one the drawn ages give."""
     device = root.stat().st_dev
+    drawn = {synthetic_identity(root / f"mount{owner}", device) for owner, _ in targets}
+    planned = [item.identity for item in outcome.filesystems]
+    # Without this, a filesystem missing from both dry runs would go unchecked.
+    assert len(planned) == len(drawn), targets
+    assert set(planned) == drawn, targets
     for item in outcome.filesystems:
         here = [
             (age, root / str(number) / "target")
@@ -104,6 +109,7 @@ def _hold_to_the_ages(
             for age, path in here
             if age is not None and age > item.cutoff_seconds
         ]
+        assert item.scanned == len(here), targets
         assert item.eligible == len(stale), targets
         assert item.unknown_activity == sum(age is None for age, _ in here), targets
         oldest = [path for _age, path in sorted(stale)]

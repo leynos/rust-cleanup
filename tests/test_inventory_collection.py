@@ -173,7 +173,11 @@ def test_an_injected_source_is_asked_and_nothing_is_walked(
 def test_a_collecting_walk_opens_only_holding_markers(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """No build output is read, so none has its access time renewed."""
+    """No path of the build output is opened, so no such read renews its access time.
+
+    An output hard-linked to a holding marker shares its inode, so reading the
+    marker may still renew that one.
+    """
     target = tmp_path / "target"
     held = target / ".rust-cleanup-removing-000000000000000a"
     half = target / ".rust-cleanup-removing-000000000000000b"
