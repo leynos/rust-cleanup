@@ -259,21 +259,31 @@ def test_a_skipped_target_fails_and_is_named(
     )
 
 
+@pytest.mark.parametrize(
+    "case",
+    [(NOT_CONFIRMED, report_reader.VERIFIED), (REFUTED, report_reader.REFUTED)],
+    ids=["unconfirmed", "refuted"],
+)
 def test_an_optional_claim_may_stay_unconfirmed_but_not_be_refuted(
-    cmd_mox: CmdMox, harness: contracts.Harness
+    cmd_mox: CmdMox, harness: contracts.Harness, case: tuple[str, int]
 ) -> None:
-    """A claim not required is printed as unverified, never as confirmed."""
+    """A claim not required is never printed as confirmed, nor excused if false."""
+    message, status = case
     held = contracts.Target(
         "held", (contracts.Expect.CONFIRMED, contracts.Expect.OPTIONAL)
     )
     optional = dataclasses.replace(harness, targets=(held, TARGETS[1]))
 
     outcome = _verify(
-        cmd_mox, optional, (1, _printed(harness.path, second=NOT_CONFIRMED), "")
+        cmd_mox, optional, (1, _printed(harness.path, second=message), "")
     )
 
-    assert outcome.status == report_reader.VERIFIED, outcome.lines
-    assert any("not verified" in line for line in outcome.lines), outcome.lines
+    assert outcome.status == status, outcome.lines
+    assert any(f"line {SECOND} [not required]" in line for line in outcome.lines), (
+        outcome.lines
+    )
+    shown = f"confirmed: demo.held line {SECOND} [not required]"
+    assert shown not in outcome.lines, outcome.lines
 
 
 def test_an_unmet_precondition_is_read_at_its_own_line(
