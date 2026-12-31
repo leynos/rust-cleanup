@@ -20,7 +20,26 @@ _PLANNING_END = ("filesystem_decision", "start")
 
 
 def main(root: str, state: str, source: str) -> None:
-    """Sweep ``root`` and print how often each directory below it was listed."""
+    """Sweep ``root`` and print how often each directory below it was listed.
+
+    Parameters
+    ----------
+    root : str
+        Scan root to sweep, as a dry run.
+    state : str
+        Directory for the sweep's state file.
+    source : str
+        ``"default"`` to read activity with the production walk; any other
+        value, ``"constant"`` in the tests, answers for every target without
+        reading it.
+
+    Notes
+    -----
+    Standard output gets one JSON object: ``scanned``, the number of targets
+    accepted; ``listed``, listings during planning by path relative to
+    ``root``, with ``unplaced`` counting those whose path is unknown; and
+    ``planning_finished``, whether the end of planning was observed.
+    """
     listed: collections.Counter[str] = collections.Counter()
     sink = RecordingSink()
 
