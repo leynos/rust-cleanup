@@ -80,7 +80,7 @@ def test_a_root_removed_during_the_walk_makes_the_scan_incomplete(
     scan = scan_target_dirs(root)
 
     assert not scan.complete, "losing the root must make the scan incomplete"
-    assert scan.causes == ("missing",), "the loss must be one missing-path failure"
+    assert scan.causes == {"missing": 1}, "the loss must be one missing-path failure"
 
 
 def test_a_root_replaced_during_the_walk_makes_the_scan_incomplete(
@@ -115,7 +115,7 @@ def test_a_root_that_never_existed_is_still_one_failure(tmp_path: Path) -> None:
     """Only a path below a root can vanish."""
     scan = scan_target_dirs(tmp_path / "absent")
 
-    assert (scan.failures, scan.vanished, scan.causes) == (1, 0, ("missing",)), (
+    assert (scan.failures, scan.vanished, scan.causes) == (1, 0, {"missing": 1}), (
         "a missing root must stay a failure"
     )
 
@@ -133,6 +133,28 @@ def test_a_candidate_removed_during_inspection_is_never_accepted(
         "a vanished candidate must be dropped"
     )
     assert scan.complete, "and must not make the scan incomplete"
+
+
+def test_nothing_inside_a_candidate_dropped_as_vanished_is_offered(
+    tmp_path: Path,
+) -> None:
+    """A path lost inside a candidate drops it and everything below it."""
+    root, _, target = _tree(tmp_path)
+    make_target(target, "nested", 1.0)
+
+    def losing(directory: Path) -> None:
+        """Report a path inside the candidate as gone.
+
+        Raises
+        ------
+        FileNotFoundError
+            Always.
+        """
+        raise FileNotFoundError(2, "gone", str(directory / "gone"))
+
+    scan = scan_target_dirs(root, mount_check=losing)
+
+    assert (scan.targets, scan.vanished) == ((), 1), "nothing inside may be offered"
 
 
 @pytest.mark.parametrize(
@@ -171,7 +193,7 @@ def test_every_other_error_is_a_failure_with_its_class(
 
     scan = scan_target_dirs(root)
 
-    assert (scan.failures, scan.vanished, scan.causes) == (1, 0, (cause,)), (
+    assert (scan.failures, scan.vanished, scan.causes) == (1, 0, {cause: 1}), (
         "an existing path must be a classed failure"
     )
 
@@ -205,7 +227,7 @@ def test_an_error_other_than_not_found_is_a_failure_even_on_a_gone_path(
 
     scan = scan_target_dirs(root)
 
-    assert (scan.vanished, scan.causes) == (0, ("stale",)), "it must be a failure"
+    assert (scan.vanished, scan.causes) == (0, {"stale": 1}), "it must be a failure"
 
 
 @pytest.mark.parametrize("vanishing", [True, False], ids=["vanished", "unreadable"])

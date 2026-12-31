@@ -158,13 +158,15 @@ package cache or installed Rust toolchains.
 
 ### Directories that vanish, and directories that cannot be read
 
-A directory that cannot be read may hold anything, so one permission, input or
-output, or stale file handle error makes the scan incomplete: the sweep deletes
-nothing, on any root, and exits 1. A directory that was removed while the walk
-ran holds nothing to delete or protect. It is dropped, and the sweep continues.
-It counts as removed only when the error says it does not exist and a second
-check agrees. Losing or replacing a scan root during the walk still makes the
-scan incomplete.
+A directory that the walk, or the inspection of a candidate, cannot read may
+hold anything, so one permission, input or output, or stale file handle error
+there makes the scan incomplete: the sweep deletes nothing, on any root, and
+exits 1. The fallback's own evidence is the exception: if that cannot be read,
+only its candidate is declined, as `fallback-unreadable`, and the sweep
+continues. A directory that was removed while the walk ran holds nothing to
+delete or protect. It is dropped, and the sweep continues. It counts as removed
+only when the error says it does not exist and a second check agrees. Losing or
+replacing a scan root during the walk still makes the scan incomplete.
 
 The `discovery` event's `vanished` field counts the removed paths. Its
 `failed_denied`, `failed_missing`, `failed_stale`, `failed_io`, and

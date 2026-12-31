@@ -29,28 +29,25 @@ CAUSE_COUNTERS = {
 SCAN_COUNTERS = frozenset({"vanished", *CAUSE_COUNTERS.values()})
 
 
-def cause_counts(causes: cabc.Iterable[str]) -> dict[str, int]:
+def cause_counts(causes: cabc.Mapping[str, int]) -> dict[str, int]:
     """Return the telemetry counters for the classes of a scan's failures.
 
     Parameters
     ----------
-    causes : collections.abc.Iterable[str]
-        One class for each failure.
+    causes : collections.abc.Mapping[str, int]
+        Failures counted by class.
 
     Returns
     -------
     dict[str, int]
-        The count under each counter's name, for the classes that occurred.
+        The same counts under each counter's name.
 
     Examples
     --------
-    >>> cause_counts(("denied", "denied"))
+    >>> cause_counts({"denied": 2})
     {'failed_denied': 2}
     """
-    return {
-        CAUSE_COUNTERS[cause]: count
-        for cause, count in collections.Counter(causes).items()
-    }
+    return {CAUSE_COUNTERS[cause]: count for cause, count in causes.items()}
 
 
 def _is_absent(path: Path) -> bool:
@@ -99,20 +96,22 @@ class ScanErrors:
         Root being walked. It is never counted as vanished.
     vanished : int
         Paths below the root that were gone when inspected.
-    causes : list[str]
-        One class for each inspection failure, without the path.
+    causes : collections.Counter[str]
+        Inspection failures counted by class, without their paths.
 
     Examples
     --------
     >>> errors = ScanErrors(Path("/nonexistent"))
     >>> errors.record(PermissionError(13, "denied"))
-    >>> errors.causes
-    ['denied']
+    >>> dict(errors.causes)
+    {'denied': 1}
     """
 
     root: Path
     vanished: int = 0
-    causes: list[str] = dataclasses.field(default_factory=list)
+    causes: collections.Counter[str] = dataclasses.field(
+        default_factory=collections.Counter
+    )
     _listed: tuple[int, int] | None = dataclasses.field(init=False)
 
     def __post_init__(self) -> None:
@@ -152,14 +151,15 @@ class ScanErrors:
         missing = isinstance(error, FileNotFoundError) and error.filename
         if missing and self.gone(Path(str(missing))):
             return
-        self.causes.append(_CAUSES.get(error.errno or 0, OTHER_CAUSE))
+        self.causes[_CAUSES.get(error.errno or 0, OTHER_CAUSE)] += 1
 
     def unclassed(self, count: int) -> None:
         """Count failures whose error was not kept."""
-        self.causes.extend([OTHER_CAUSE] * count)
+        if count:
+            self.causes[OTHER_CAUSE] += count
 
     def close(self) -> None:
         """Fail the walk if its root was removed or replaced meanwhile."""
         lost = self._listed is not None and _identity(self.root) != self._listed
         if lost and not self.causes:
-            self.causes.append(_CAUSES[errno.ENOENT])
+            self.causes[_CAUSES[errno.ENOENT]] += 1

@@ -28,6 +28,7 @@ its discovery telemetry event, and abandons the run when the scan is
 incomplete.
 """
 
+import collections
 import dataclasses
 import typing as typ
 
@@ -99,8 +100,8 @@ class DiscoveryScan:
     vanished : int
         Paths below the root that were removed while the scan ran. They hold
         nothing to delete or protect, so they do not make the scan incomplete.
-    causes : tuple[str, ...]
-        One class for each failure, such as ``denied``, without the path.
+    causes : collections.Counter[str]
+        The failures counted by class, such as ``denied``, without paths.
     """
 
     targets: tuple[Path, ...]
@@ -109,7 +110,9 @@ class DiscoveryScan:
     base_accepted: frozenset[Path] = frozenset()
     leftovers: tuple[Path, ...] = ()
     vanished: int = 0
-    causes: tuple[str, ...] = ()
+    causes: collections.Counter[str] = dataclasses.field(
+        default_factory=collections.Counter
+    )
 
     @property
     def complete(self) -> bool:
@@ -197,6 +200,61 @@ def decline_reason(
     return apply_fallback(directory, base, fallback_check)
 
 
+@dataclasses.dataclass(slots=True)
+class _Found:
+    """What the walk of one root has gathered so far."""
+
+    targets: list[Path] = dataclasses.field(default_factory=list)
+    omissions: list[Omission] = dataclasses.field(default_factory=list)
+    base_accepted: set[Path] = dataclasses.field(default_factory=set)
+    leftovers: list[Path] = dataclasses.field(default_factory=list)
+
+    def add(self, here: Path, verdict: tuple[str | None, bool, bool]) -> bool:
+        """File one judged candidate as a target or as an omission.
+
+        Returns
+        -------
+        bool
+            Whether it is build output, which the walk does not descend into.
+        """
+        reason, by_base, is_output = verdict
+        if reason is None:
+            self.targets.append(here)
+            self.base_accepted.update((here,) if by_base else ())
+        else:
+            self.omissions.append(Omission(here, reason))
+        return is_output
+
+
+def _judge_present(
+    here: Path,
+    contents: tuple[list[str], list[str]],
+    checks: tuple[FallbackChecker | None, MountCheck],
+    errors: ScanErrors,
+) -> tuple[str | None, bool, bool] | None:
+    """Judge a candidate, dropping it if it, or a path inside it, has gone.
+
+    A dropped candidate is not descended into: nothing inside something that
+    could not be judged is offered on its own.
+
+    Returns
+    -------
+    tuple[str | None, bool, bool] | None
+        What :func:`rust_cleanup.candidates.judge` answered, or ``None`` when
+        the failure or the loss has been recorded instead.
+    """
+    try:
+        verdict = judge(here, contents, checks)
+    except OSError as error:
+        errors.record(error)
+    else:
+        # A judgement about a directory that has since gone is void.
+        if not errors.gone(here):
+            return verdict
+    contents[0].clear()
+    return None
+
+
 def scan_target_dirs(
     root_path: Path,
     fallback_check: FallbackChecker | None = None,
@@ -244,45 +302,28 @@ def scan_target_dirs(
         ``scan.omissions`` for that reason.
         Only a complete scan's target list may drive deletion.
     """
-    targets: list[Path] = []
-    omissions: list[Omission] = []
-    base_accepted: set[Path] = set()
-    leftovers: list[Path] = []
+    found = _Found()
     errors = ScanErrors(root_path)
 
     for here, dirs, files in walk_outside_holdings(
-        root_path, errors.record, leftovers.append
+        root_path, errors.record, found.leftovers.append
     ):
         if here != root_path and is_candidate(here.name, files):
-            try:
-                reason, by_base, is_output = judge(
-                    here, (dirs, files), (fallback_check, mount_check)
-                )
-            except OSError as error:
-                errors.record(error)
-            else:
-                # A judgement about a directory that has since gone is void.
-                if errors.gone(here):
-                    dirs.clear()
-                    continue
-                if reason is None:
-                    targets.append(here)
-                    base_accepted.update((here,) if by_base else ())
-                else:
-                    omissions.append(Omission(here, reason))
-                if is_output:
-                    dirs.clear()
+            checks = (fallback_check, mount_check)
+            verdict = _judge_present(here, (dirs, files), checks, errors)
+            if verdict is not None and found.add(here, verdict):
+                dirs.clear()
         linked, linked_failures = linked_candidates(here, dirs)
-        omissions.extend(linked)
+        found.omissions.extend(linked)
         errors.unclassed(linked_failures)
         dirs[:] = [dirname for dirname in dirs if not should_skip_dir(dirname)]
     errors.close()
     return DiscoveryScan(
-        tuple(targets),
-        len(errors.causes),
-        tuple(omissions),
-        frozenset(base_accepted),
-        tuple(leftovers),
+        tuple(found.targets),
+        errors.causes.total(),
+        tuple(found.omissions),
+        frozenset(found.base_accepted),
+        tuple(found.leftovers),
         errors.vanished,
-        tuple(errors.causes),
+        errors.causes,
     )
