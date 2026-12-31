@@ -10,6 +10,8 @@ engineering references.
 
 - [Repository layout](repository-layout.md) describes the cleanup modules and
   test assets.
+- [Verification inventory](verification-inventory.md) maps each generated
+  property to what it asserts and leaves uncovered.
 - [User guide](users-guide.md) covers installation, scan roots, retention,
   diagnostics, and scheduled operation.
 - [Example configuration](../examples/config.toml) provides the default roots

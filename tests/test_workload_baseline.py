@@ -21,6 +21,7 @@ import workload_baseline as baseline
 from cuprum import Program, ProgramCatalogue, ProjectSettings, sh
 
 from rust_cleanup.config_loading import default_config_path, load_config
+from scripts import process_run
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -330,7 +331,7 @@ def test_an_outer_cancellation_is_not_hidden(tmp_path: Path) -> None:
     async def interrupted() -> None:
         """Cancel the waiter once the child has started."""
         running = _holding_a_pipe(noted, "exec sleep 20").run()
-        waiter = asyncio.ensure_future(checked_run._within(running, None))
+        waiter = asyncio.ensure_future(process_run._within(running, None))
         for _ in range(200):
             if noted.exists():
                 break

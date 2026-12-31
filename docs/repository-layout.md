@@ -60,8 +60,14 @@ runs.
   `statsd_transport.py` resolves the endpoint and sends the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
-existing repository automation tests. The workload baseline is
-`tests/workload_baseline.py`, with `tests/baseline_admission.py` (which tree
+existing repository automation tests. `tests/contracts/` holds the symbolic
+contracts that `scripts/verify_contracts.py` searches with CrossHair; pytest
+does not collect them. In `scripts/`, `contract_source.py` checks harness
+declarations, `crosshair_process.py` runs the external tool and
+`contract_report.py` judges its output. These modules serve the verification
+runner only. `process_run.py` runs one command under a deadline, for that
+runner and for the test harness's `tests/checked_run.py`. The workload baseline
+is `tests/workload_baseline.py`, with `tests/baseline_admission.py` (which tree
 its child may sweep), `tests/baseline_record.py` (the record and the commit it
 names), and `tests/baseline_share.py` (the run-unit share of a target);
 `tests/test_baseline_record.py` and `tests/test_atime_observe.py` check the

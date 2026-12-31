@@ -1,129 +1,25 @@
-"""Run one catalogued command for a test helper, and fail when it fails.
+"""Run one catalogued command and require it to succeed, for tests.
 
-cuprum 0.1.0 neither raises for a non-zero exit nor takes a deadline, so both
-are here.
+The deadline is ``scripts/process_run.py``'s; this adds the failure for a
+non-zero exit. The workload baseline, the mount images and the upstream corpus
+tests use ``run_checked``.
 """
 
-import asyncio
-import contextlib
-import signal
-import threading
+import sys
 import typing as typ
+from pathlib import Path
+
+# ``make baseline`` runs a script from tests/ as a file, which puts that
+# directory on the path and not the repository root.
+if not __package__:
+    sys.path.append(str(Path(__file__).resolve().parents[1]))
+
+from scripts.process_run import ALLOWANCE, run_within
 
 if typ.TYPE_CHECKING:
-    import collections.abc as cabc
+    from cuprum import ExecutionContext, SafeCmd
 
-    from cuprum import CommandResult, ExecutionContext, SafeCmd
-
-# Longer than cuprum takes to terminate, and then kill, a cancelled child.
-_LET_GO_AFTER = 2.0
-# What the two cancellations may take beyond a deadline.
-ALLOWANCE = 2 * _LET_GO_AFTER
-
-
-async def _within(
-    running: cabc.Coroutine[typ.Any, typ.Any, CommandResult], limit: float | None
-) -> CommandResult:
-    """Await a command's run, and stop waiting for it past ``limit`` seconds.
-
-    A cancelled cuprum 0.1.0 run reads both pipes to their end, which a
-    descendant can put off without limit; a second cancellation stops that.
-
-    Returns
-    -------
-    CommandResult
-        How the command ended.
-
-    Raises
-    ------
-    TimeoutError
-        If it was still running or being read at the deadline.
-    """
-    task = asyncio.ensure_future(running)
-    try:
-        done, _ = await asyncio.wait({task}, timeout=limit)
-        if done:
-            return task.result()
-        raise TimeoutError
-    finally:
-        # Past the deadline, or cancelled from outside, which ``wait`` does not
-        # pass on. Either way the exception in flight goes on once this ends.
-        if not task.done():
-            await _stop(task)
-
-
-async def _stop(task: asyncio.Task[CommandResult]) -> None:
-    """Cancel a command's run, again if it is still reading, then give it up."""
-    for _ in range(2):
-        task.cancel()
-        done, _ = await asyncio.wait({task}, timeout=_LET_GO_AFTER)
-        if done:
-            return
-
-
-@contextlib.contextmanager
-def _interrupt_cancels(
-    loop: asyncio.AbstractEventLoop, main: asyncio.Task[CommandResult]
-) -> cabc.Generator[None]:
-    """Make an interrupt cancel ``main`` while ``loop`` runs it.
-
-    A ``KeyboardInterrupt`` raised wherever the loop happens to be can land
-    inside the spawning of a child, which nothing would then end. A handler
-    other than Python's own, and a thread other than the main one, are left be.
-
-    Yields
-    ------
-    None
-        While the handler is in place.
-
-    Raises
-    ------
-    KeyboardInterrupt
-        Once the run an interrupt cancelled has ended.
-    asyncio.CancelledError
-        If the run was cancelled otherwise.
-    """
-    ours = (
-        signal.getsignal(signal.SIGINT) is signal.default_int_handler
-        and threading.current_thread() is threading.main_thread()
-    )
-    if ours:
-        loop.add_signal_handler(signal.SIGINT, main.cancel)
-    try:
-        yield
-    except asyncio.CancelledError:
-        if main.cancelling():  # which only the interrupt has asked for
-            raise KeyboardInterrupt from None
-        raise
-    finally:
-        if ours:
-            loop.remove_signal_handler(signal.SIGINT)  # restores Python's own
-
-
-def _run_loop(
-    waiting: cabc.Coroutine[typ.Any, typ.Any, CommandResult],
-) -> CommandResult:
-    """Run ``waiting`` in a loop of its own, which closes without waiting.
-
-    ``asyncio.run`` awaits whatever is left as it closes.
-
-    Returns
-    -------
-    CommandResult
-        What ``waiting`` gave.
-    """
-    loop = asyncio.new_event_loop()
-    main = loop.create_task(waiting)
-    try:
-        with _interrupt_cancels(loop, main):
-            try:
-                return loop.run_until_complete(main)
-            finally:
-                if not main.done():  # something else broke out of the loop
-                    main.cancel()
-                    loop.run_until_complete(asyncio.wait({main}, timeout=ALLOWANCE))
-    finally:
-        loop.close()
+__all__ = ["ALLOWANCE", "run_checked"]
 
 
 def run_checked(
@@ -135,11 +31,10 @@ def run_checked(
 ) -> str:
     """Run ``command`` and give its standard output.
 
-    Output is captured, or with ``echo`` streamed to this process instead. Past
-    ``timeout`` the child is terminated, then killed, and the call returns even
-    if a descendant, not signalled, still holds its output: within ``timeout``
-    plus :data:`ALLOWANCE` (4) seconds, scheduling apart. A run still
-    unfinished then is left behind.
+    Output is captured, or with ``echo`` streamed to this process instead. The
+    deadline is :func:`scripts.process_run.run_within`'s: a run past
+    ``timeout`` raises ``TimeoutError`` within ``timeout`` plus
+    :data:`ALLOWANCE` seconds, scheduling apart.
 
     Returns
     -------
@@ -151,8 +46,7 @@ def run_checked(
     RuntimeError
         If the command exits with another status than zero.
     """
-    running = command.run(capture=not echo, echo=echo, context=context)
-    result = _run_loop(_within(running, timeout))
+    result = run_within(command, timeout=timeout, context=context, echo=echo)
     if not result.ok:
         said = f"{result.stdout or ''}{result.stderr or ''}"
         msg = f"{command.argv_with_program}: exit {result.exit_code}\n{said}"
