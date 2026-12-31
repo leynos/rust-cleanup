@@ -19,18 +19,15 @@ verified.
 Exit status: 0 when every required claim is confirmed and every control is
 rejected, 1 for a counterexample, 2 for anything unverified or broken.
 
-The claims are in ``tests/contracts/`` and ``MANIFEST`` lists them;
+The claims are in ``tests/contracts/`` and :mod:`scripts.contract_manifest`
+lists them; :mod:`scripts.contract_search` searches a harness,
 :mod:`scripts.contract_report` judges what CrossHair prints, and
-:mod:`scripts.crosshair_process` runs it under a deadline. ``make verify-contracts``
-and the "Verify contracts" workflow run this script.
+:mod:`scripts.crosshair_process` runs it under a deadline.
+``make verify-contracts`` and the "Verify contracts" workflow run this script.
 """
 
-import dataclasses
-import functools
 import os
 import sys
-import tempfile
-from importlib import metadata
 from pathlib import Path
 
 import cyclopts
@@ -40,197 +37,27 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from scripts import crosshair_process
+from scripts.contract_manifest import HARNESSES, MANIFEST, ROOT
 from scripts.contract_report import (
     REFUTED,
     UNVERIFIED,
     VERIFIED,
-    Verdict,
     judge,
-    read_report,
     render,
+    versions,
 )
-from scripts.contract_source import (
-    Expect,
-    Harness,
-    ParsedHarness,
-    Target,
-    UnverifiedError,
-    check_targets,
-    read_harness,
+from scripts.contract_search import (
+    PER_CONDITION,
+    PER_PATH,
+    Limits,
+    Outcome,
+    search_harness,
 )
+from scripts.contract_source import Harness, UnverifiedError, read_harness
 
-ROOT = Path(__file__).resolve().parents[1]
-HARNESSES = ROOT / "tests" / "contracts"
-# CPU seconds, so a slower machine explores as much as a faster one in the end.
-PER_CONDITION = 60
-# Z3's limit on each query is wall-clock, unlike CrossHair's other budgets, and
-# is half of this value. The default, the square root of PER_CONDITION, gives a
-# query under four seconds, which a loaded machine can spend. A margin, not a
-# cure: a query can still run out of time and leave its claim unconfirmed.
-PER_PATH = 30
-_BUDGET = f"--per_condition_timeout={PER_CONDITION}"
+__all__ = ["HARNESSES", "MANIFEST", "ROOT", "Limits", "Outcome", "app", "verify"]
+
 _LAST = {VERIFIED: "verified", REFUTED: "REFUTED", UNVERIFIED: "NOT VERIFIED"}
-# Set for every search, beside the caller's variables that a launch passes on.
-FIXED = {"LANG": "C.UTF-8", "PYTHONHASHSEED": "0"}
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Limits:
-    """Wall-clock seconds, for a solver that never returns spends no CPU budget."""
-
-    module: float = 600.0
-    run: float = 1500.0
-
-
-@dataclasses.dataclass(frozen=True, slots=True)
-class Outcome:
-    """The status of a run and the lines that explain it."""
-
-    status: int
-    lines: tuple[str, ...]
-
-
-_ONE, _TWO, _THREE = ((Expect.CONFIRMED,) * count for count in (1, 2, 3))
-MANIFEST = (
-    Harness(
-        HARNESSES / "control_contracts.py",
-        (
-            Target("narrow_counterexample", (Expect.REFUTED,)),
-            Target("unsatisfiable_precondition", (Expect.UNMET,)),
-        ),
-    ),
-    Harness(
-        HARNESSES / "pressure_contracts.py",
-        (
-            Target("initial_is_critical_at_watermark", _ONE),
-            Target("initial_is_not_critical_between", _ONE),
-            Target("initial_is_normal_below", _ONE),
-            Target("initial_is_not_normal_at_watermark", _ONE),
-            Target("entry_from_normal", _ONE),
-            Target("entry_from_pressure", _ONE),
-            Target("critical_is_held", _ONE),
-            Target("below_both_from_normal", _ONE),
-            Target("between_entries_from_normal", _ONE),
-            Target("below_entry_from_pressure", _ONE),
-            Target("critical_is_dropped", _ONE),
-            Target("normal_again_from_pressure", _ONE),
-            Target("below_exit_from_critical", _ONE),
-            Target("from_exit_up_from_critical", _ONE),
-            Target("cutoff_follows_mode", _ONE),
-            Target("watermark_follows_mode", _ONE),
-        ),
-    ),
-    Harness(
-        HARNESSES / "retention_contracts.py",
-        (
-            Target("eligibility_of_special_ages", _THREE),
-            Target("recovery_needs_a_reading", _ONE),
-        ),
-    ),
-)
-
-
-def environment(search_path: str, launch: crosshair_process.Launch) -> dict[str, str]:
-    """Give the variables of a search, the same number for every caller.
-
-    Returns
-    -------
-    dict[str, str]
-        The environment CrossHair is started with.
-
-    Examples
-    --------
-    >>> launch = crosshair_process.Launch(inherited={"PATH": "/bin", "OWN": "1"})
-    >>> sorted(environment("/tree", launch))
-    ['HOME', 'LANG', 'PATH', 'PYTHONHASHSEED', 'PYTHONPATH', 'TMPDIR']
-    """
-    fallback = tempfile.gettempdir()
-    passed = {name: launch.inherited.get(name, fallback) for name in launch.passed}
-    return passed | FIXED | {"PYTHONPATH": search_path}
-
-
-def _check_arguments(name: str, *options: str) -> tuple[str, ...]:
-    """Build the arguments of ``crosshair check`` over a module or a function.
-
-    Returns
-    -------
-    tuple[str, ...]
-        The arguments.
-    """
-    limit = f"--per_path_timeout={PER_PATH}"
-    return ("check", *options, limit, "--analysis_kind=PEP316", name)
-
-
-def _commands(
-    harness: ParsedHarness,
-) -> tuple[tuple[str, ...], dict[str, tuple[str, ...]]]:
-    """Build the commands of a harness's search.
-
-    Returns
-    -------
-    tuple[tuple[str, ...], dict[str, tuple[str, ...]]]
-        The arguments that list its targets, and those that check each
-        function, by ``module.function``.
-    """
-    module = harness.path.stem
-    listing = _check_arguments(module, "--list_targets", "--json")
-    names = (f"{module}.{target.function}" for target in harness.targets)
-    checks = {name: _check_arguments(name, "--report_all", _BUDGET) for name in names}
-    return listing, checks
-
-
-def _check_listing(harness: ParsedHarness, answer: tuple[int, str, str]) -> None:
-    """Require CrossHair to list every declared target as one it will check.
-
-    Raises
-    ------
-    UnverifiedError
-        If the listing failed or differs from the manifest.
-    """
-    status, stdout, stderr = answer
-    if status != 0 or stderr:
-        message = f"could not list targets:\n{stderr[-2000:]}"
-        raise UnverifiedError(message)
-    check_targets(harness, stdout)
-
-
-def _search(
-    harness: ParsedHarness,
-    source: Path,
-    deadline: float,
-    launch: crosshair_process.Launch,
-) -> tuple[dict[int, tuple[Verdict, str]], list[str]]:
-    """List a harness's targets and then check each one's contracts.
-
-    Each target has a CrossHair process to itself: in a shared one, the search
-    of one claim changes how the next ones go, and claims that are confirmed
-    alone are not. A listing that fails, or differs from the manifest, ends the
-    harness's search with ``UnverifiedError``.
-
-    Returns
-    -------
-    tuple[dict[int, tuple[Verdict, str]], list[str]]
-        The verdict and report line for each postcondition's source line, and
-        a line for each target whose search gave none.
-    """
-    search_path = os.pathsep.join((str(source), str(harness.path.parent)))
-    setting = crosshair_process.Setting(
-        source, environment(search_path, launch), deadline
-    )
-    run_one = functools.partial(
-        crosshair_process.run_crosshair, setting=setting, launch=launch
-    )
-    listing, checks = _commands(harness)
-    _check_listing(harness, run_one(listing))
-    reports: dict[int, tuple[Verdict, str]] = {}
-    faults: list[str] = []
-    for name, arguments in checks.items():
-        function = name.removeprefix(f"{harness.path.stem}.")
-        try:
-            reports |= read_report(harness, function, run_one(arguments))
-        except UnverifiedError as fault:
-            faults.append(f"not verified: {name}: {fault}")
-    return reports, faults
 
 
 def _searchable(harnesses: tuple[Harness, ...], source: Path) -> bool:
@@ -263,7 +90,7 @@ def _verify_one(
     """
     try:
         parsed = read_harness(harness)
-        reports, faults = _search(parsed, source, deadline, launch)
+        reports, faults = search_harness(parsed, source, deadline, launch)
         claims, status = judge(parsed, reports)
     except UnverifiedError as fault:
         return [f"not verified: {harness.path.stem}: {fault}"], UNVERIFIED
@@ -321,11 +148,8 @@ def _header(limits: Limits) -> str:
     str
         The interpreter and tool versions, and the budgets.
     """
-    versions = " ".join(
-        f"{name} {metadata.version(name)}" for name in ("crosshair-tool", "z3-solver")
-    )
     return (
-        f"Python {sys.version.split()[0]} {versions}\n"
+        f"{versions()}\n"
         f"per condition {PER_CONDITION} CPU s, per path {PER_PATH} CPU s; "
         f"wall clock: module {limits.module} s, run {limits.run} s"
     )

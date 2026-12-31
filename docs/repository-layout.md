@@ -61,17 +61,19 @@ runs.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
 existing repository automation tests. `tests/contracts/` holds the symbolic
-contracts that `scripts/verify_contracts.py` searches with CrossHair; pytest
-does not collect them. In `scripts/`, `contract_source.py` checks harness
-declarations, `crosshair_process.py` runs the external tool and
-`contract_report.py` judges its output. These modules serve the verification
-runner only. `process_run.py` runs one command under a deadline, for that
-runner and for the test harness's `tests/checked_run.py`. The workload baseline
-is `tests/workload_baseline.py`, with `tests/baseline_admission.py` (which tree
-its child may sweep), `tests/baseline_record.py` (the record and the commit it
-names), and `tests/baseline_share.py` (the run-unit share of a target);
-`tests/test_baseline_record.py` and `tests/test_atime_observe.py` check the
-record's writes and the access-time observation.
+contracts that `scripts/contract_manifest.py` lists and CrossHair searches;
+pytest does not collect them. In `scripts/`, `contract_source.py` checks
+harness declarations, `contract_search.py` searches a harness or one claim,
+`crosshair_process.py` runs the external tool and `contract_report.py` judges
+its output. `verify_contracts.py` is the runner, and `spread_contracts.py`
+searches each required claim at many environment sizes. These modules serve
+symbolic verification only. `process_run.py` runs one command under a deadline,
+for that runner and for the test harness's `tests/checked_run.py`. The workload
+baseline is `tests/workload_baseline.py`, with `tests/baseline_admission.py`
+(which tree its child may sweep), `tests/baseline_record.py` (the record and
+the commit it names), and `tests/baseline_share.py` (the run-unit share of a
+target); `tests/test_baseline_record.py` and `tests/test_atime_observe.py`
+check the record's writes and the access-time observation.
 `tests/test_baseline_share_properties.py` checks the run-unit share over
 generated targets, and `tests/test_cargo_removal_properties.py` checks that
 removing a unit whole takes that unit and nothing else. `tests/fixed_host.py`

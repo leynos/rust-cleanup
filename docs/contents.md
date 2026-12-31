@@ -43,6 +43,9 @@ engineering references.
 - [Accepted ADR 005](adr-005-cyclopts-cleaner-command-line.md) records the
   move of the cleaner's command line to Cyclopts and the first direct runtime
   dependency.
+- [Execution plan for roadmap 1.3.2](execplans/roadmap-1-3-2.md) records how
+  the default-threshold and age claims and the environment-size spread were
+  built.
 - [Proposed artefact policy](design/artefact-policy-proposal.toml) shows TTL
   in whole days, default `2d`; it is not a current config.
 - [Combined-sweep contract cases](design/combined-sweep-cases.json) specify
