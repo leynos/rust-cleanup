@@ -10,6 +10,7 @@ import dataclasses
 import os
 import shutil
 import sysconfig
+import tempfile
 import time
 import typing as typ
 
@@ -82,6 +83,9 @@ class Launch:
         The variables of ``inherited`` that CrossHair is given.
     inherited : collections.abc.Mapping[str, str]
         The caller's variables.
+    temporary : collections.abc.Callable[[], str]
+        Names the temporary directory that stands in for a variable of
+        ``passed`` which ``inherited`` lacks.
     now : collections.abc.Callable[[], float]
         The clock that deadlines are set and read by, in seconds.
     run : Runner
@@ -98,6 +102,7 @@ class Launch:
     inherited: cabc.Mapping[str, str] = dataclasses.field(
         default_factory=lambda: os.environ
     )
+    temporary: cabc.Callable[[], str] = tempfile.gettempdir
     now: cabc.Callable[[], float] = time.monotonic
     run: Runner = run_within
 

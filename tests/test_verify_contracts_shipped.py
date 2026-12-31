@@ -180,8 +180,20 @@ def _double(
     (directory / "crosshair").chmod(0o755)
 
 
+# Takes one distribution out of the standard library's own metadata lookup.
+_HIDE = (
+    "from importlib.machinery import PathFinder as F;find=F.find_distributions;"
+    "F.find_distributions=staticmethod("
+    "lambda *a:(d for d in find(*a) if d.name!={!r}));"
+)
+
+
 def _start(
-    double: Path, *options: str, root: Path = ROOT, script: str = "verify_contracts"
+    double: Path,
+    *options: str,
+    root: Path = ROOT,
+    script: str = "verify_contracts",
+    missing: str = "",
 ) -> subprocess.CompletedProcess[str]:
     """Run a script as ``__main__`` in a process that finds ``double``'s CrossHair.
 
@@ -190,7 +202,7 @@ def _start(
     subprocess.CompletedProcess[str]
         How the process ended.
     """
-    launcher = (
+    launcher = _HIDE.format(missing) + (
         f"import runpy,sys,sysconfig;sysconfig.get_path=lambda _:{str(double)!r};"
         "sys.argv.pop(0);runpy.run_path(sys.argv[0],run_name='__main__')"
     )
@@ -282,6 +294,26 @@ def test_the_spread_exits_with_its_verdict(
     assert "crosshair-tool 0." in first, first
     assert (ended.returncode, last.split(" (")[0]) == (status, word), ended.stderr
     assert "partial run: 1 of " in last, last
+
+
+@pytest.mark.parametrize("tool", ["crosshair-tool", "z3-solver"])
+@pytest.mark.parametrize(
+    "case",
+    [("verify_contracts", "NOT VERIFIED"), ("spread_contracts", "NOT QUALIFIED")],
+    ids=["verify", "spread"],
+)
+def test_a_process_without_a_tool_exits_two(
+    tmp_path: Path, case: tuple[str, str], tool: str
+) -> None:
+    """The child cannot resolve the distribution, and says so instead of 1."""
+    script, word = case
+    _double(tmp_path, _OK)
+
+    ended = _start(tmp_path, script=script, missing=tool)
+
+    last = ended.stdout.splitlines()[-1:]
+    assert (ended.returncode, last) == (2, [word]), ended.stderr
+    assert f"{tool} is not installed" in ended.stderr, ended.stderr
 
 
 @pytest.mark.skipif(shutil.which("make") is None, reason="make is not installed")

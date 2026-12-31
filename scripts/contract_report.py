@@ -248,8 +248,18 @@ def versions() -> str:
     -------
     str
         One line of versions.
+
+    Raises
+    ------
+    UnverifiedError
+        If one of the tools is not installed, so nothing can be verified.
     """
-    tools = " ".join(
-        f"{name} {metadata.version(name)}" for name in ("crosshair-tool", "z3-solver")
-    )
+    try:
+        tools = " ".join(
+            f"{name} {metadata.version(name)}"
+            for name in ("crosshair-tool", "z3-solver")
+        )
+    except metadata.PackageNotFoundError as fault:
+        message = f"{fault.name} is not installed"
+        raise UnverifiedError(message) from fault
     return f"Python {sys.version.split()[0]} {tools}"

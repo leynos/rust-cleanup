@@ -9,16 +9,21 @@ must show before they are believed. Companion to
 
 import dataclasses
 import os
+import tempfile
 import typing as typ
+from importlib import metadata
 
 import pytest
 
 from scripts import contract_report as report_reader
+from scripts import contract_search, crosshair_process
 from scripts import contract_source as contracts
+from scripts import spread_contracts as spread
 from scripts import verify_contracts as runner
 from tests.crosshair_double import stubbed_launch, trio_listing, write_trio
 
 if typ.TYPE_CHECKING:
+    import types
     from pathlib import Path
 
     from cmd_mox import CmdMox
@@ -320,3 +325,56 @@ def test_a_run_with_nothing_of_its_own_to_search_is_not_verified(
 
     assert outcome.status == report_reader.UNVERIFIED, outcome.lines
     assert any("nothing to search" in line for line in outcome.lines), outcome.lines
+
+
+@pytest.mark.parametrize(
+    "case",
+    [(runner, "NOT VERIFIED"), (spread, "NOT QUALIFIED")],
+    ids=["verify", "spread"],
+)
+@pytest.mark.parametrize("tool", ["crosshair-tool", "z3-solver"])
+def test_a_missing_tool_is_not_verified(
+    case: tuple[types.ModuleType, str],
+    tool: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """A status of 1 would claim a counterexample that nothing searched for."""
+
+    def installed(name: str) -> str:
+        """Know of every distribution but ``tool``.
+
+        Returns
+        -------
+        str
+            A version, for the others.
+
+        Raises
+        ------
+        importlib.metadata.PackageNotFoundError
+            For ``tool``.
+        """
+        if name == tool:
+            raise metadata.PackageNotFoundError(name)
+        return "1"
+
+    monkeypatch.setattr(metadata, "version", installed)
+
+    script, verdict = case
+
+    status = script.run()
+
+    printed = capsys.readouterr()
+    assert status == report_reader.UNVERIFIED, printed
+    assert printed.out.splitlines()[-1] == verdict, printed
+    assert f"{tool} is not installed" in printed.err, printed
+
+
+def test_a_variable_the_caller_lacks_comes_from_the_launch() -> None:
+    """The temporary directory is the launch's to name, like the rest."""
+    launch = crosshair_process.Launch(
+        inherited={"PATH": "/bin", "HOME": "/home"}, temporary=lambda: "/scratch"
+    )
+
+    assert contract_search.environment("/tree", launch)["TMPDIR"] == "/scratch", "tmp"
+    assert crosshair_process.Launch().temporary is tempfile.gettempdir, "default"
