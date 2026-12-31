@@ -29,7 +29,7 @@ jobs:
     permissions:
       contents: read
       id-token: write # OIDC workflow-source resolution
-    uses: leynos/shared-actions/.github/workflows/mutation-mutmut.yml@124e252701c3fe8be910f79924f465a2e4cf401b
+    uses: leynos/shared-actions/.github/workflows/mutation-mutmut.yml@2b7a65ae7235c95fffa4447078afaf31590ff4a2
     with:
       # Flat package layout: the package directory sits at the
       # repository root, so no module prefix is stripped.
@@ -43,7 +43,6 @@ jobs:
       # `Node._nodeid` and fails the baseline under pytest 9.2 (issue #50).
       # 3.8.1 and later use the public `nodeid`; drop this override once the
       # shared default moves past 3.8.1.
-      mutmut-version: "3.10.0"
 
   # Raise an issue when a scheduled run fails, and comment on that issue while
   # it stays open. Only failed runs join the concurrency group: GitHub cancels
