@@ -45,7 +45,7 @@ def prepare_strict_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] 
     Returns
     -------
     tuple[int, ...] | None
-        Distinct descriptors, or no offer when flag preparation fails.
+        Distinct descriptors, or no offer after attempting to restore the flags.
     """
     seen: set[tuple[int, int]] = set()
 
@@ -64,7 +64,11 @@ def prepare_strict_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] 
         seen.add(identity)
         return True
 
-    return _prepare_inheritance(leases, select_distinct)
+    # A repeated number must not be judged twice: the second look would turn
+    # off the right already selected for it. Distinct aliases of one file still
+    # go through identity deduplication.
+    numbers = dict.fromkeys(_descriptors_of(leases))
+    return _prepare_inheritance(numbers, select_distinct)
 
 
 def prepare_inherited_descriptors(
@@ -80,9 +84,9 @@ def prepare_inherited_descriptors(
     Returns
     -------
     tuple[int, ...] | None
-        All lease descriptors, or no offer when flag preparation fails.
+        All lease descriptors, or no offer after attempting to restore the flags.
     """
-    return _prepare_inheritance(leases, _select_every_descriptor)
+    return _prepare_inheritance(_descriptors_of(leases), _select_every_descriptor)
 
 
 inherited_descriptors = prepare_inherited_descriptors
@@ -99,20 +103,30 @@ def _select_every_descriptor(_descriptor: int) -> bool:
     return True
 
 
+def _descriptors_of(leases: cabc.Sequence[Lease]) -> cabc.Iterator[int]:
+    """Flatten a batch in acquisition order, e.g. two leases on one give repeats.
+
+    Returns
+    -------
+    collections.abc.Iterator[int]
+        Every descriptor number each lease holds.
+    """
+    return itertools.chain.from_iterable(lease.descriptors for lease in leases)
+
+
 def _prepare_inheritance(
-    leases: cabc.Sequence[Lease], select: cabc.Callable[[int], bool]
+    numbers: cabc.Iterable[int], select: cabc.Callable[[int], bool]
 ) -> tuple[int, ...] | None:
     """Apply selection within one flag transaction, rolling back a failed batch.
 
     Returns
     -------
     tuple[int, ...] | None
-        Selected descriptors, or no offer after restoring the original flags.
+        Selected descriptors, or no offer after attempting to restore the flags.
     """
     original: dict[int, bool] = {}
     descriptors: list[int] = []
-    batches = (lease.descriptors for lease in leases)
-    for descriptor in itertools.chain.from_iterable(batches):
+    for descriptor in numbers:
         try:
             if descriptor not in original:
                 original[descriptor] = os.get_inheritable(descriptor)
@@ -127,7 +141,11 @@ def _prepare_inheritance(
 
 
 def _restore_inheritance(original: cabc.Mapping[int, bool]) -> None:
-    """Restore prior flags on every descriptor that preparation inspected."""
+    """Attempt prior flags on every descriptor preparation inspected.
+
+    For example, a refused first restoration does not hide later attempts.
+    Kernel failures mean a restored flag cannot be guaranteed.
+    """
     for descriptor, inheritable in original.items():
         with contextlib.suppress(OSError):
             os.set_inheritable(descriptor, inheritable)

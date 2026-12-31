@@ -50,8 +50,10 @@ def _assert_strict_groups(
             identities[info.st_dev, info.st_ino] = [primary, *duplicates]
 
         selected = prepare_strict_descriptors(leases)
+        repeated = prepare_strict_descriptors([*leases, *leases])
 
         assert selected is not None, "open lock descriptors should be transferable"
+        assert repeated == selected, "repeating the input cannot change selected rights"
         assert len(selected) == len(identities), "each lock identity appears once"
         assert {os.fstat(fd).st_ino for fd in selected} == {
             os.fstat(group[0]).st_ino for group in identities.values()
