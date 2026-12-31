@@ -287,12 +287,14 @@ class LeaseRegistry:
             The status and the held descriptors.
         """
         descriptors: list[int] = []
-        for target in targets:
-            descriptor = self._open_lock(target, directory_fd)
-            if descriptor is None:
-                _close_all(descriptors)
-                return LeaseStatus.UNKNOWN, []
-            try:
+        try:
+            for target in targets:
+                descriptor = self._open_lock(target, directory_fd)
+                if descriptor is None:
+                    _close_all(descriptors)
+                    return LeaseStatus.UNKNOWN, []
+                # Held before it is locked, so that any failure releases it.
+                descriptors.append(descriptor)
                 publish_unit(
                     self.directory,
                     target,
@@ -304,15 +306,12 @@ class LeaseRegistry:
                 # between the link count sample and exclusive acquisition.
                 if operation == fcntl.LOCK_EX and is_link_fenced(os.fstat(descriptor)):
                     status = LeaseStatus.FENCED
-            except BaseException:
-                os.close(descriptor)
-                _close_all(descriptors)
-                raise
-            if status is not LeaseStatus.ACQUIRED:
-                os.close(descriptor)
-                _close_all(descriptors)
-                return status, []
-            descriptors.append(descriptor)
+                if status is not LeaseStatus.ACQUIRED:
+                    _close_all(descriptors)
+                    return status, []
+        except BaseException:
+            _close_all(descriptors)
+            raise
         return LeaseStatus.ACQUIRED, descriptors
 
     def _locate(self, path: Path) -> tuple[Path, Path, Path] | None:

@@ -327,3 +327,43 @@ def test_a_later_acquisition_failure_releases_earlier_leases(
         acquire_all(registry, units, wait=True)
 
     assert first.released, "the first lease survived a later failure"
+
+
+def test_an_interrupted_second_lock_releases_the_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lock taken for one target is released when opening the next raises."""
+    unit = make_unit(tmp_path)
+    nested = unit / "debug"
+    nested.mkdir(exist_ok=True)
+    registry = _registry(tmp_path)
+    real_open = LeaseRegistry._open_lock
+    opened: list[int | None] = []
+
+    def open_once(target: Path, directory_fd: int) -> int | None:
+        """Open the first lock, then raise as an interrupt would.
+
+        Returns
+        -------
+        int | None
+            The first target's descriptor.
+
+        Raises
+        ------
+        KeyboardInterrupt
+            On the second call.
+        """
+        if opened:
+            raise KeyboardInterrupt
+        opened.append(real_open(target, directory_fd))
+        return opened[0]
+
+    monkeypatch.setattr(LeaseRegistry, "_open_lock", staticmethod(open_once))
+    with pytest.raises(KeyboardInterrupt):
+        registry.acquire_shared(nested)
+    monkeypatch.undo()
+
+    status, exclusive = registry.try_exclusive(unit)
+    assert status is LeaseStatus.ACQUIRED, "the first target's lock survived"
+    assert exclusive is not None, "the released tree is available to the cleaner"
+    exclusive.release()
