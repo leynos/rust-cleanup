@@ -822,6 +822,14 @@ tools.
   markers. The removal fixture derives owned directories from the generated
   paths. Both must obtain expected answers independently of the measured code.
 
+#### Corroborating mount policy
+
+Keep the comparison of a listed access-time policy with the live report in
+`atime_policy.classify_mount`, which also rejects absent or duplicate mount IDs
+and overlay mounts. `atime_mounts.classify_sources` rejects malformed tables
+before it. Reuse `classify_sources` for classification so a caller cannot omit
+those checks.
+
 ## Metrics export
 
 The StatsD export is an outbound adapter, decided in
@@ -1096,11 +1104,3 @@ a cold cache; an older uv needs that warm-up before the first `make` run.
 [^1]: [Issue 57: remove or repair `find_target_dirs`][issue-57]
 
 [issue-57]: https://github.com/leynos/rust-cleanup/issues/57
-
-### Corroborating mount policy
-
-Keep the comparison of a listed access-time policy with the live report in
-`atime_policy.classify_mount`, which also rejects absent or duplicate mount IDs
-and overlay mounts. `atime_mounts.classify_sources` rejects malformed tables
-before it. Reuse `classify_sources` for classification so a caller cannot omit
-those checks.
