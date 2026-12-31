@@ -6,7 +6,13 @@ protocol adapter allocates a control channel.
 
 import pytest
 
-from rust_cleanup.custody_policy import OfferKind, offer_is_locally_valid, refuses_offer
+from rust_cleanup.custody_policy import (
+    OfferKind,
+    ScopePopulation,
+    has_bounded_distinct_compatible_locks,
+    may_release_custody,
+    refuses_offer,
+)
 
 
 @pytest.mark.parametrize("kind", list(OfferKind))
@@ -42,6 +48,16 @@ def test_descriptor_policy_bounds(
 ) -> None:
     """Malformed lock offers cannot cross the pure custody acceptance boundary."""
     expected = accepted and not refuses_offer(kind, strict=strict)
-    assert offer_is_locally_valid(kind, locks, strict=strict) is expected, (
-        "descriptor bounds and provenance jointly authorize custody"
+    assert (
+        has_bounded_distinct_compatible_locks(kind, locks, strict=strict) is expected
+    ), "descriptor bounds and provenance jointly authorize custody"
+
+
+@pytest.mark.parametrize("population", list(ScopePopulation))
+def test_only_a_verified_empty_scope_releases_custody(
+    population: ScopePopulation,
+) -> None:
+    """Live work and unrecognized observations both retain custody."""
+    assert may_release_custody(population) is (population is ScopePopulation.EMPTY), (
+        "only verified emptiness authorizes release"
     )

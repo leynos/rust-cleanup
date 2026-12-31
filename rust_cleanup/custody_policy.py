@@ -1,7 +1,8 @@
-"""Pure compatibility decisions for supervised lease custody.
+"""Pure compatibility and release decisions for supervised lease custody.
 
-The protocol adapter supplies parsed offer kinds. This module decides whether
-a strict launch can preserve ownership without reading descriptors or state.
+The adapters supply parsed offer kinds and observed scope populations. This
+module decides whether a strict launch can preserve ownership, and when custody
+may end, without reading descriptors or state.
 """
 
 import enum
@@ -36,15 +37,37 @@ class ScopePopulation(enum.Enum):
     EMPTY = enum.auto()
 
 
+def may_release_custody(population: ScopePopulation) -> bool:
+    """Release custody only when the scope is verified to be empty.
+
+    Live work and unrecognized observations both retain the persistent fences,
+    because a writer may still be using the build tree.
+
+    Returns
+    -------
+    bool
+        Whether the invocation's fences may be removed.
+
+    Examples
+    --------
+    >>> may_release_custody(ScopePopulation.UNKNOWN)
+    False
+    """
+    return population is ScopePopulation.EMPTY
+
+
 MAX_LOCKS = 16
 
 
-def offer_is_locally_valid(
+def has_bounded_distinct_compatible_locks(
     kind: OfferKind, locks: tuple[int, ...], *, strict: bool
 ) -> bool:
     """Accept bounded, distinct lease numbers with compatible provenance.
 
-    For example, an absent offer with one distinct lease is accepted.
+    This covers the count, the distinctness of the numbers and the offer's
+    provenance. It does not check the descriptor floor or what a number refers
+    to; the custody adapter does that. For example, an absent offer with one
+    distinct lease is accepted.
 
     Returns
     -------

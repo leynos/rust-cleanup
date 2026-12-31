@@ -13,10 +13,9 @@ import hypothesis as hyp
 import pytest
 from hypothesis import strategies as st
 
-from rust_cleanup.lease_batch import AcquisitionOutcome, acquire_all
-from rust_cleanup.lease_handle import Lease
+from rust_cleanup.lease_batch import Acquisition, RejectedLease, acquire_all
 from rust_cleanup.lease_handoff import prepare_strict_descriptors
-from rust_cleanup.lease_registry import LeaseRegistry
+from rust_cleanup.lease_registry import Lease, LeaseRegistry
 from rust_cleanup.reclaim import LeaseStatus
 
 
@@ -122,8 +121,9 @@ def test_partial_acquisition_unwinds_every_prior_lease_in_reverse_order(
 
     acquisition = acquire_all(typ.cast("LeaseRegistry", registry), units, wait=False)
 
-    assert acquisition.outcome is AcquisitionOutcome.BUSY, (
-        "the primary outcome represents the configured refusal"
+    assert isinstance(acquisition, Acquisition), "no lease was rejected"
+    assert acquisition.status is LeaseStatus.BUSY, (
+        "the primary status represents the configured refusal"
     )
     assert not acquisition.leases, "partial acquisition is never returned to the caller"
     assert released == list(reversed(range(fail_at))), (
@@ -135,44 +135,39 @@ def test_partial_acquisition_unwinds_every_prior_lease_in_reverse_order(
     unit_count=st.integers(min_value=1, max_value=8),
     index=st.integers(min_value=0, max_value=7),
 )
-def test_marker_collision_unwinds_the_complete_acquired_prefix(
+def test_a_rejected_lease_unwinds_the_complete_acquired_prefix(
     unit_count: int, index: int
 ) -> None:
-    """A marker collision is a distinct refusal at every acquisition position."""
-    import pytest
-
-    from rust_cleanup import lease_batch
-
+    """A rejected lease is a distinct outcome at every acquisition position."""
     position = min(index, unit_count - 1)
     released: list[int] = []
     registry = _FailingRegistry(unit_count, released)
-    seen: list[object] = []
+    screened: list[tuple[Lease, list[int]]] = []
 
-    def collision(_marker: int | None, descriptors: object) -> bool:
-        """Inject collision only at the generated acquisition position.
+    def rejects(lease: Lease) -> bool:
+        """Reject only at the generated acquisition position.
 
         Returns
         -------
         bool
-            Whether this acquisition aliases the marker.
+            Whether the caller cannot accept this lease.
         """
-        seen.append(descriptors)
-        return len(seen) == position + 1
+        screened.append((lease, list(released)))
+        return len(screened) == position + 1
 
-    with pytest.MonkeyPatch.context() as patch:
-        patch.setattr(lease_batch, "names_a_lease", collision)
-        result = acquire_all(
-            typ.cast("LeaseRegistry", registry),
-            [Path(f"unit-{n}") for n in range(unit_count)],
-            wait=False,
-            marker=31,
-        )
-    assert result.outcome is AcquisitionOutcome.MARKER_COLLISION, (
-        "the primary outcome represents the collision"
+    result = acquire_all(
+        typ.cast("LeaseRegistry", registry),
+        [Path(f"unit-{n}") for n in range(unit_count)],
+        wait=False,
+        rejects=rejects,
     )
-    assert not result.leases, "a marker collision must return no held leases"
+    assert isinstance(result, RejectedLease), "the rejection is its own outcome"
+    assert len(screened) == position + 1, "acquisition stops at the rejected lease"
+    assert all(not already for _, already in screened), (
+        "every lease is screened while all acquired leases are still held"
+    )
     assert released == list(reversed(range(position + 1))), (
-        "collision must unwind every acquired lease in reverse order"
+        "rejection must unwind every acquired lease in reverse order"
     )
 
 
@@ -249,7 +244,8 @@ def test_shared_launch_proceeds_beside_a_persistent_cleanup_fence(
     assert registry.try_exclusive(unit)[0] is LeaseStatus.FENCED, "cleanup refuses"
     acquired = acquire_all(registry, [unit], wait=wait)
     try:
-        assert acquired.outcome is AcquisitionOutcome.ACQUIRED, "shared writer starts"
+        assert isinstance(acquired, Acquisition), "no lease was rejected"
+        assert acquired.status is LeaseStatus.ACQUIRED, "shared writer starts"
         assert len(acquired.leases) == 1, "the writer retains its lease"
         assert fence.exists(), "shared launch preserves cleanup protection"
     finally:

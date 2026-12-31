@@ -14,7 +14,7 @@ from rust_cleanup.custody_environment import (
     CustodyEnvironment,
     DescriptorQueries,
 )
-from rust_cleanup.custody_policy import ScopePopulation
+from rust_cleanup.custody_policy import ScopePopulation, may_release_custody
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -107,16 +107,10 @@ def _wait_for_empty(
     population nor a populated scope authorizes removal of persistent links.
     """
     has_reported_unknown = False
-    while True:
-        match read_population(events, kernel):
-            case ScopePopulation.EMPTY:
-                return
-            case ScopePopulation.UNKNOWN:
-                if not has_reported_unknown:
-                    # Diagnostic transport failure must not end custody.
-                    with contextlib.suppress(OSError):
-                        report("scope-unknown")
-                    has_reported_unknown = True
-            case ScopePopulation.POPULATED:
-                pass
+    while not may_release_custody(population := read_population(events, kernel)):
+        if population is ScopePopulation.UNKNOWN and not has_reported_unknown:
+            # Diagnostic transport failure must not end custody.
+            with contextlib.suppress(OSError):
+                report("scope-unknown")
+            has_reported_unknown = True
         kernel.sleep(0.1)

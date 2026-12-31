@@ -1129,7 +1129,10 @@ Custody start-up classifies the inherited offer at the launcher boundary and
 passes that classification through preflight and custody creation. Direct
 callers of `start_custodian` supply an already parsed `OfferKind`. The adapter
 validates descriptor numbers before process creation. Pure custody policy
-decides provenance, cardinality and uniqueness. Descriptor inheritance uses
+decides provenance, cardinality and uniqueness.
+`custody_policy.may_release_custody` holds the release rule: only a verified
+empty scope ends custody. `custody_scope.py` reads the population, sleeps and
+reports, and asks that function when to stop. Descriptor inheritance uses
 explicit legacy-all and strict-distinct policies. The strict start helper
 releases leases and reports refusal before diagnostics.
 
@@ -1195,11 +1198,13 @@ selects only the first descriptor per identity. Legacy preparation selects
 every descriptor without allocating that set or querying file identity.
 `start_custodian` validates once and reports a `CustodianStart` endpoint or
 bounded failure. Protocol constants and envelope translation belong to
-`custody_protocol`. `lease_batch.acquire_all` returns an `Acquisition` with one
-stored `AcquisitionOutcome` for success and refusal. Its caller reads `outcome`
-and `leases` directly, without storing a second collision flag.
-`lease_batch.release_all` releases held leases in reverse acquisition order,
-including partial batches unwound after refusal.
+`custody_protocol`. `lease_batch.acquire_all` returns either an `Acquisition`,
+holding the registry's `LeaseStatus` and the retained leases, or a
+`RejectedLease` when the caller's `rejects` callback turns down a granted
+lease. The launch command passes the marker-alias check as that callback, so
+the batch knows nothing about refusal markers. The callback runs while every
+acquired lease is still open. `lease_batch.release_all` releases held leases in
+reverse acquisition order, including partial batches unwound after refusal.
 
 `DescriptorQueries` holds the read-only half of `CustodyEnvironment`. Fence
 operations extend that port with persistence and waiting. Tests use the shared

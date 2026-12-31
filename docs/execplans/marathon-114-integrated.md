@@ -114,3 +114,15 @@ The source checks do not qualify a consumer. Buildlimits PR168 at 43a6e6e1 pins
 9b436615. Keep the separate service test, PR167 reconciliation and the startup
 limitation in issue 152 open. No launcher or host change follows from recording
 these checks.
+
+## Landing on main
+
+- [x] Rebase onto main at fb414998 with b4cf0159 as the boundary. The linear
+  replay dropped the integration merges. A closing commit restores their
+  resolutions, giving the tree of a three-way merge of f25b9dbf into main.
+- [x] EP-L5. Move the release rule into `custody_policy.may_release_custody`.
+  Rename the offer check for what it covers. Return a `LeaseStatus` or a
+  `RejectedLease` from batch acquisition, with the marker check supplied by the
+  launch command. The wire protocol is unchanged. Planted faults for release on
+  unknown or populated scopes, a dropped marker screen and a skipped unwind
+  each failed the lease and custody tests.

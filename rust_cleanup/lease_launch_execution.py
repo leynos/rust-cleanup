@@ -19,6 +19,7 @@ from rust_cleanup.lease_launch_refusal import _describe, _refuse
 from rust_cleanup.lease_legacy_start import _run_legacy
 from rust_cleanup.lease_refusal import (
     RefusalClass,
+    names_a_lease,
     report_lease_collision,
 )
 from rust_cleanup.lease_registry import LeaseRegistry
@@ -86,15 +87,17 @@ def _execute(execution: Execution) -> int:
         A refusal or start-failure status. A started workload does not return.
     """
     registry = execution.registry or LeaseRegistry()
+    marker = execution.channel.descriptor
     acquisition = lease_batch.acquire_all(
         registry,
         execution.units,
         wait=execution.wait,
-        marker=execution.channel.descriptor,
+        # A marker that aliases an owned lock file must never be written to.
+        rejects=lambda lease: names_a_lease(marker, lease.descriptors),
     )
-    if acquisition.outcome is lease_batch.AcquisitionOutcome.MARKER_COLLISION:
+    if isinstance(acquisition, lease_batch.RejectedLease):
         return report_lease_collision(EXIT_REFUSED)
-    status, leases = LeaseStatus(acquisition.outcome.value), acquisition.leases
+    status, leases = acquisition.status, acquisition.leases
     if status is not LeaseStatus.ACQUIRED:
         refusal_class, message = _describe(status)
         if status is LeaseStatus.BUSY:

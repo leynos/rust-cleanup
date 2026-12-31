@@ -1646,7 +1646,8 @@ link count after acquiring that lock, then reports `lease-custody-pending` for
 a linked lock. The corresponding `protected_lease_custody_pending` telemetry is
 aggregate and carries no path.
 
-Custody compatibility decisions are pure functions in `custody_policy`.
+Custody compatibility and release decisions are pure functions in
+`custody_policy`. Only a verified empty scope releases custody.
 `custody_protocol` translates environment envelopes. The custodian uses
 `custody_arm` to consume one arm packet and close every received descriptor on
 rejection or validation failure. Only an accepted events handle transfers to
