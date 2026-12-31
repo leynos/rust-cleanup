@@ -164,9 +164,11 @@ processes are running on it, unless that is its subject. A test that sweeps in
 process supplies `usage_getter` and, where the result depends on it,
 `active_build_detector` to `cli.main`. These keyword arguments feed the existing
 `CleanupRun` ports for one invocation. Neither has a command-line or
-configuration equivalent. A test that asserts what a run of the command does
-starts it through `tests/fixed_host.py`, which gives the child both before it
-calls the command's entry point.
+configuration equivalent. `cli.py` carries the pair to `_dispatch` as the
+private `_HostPorts` value, so `_dispatch` names each of its inputs and builds
+the run itself. A test that asserts what a run of the command does starts it
+through `tests/fixed_host.py`, which gives the child both before it calls the
+command's entry point.
 
 ## Command-line parser
 

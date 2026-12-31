@@ -1129,6 +1129,15 @@ The runtime is importable. The stable surface is the export list of the
 `CUTOFF_SECONDS`. `cleanup_scan_roots` does not acquire the command's
 invocation lock; pass a path to `advisory_lock` when overlap matters.
 
+`main` accepts two optional keyword-only arguments, `usage_getter` and
+`active_build_detector`, which apply to that one invocation only. They satisfy
+the `UsageGetter` port in `rust_cleanup.filesystem` and the
+`ActiveBuildDetector` port in `rust_cleanup.reclaim`. When they are omitted,
+`main` measures the host's disk usage and inspects its processes, as the
+installed command always does. A supplied detector replaces that inspection,
+including the check made just before each deletion, so one that reports a
+target as free removes the protection for live builds.
+
 `CleanupRun` takes the sweep's deletion ports: `delete_directory` removes a
 target, and `delete_leftover(holding, *, take_target)` finishes a
 [stopped removal](#stopped-removals), returning whether the target was removed

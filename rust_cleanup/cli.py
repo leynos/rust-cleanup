@@ -51,6 +51,14 @@ if typ.TYPE_CHECKING:
 UNRESOLVED_PRESSURE_EXIT_STATUS = 3
 
 
+@dataclasses.dataclass(frozen=True, slots=True)
+class _HostPorts:
+    """The host observations a caller of :func:`main` may supply."""
+
+    usage_getter: UsageGetter | None
+    active_build_detector: ActiveBuildDetector | None
+
+
 def _report_error(error: object) -> None:
     """Write one error, which may name a path, on standard error."""
     print(f"Error: {render.shown(error, sys.stderr)}", file=sys.stderr)
@@ -82,9 +90,7 @@ def _load_cli_config(
         return None
 
 
-def _run_cleanup(
-    roots: tuple[Path, ...], run: CleanupRun, events: EventPort, *, verbose: bool
-) -> int:
+def _run_cleanup(roots: tuple[Path, ...], run: CleanupRun, *, verbose: bool) -> int:
     """Run one locked multi-root cleanup sweep and report its outcome.
 
     Returns
@@ -92,6 +98,8 @@ def _run_cleanup(
     int
         The CLI status for lock contention, failure, or pressure outcome.
     """
+    # ``_dispatch`` always wires both, although the library type allows neither.
+    events = typ.cast("EventPort", run.events)
     correlation = run.correlation
     try:
         with advisory_lock(lock_path()) as acquired:
@@ -131,7 +139,9 @@ def _status_outcome(status: int) -> str:
     return "completed" if status == 0 else "failed"
 
 
-def _dispatch(args: CliArguments, events: EventPort, ports: CleanupRun) -> int:
+def _dispatch(
+    args: CliArguments, events: EventPort, correlation: str, host: _HostPorts
+) -> int:
     """Resolve the effective roots, load configuration, and run one sweep.
 
     Explicit paths are validated before the lock is taken or any configuration
@@ -161,8 +171,15 @@ def _dispatch(args: CliArguments, events: EventPort, ports: CleanupRun) -> int:
     selection = _select_roots(args, explicit, config)
     if isinstance(selection, int):
         return selection
-    run = dataclasses.replace(ports, config=config, dry_run=args.dry_run)
-    return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
+    run = CleanupRun(
+        config=config,
+        dry_run=args.dry_run,
+        events=events,
+        correlation=correlation,
+        usage_getter=host.usage_getter,
+        active_build_detector=host.active_build_detector,
+    )
+    return _run_cleanup(selection.roots, run, verbose=args.verbose)
 
 
 def _trust_output_or_conflict(args: CliArguments, trusted: tuple[Path, ...]) -> int:
@@ -280,13 +297,8 @@ def main(
     correlation = new_correlation()
     span = Span()
     events.emit("invocation", "start", correlation=correlation)
-    ports = CleanupRun(
-        events=events,
-        correlation=correlation,
-        usage_getter=usage_getter,
-        active_build_detector=active_build_detector,
-    )
-    status = _dispatch(args, events, ports)
+    host = _HostPorts(usage_getter, active_build_detector)
+    status = _dispatch(args, events, correlation, host)
     events.emit(
         "invocation",
         "finish",

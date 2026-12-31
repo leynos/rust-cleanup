@@ -69,3 +69,11 @@ spelling and Nixie passed. Two workers passed 2,016 tests with five snapshots
 and 542 skips. Both property files scored 10.00. The CodeScene comparison
 against `555e8226` checked all nine eligible files and found no new issues.
 These checks used disposable synthetic files and did not invoke Cargo.
+
+## Review follow-up on 31 December 2026
+
+The architecture review found that `_dispatch` took a `CleanupRun` template and
+so received the event port twice. It now takes the two host ports by name, as
+`_HostPorts`, and builds the run itself. `_run_cleanup` reads the event port
+and correlation from that run. The users' guide now documents both `main`
+arguments. Behaviour is unchanged.
