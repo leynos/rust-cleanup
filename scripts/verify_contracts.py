@@ -69,7 +69,7 @@ PER_CONDITION = 60
 # query under four seconds, which a loaded machine can spend. A margin, not a
 # cure: a query can still run out of time and leave its claim unconfirmed.
 PER_PATH = 30
-_BUDGET = f"--per_condition_timeout={PER_CONDITION}"
+_CHECK_OPTIONS = ("--report_all", f"--per_condition_timeout={PER_CONDITION}")
 _LAST = {VERIFIED: "verified", REFUTED: "REFUTED", UNVERIFIED: "NOT VERIFIED"}
 # Set for every search, beside the caller's variables that a launch passes on.
 FIXED = {"LANG": "C.UTF-8", "PYTHONHASHSEED": "0"}
@@ -179,7 +179,9 @@ def search_path(harness: Harness | ParsedHarness, source: Path) -> str:
     return os.pathsep.join((str(source), str(harness.path.parent)))
 
 
-def claim_arguments(name: str, *options: str) -> tuple[str, ...]:
+def claim_arguments(
+    name: str, options: tuple[str, ...] = _CHECK_OPTIONS
+) -> tuple[str, ...]:
     """Give the ``crosshair`` arguments that check ``name``.
 
     Returns
@@ -188,8 +190,7 @@ def claim_arguments(name: str, *options: str) -> tuple[str, ...]:
         The arguments, with the budgets of a claim unless options are given.
     """
     limit = f"--per_path_timeout={PER_PATH}"
-    chosen = options or ("--report_all", _BUDGET)
-    return ("check", *chosen, limit, "--analysis_kind=PEP316", name)
+    return ("check", *options, limit, "--analysis_kind=PEP316", name)
 
 
 def _commands(
@@ -204,7 +205,7 @@ def _commands(
         function, by ``module.function``.
     """
     module = harness.path.stem
-    listing = claim_arguments(module, "--list_targets", "--json")
+    listing = claim_arguments(module, ("--list_targets", "--json"))
     names = (f"{module}.{target.function}" for target in harness.targets)
     checks = {name: claim_arguments(name) for name in names}
     return listing, checks

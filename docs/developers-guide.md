@@ -163,12 +163,10 @@ sample. Do this when a claim, the code under it or a pinned tool changes; it is
 not a gate and no workflow runs it. A claim that fails at any size is restated
 over parts that cover exactly the same inputs, and measured again.
 
-No command in this tree makes that measurement, and `make verify-contracts`
-searches in one environment only, so its success does not qualify a changed
-claim. Roadmap task [1.3.2](roadmap.md) adds the command. Until then, follow
-the plan's
-[D20 replay](execplans/roadmap-1-3-1.md#d20-replay-against-the-revised-131-manifest),
-which takes its spread runner from a pinned tooling revision.
+The spread reads each selected harness once with `read_harness` before starting
+its workers. It uses the same source line numbers for every size. An unreadable
+source or a mismatch in a selected target's postcondition count means that
+target cannot qualify. Keep the checkout unchanged until the run finishes.
 
 If a run leaves a claim unconfirmed, do not raise limits or add retries. First
 record the `argv`, working directory, environment variable names, load,
@@ -183,12 +181,19 @@ symbolic search.
 
 Table: Input domains the contracts assume.
 
-| Input         | Domain                                                             |
-| ------------- | ------------------------------------------------------------------ |
-| Watermarks    | `0 <= px < pe <= cx < ce <= 100`, as configuration loading demands |
-| Usage         | Finite, from 0 to 100                                              |
-| Activity time | Any float, or `None` for unknown                                   |
-| Cutoff time   | Any float                                                          |
+| Input         | Domain                                                       |
+| ------------- | ------------------------------------------------------------ |
+| Watermarks    | `0 <= px < pe <= cx < ce <= 100`, the symbolic search domain |
+| Usage         | Finite, from 0 to 100                                        |
+| Activity time | Any float, or `None` for unknown                             |
+| Cutoff time   | Any float                                                    |
+
+The loader checks each exit against its own entry and requires critical entry
+above pressure entry. Only the symbolic watermark search requires `pe <= cx`.
+For example, pressure entry and exit (80, 75) and critical entry and exit (95,
+70) are valid. This configuration is outside that search. The generated
+histories below include an explicit regression that remains critical at 70 and
+leaves critical at 69.
 
 A target is eligible only when its activity is strictly before the cutoff.
 Unknown, equal, `+inf` and NaN activity are never eligible, and nothing is
@@ -202,12 +207,13 @@ it.
 
 Table: What is not searched, and the generated property that stands in.
 
-| Gap                                | Fallback                                                                                       |
-| ---------------------------------- | ---------------------------------------------------------------------------------------------- |
-| Previous mode left symbolic        | `test_each_reading_selects_the_latched_mode`                                                   |
-| Configuration left symbolic        | `test_each_reading_selects_the_latched_mode`                                                   |
-| A whole plan and its order         | `test_a_plan_holds_exactly_the_stale_targets_in_a_total_order`                                 |
-| A sweep's deletions and saved mode | `test_sweeps_stop_only_below_the_watermark_and_keep_the_selected_mode` and the sweep histories |
+| Gap                                 | Fallback                                                                                       |
+| ----------------------------------- | ---------------------------------------------------------------------------------------------- |
+| Previous mode left symbolic         | `test_each_reading_selects_the_latched_mode`                                                   |
+| Valid configurations with `cx < pe` | `test_each_reading_selects_the_latched_mode`                                                   |
+| Configuration left symbolic         | `test_each_reading_selects_the_latched_mode`                                                   |
+| A whole plan and its order          | `test_a_plan_holds_exactly_the_stale_targets_in_a_total_order`                                 |
+| A sweep's deletions and saved mode  | `test_sweeps_stop_only_below_the_watermark_and_keep_the_selected_mode` and the sweep histories |
 
 Some shapes do not search well. Write a claim around them.
 
