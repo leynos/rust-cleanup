@@ -938,7 +938,9 @@ configuration out of those cases.
 
 `CleanupRun` (`run.py`) carries optional overrides for these ports.
 `_CleanupSweep._build_ports` in `sweep.py` supplies the live adapters when a
-caller does not inject one.
+caller does not inject one. It picks the activity, usage and identity ports with
+`chosen` (`run.py`): only `None` selects the default, so an injected callable
+that is falsey is still used. Use `chosen`, not `or`, for a new port.
 
 ## Automation scripts
 

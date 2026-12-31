@@ -215,6 +215,10 @@ task changes. `INV-decisions` below covers that method.
   CodeScene checks. With the event name changed to a missing name the
   observation failed. An extra listing in the default run failed the count
   before planning ended and left it unchanged after planning ended.
+- [x] (2026-12-31) Only `None` selects a default port (D18): the activity
+  source in `25ef0a33`, all three ports through `run.chosen` in `7ed48253`,
+  with the sweep module kept within its line limit in `cc2b19cb`.
+- [x] (2026-12-31) Two vacuous checks repaired after a review (D19).
 
 ## Surprises & discoveries
 
@@ -379,8 +383,17 @@ Conditions of the approval:
   discarded a falsey source. The command injects none, so its decisions do not
   change. Review work took production to 195 net lines (180), test code to
   1,266 (1,220) and files to 23 (21), each past its limit by less than a fifth;
-  documentation is at 38 of 60. The lead accepted these figures. Date/Author:
+  documentation is at 40 of 60. The lead accepted these figures. Date/Author:
   2026-12-31, implementer.
+- D19 (2026-12-31). A review found two checks that could pass without checking
+  anything. `INV-decisions` compared the order in `deleted_paths`, which a dry
+  run leaves empty; it now requires `planned_deletions` to equal the whole
+  order that the drawn ages give. The entries check of `INV-projection` was
+  skipped whenever the walk reported something unread; a readable tree must now
+  be reported complete. Planted faults, each rejected: eligible targets sorted
+  newest first, or not sorted; a walk that always reports something unread, or
+  never does. The production code needed no change. Date/Author: 2026-12-31,
+  lead.
 
 ## Surprises after `EP-M2`
 
@@ -391,14 +404,17 @@ Conditions of the approval:
 ## Outcomes & retrospective
 
 Planning now takes each target's activity from the inventory walk. No decision,
-report, or output changed: a differential property against the frozen walk, a
-listing count, and dry runs held against drawn ages all agree. A collector is
-offered every entry, and nothing collects yet.
+report, or output of the command changed; a library caller's falsey source is
+now used (D18). The evidence is that a differential property against the frozen
+walk, a listing count, and dry runs held against drawn ages all agree. A
+collector is offered every entry, and nothing collects yet.
 
 One `make baseline` on each side (three repeats each), in separate worktrees,
 base `0152338` then head `22d6419`, on one machine under other work. Later
-commits on this branch change documentation, docstrings included, and add one
-test; the measured code is unchanged.
+commits up to 2026-12-28 left the measured code alone. Those of 2026-12-31
+changed `sweep.py` and `run.py` (D18): how a port is chosen, once for each
+sweep, not the walk. Neither the baseline nor the earlier planted faults were
+repeated after them, and the figures below are not claimed for the final head.
 
 | Figure (median of three)      | Base       | Head       |
 | ----------------------------- | ---------- | ---------- |
@@ -599,8 +615,10 @@ These are exercised by pytest; no BDD runner is added.
   share the new code. Planted faults: follow links to directories; do not
   follow links to files; count the marker; count directory times; enter holding
   directories; treat an error as empty. Each must be rejected. `event` labels
-  record that every class is drawn; a class never drawn fails the milestone.
-  Residual gap: a change made between the `lstat` and the `stat` of a link.
+  are read by hand from `--hypothesis-show-statistics`, and nothing enforces
+  them; the named examples are what guarantee each class. All 14 kinds were
+  drawn in the run of 2026-12-31. Residual gap: a change made between the
+  `lstat` and the `stat` of a link.
 - `INV-listings`. Planning lists each directory of each accepted target once
   for activity, and no other directory because of this task. Method:
   audit-event counts in a child process, compared as multisets with the

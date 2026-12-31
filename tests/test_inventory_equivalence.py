@@ -93,6 +93,10 @@ def test_the_walk_agrees_with_the_frozen_walk(
         entries
     )
     assert not (complete and expected.uncertain), "unknown is never complete"
+    # Without this, a walk that always gave up would skip the entries check.
+    readable = not (tree.vanishing or expected.uncertain)
+    event(f"entries compared: {complete}")
+    assert complete or not readable, "a readable tree is complete"
 
 
 for _entries in _NAMED:

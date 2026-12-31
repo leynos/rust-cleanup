@@ -107,7 +107,8 @@ def _hold_to_the_ages(
         assert item.eligible == len(stale), targets
         assert item.unknown_activity == sum(age is None for age, _ in here), targets
         oldest = [path for _age, path in sorted(stale)]
-        assert item.deleted_paths == oldest[: len(item.deleted_paths)], targets
+        # A dry run deletes nothing: its order is in ``planned_deletions``.
+        assert item.planned_deletions == oldest, targets
 
 
 def _record_decisions(planned: CleanupOutcome) -> None:
