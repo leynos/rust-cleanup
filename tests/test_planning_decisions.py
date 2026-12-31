@@ -158,7 +158,7 @@ def test_a_dry_run_decides_as_the_frozen_walk_would(
 
 
 def test_an_unchanged_target_is_still_deleted(tmp_path: Path) -> None:
-    """The deletion pass reads the value planning read, to the nanosecond."""
+    """A fractional timestamp that has not changed does not stop deletion."""
     target = make_target(tmp_path / "root", "project", 1_000.123456789)
 
     outcome = inert_sweep(tmp_path / "root", tmp_path, activity_getter=None, now=_NOW)

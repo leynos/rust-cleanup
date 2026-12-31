@@ -920,12 +920,15 @@ empty targets, and uncertainty. Partial cleanup applies stricter no-link rules
 without silently changing whole-target activity semantics.
 
 As of roadmap 2.1.1, planning takes each accepted target's activity from such
-an inventory, which lists every directory once and can hand each entry to a
-collector. No collector is supplied yet, so no profiles, groups, or member
-records are collected. The collector is not offered a holding directory or
-anything in it, and it costs one extra `lstat` for each file, and one for the
-target and each directory in it. It is told when something could not be read,
-so that a partial set of entries is never taken for a complete one.
+an inventory. With the default activity getter it lists every directory once
+and can hand each entry to a collector. A caller's own activity getter controls
+its own reads: planning asks it for the activity, walks nothing, and has a
+partial inventory with no entries to offer. No collector is supplied yet, so no
+profiles, groups, or member records are collected. The collector is not offered
+a holding directory or anything in it, and it costs one extra `lstat` for each
+file, and one for the target and each directory in it. It is told when
+something could not be read, so that a partial set of entries is never taken
+for a complete one.
 
 "One ordinary planning traversal" per target does not cover admission. A target
 admitted through the partial-output fallback is also surveyed, and listed

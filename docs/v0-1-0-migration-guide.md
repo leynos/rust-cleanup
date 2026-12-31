@@ -45,6 +45,11 @@ inside the target. If it stops partway,
 [a later sweep finishes it](users-guide.md#stopped-removals). A target with
 something [mounted inside it is kept](users-guide.md#mounted-directories).
 
+For callers of the Python API, only `None` now selects the default
+`usage_getter`, `identity_getter` or `activity_getter` of `CleanupRun`. Anyone
+who passed another falsey value to an earlier build to select the default must
+pass `None` instead.
+
 ## Process-lifetime build-tree leases
 
 The same unreleased `0.1.0` version also adds the `rust-cleanup-lease` console

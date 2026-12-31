@@ -658,7 +658,9 @@ These are exercised by pytest; no BDD runner is added.
 - `INV-revalidate`. An unchanged old target is deleted, with production defaults
   for both reads. Method: one real sweep over a temporary target. Planted
   fault: the planning value is rounded.
-- `INV-collect`. A collector sees every entry the walk reads, once, and a
+- `INV-collect`. A collector is offered the status of every entry the walk
+  reads, once each. A path can also bring a notice of an incomplete read, as a
+  dangling link does: its `lstat` status is offered, and following it fails. A
   failure of the extra directory reads does not change the activity. Method:
   examples with injected failures.
 - `INV-reusable`. For every corpus tree, the selections of design §11.2

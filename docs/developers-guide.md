@@ -467,24 +467,26 @@ Tests script the ports instead of patching module attributes.
   would still accept the directory, and whether the live path is still the
   planned directory inside an effective root. `evidence.py` and
   `FilesystemScopeResolver` (`sweep_discovery.py`) implement the latter two.
-- Target inventory (`activity.py`). One walk, `inventory_target`, serves
-  planning and the deletion pass. Planning takes an `InventoryGetter`, which
-  `inventory_getter` makes from the `ActivityGetter` the sweep chose, once, for
-  both passes: given `newest_mtime` it walks, and with any other it asks the
-  adapter and walks nothing. A `Collector` is given the target and every entry
-  in it with its `lstat` result, except the cache marker and anything in a
-  holding directory, the holding directory included. A call with `None` for the
-  status means that something could not be read and the entries are not the
-  complete set. The collector's errors propagate. A collector costs one extra
-  `lstat` for each file, and one for the target and each directory in it; the
-  command supplies none yet. `tests/legacy_activity.py` is a frozen copy of the
-  earlier walk, kept until roadmap 2.1.2 is merged. It shares
-  `entered_directories` and the marker name with production.
-  `tests/activity_trees.py` draws the trees on which the two walks are
-  compared, and `tests/listing_probe.py` counts, in a child process, the
-  directories one planning sweep lists. The probe uses one synthetic filesystem
-  and stops at the first `filesystem_decision` start event. A missing event
-  fails the measurement.
+- Target inventory (`activity.py`). Planning and the deletion pass share one
+  implementation of the walk, `inventory_target`, but not one traversal: with
+  the default getter, planning walks each target once, and the check just
+  before deletion asks the activity getter, which walks that target again.
+  Planning takes an `InventoryGetter`, which `inventory_getter` makes from the
+  `ActivityGetter` the sweep chose, once, for both passes: given `newest_mtime`
+  it walks, and with any other it asks the adapter and walks nothing. A
+  `Collector` is given the target and every entry in it with its `lstat`
+  result, except the cache marker and anything in a holding directory, the
+  holding directory included. A call with `None` for the status means that
+  something could not be read and the entries are not the complete set. The
+  collector's errors propagate. A collector costs one extra `lstat` for each
+  file, and one for the target and each directory in it; the command supplies
+  none yet. `tests/legacy_activity.py` is a frozen copy of the earlier walk,
+  kept until roadmap 2.1.2 is merged. It shares `entered_directories` and the
+  marker name with production. `tests/activity_trees.py` draws the trees on
+  which the two walks are compared, and `tests/listing_probe.py` counts, in a
+  child process, the directories one planning sweep lists. The probe uses one
+  synthetic filesystem and stops at the first `filesystem_decision` start
+  event. A missing event fails the measurement.
 - `ActiveBuildDetector` (`active_build.py`) reports active, uncertain, or free
   build ownership, and `LockProbe` (`cargo_locks.py`) reports a Cargo lock as
   held, free, or unknown. `proc_inspection.py` reads one process;
