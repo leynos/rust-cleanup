@@ -243,3 +243,11 @@ comparison counts do not independently establish each intended diagnostic.
 Retain them as counts of matching, non-empty error comparisons after four named
 mutations. Do not claim per-diagnostic coverage from these counts. No harness,
 source assertion, input strategy or original type check changes.
+
+## Restack on the published predecessor
+
+The seven commits of this slice were replayed unchanged from e66fd391 onto #114
+at 6f69d580. The receipt names e66fd391 as its reference, which the published
+predecessor no longer contains. Its five reference digests match the same files
+at 6f69d580, and its seven source digests match this branch, so the recorded
+comparison still describes these sources.
