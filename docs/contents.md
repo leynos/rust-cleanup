@@ -48,6 +48,8 @@ engineering references.
   built.
 - [Execution plan for roadmap 2.1.1](execplans/roadmap-2-1-1.md) records how
   the reusable target inventory was built.
+- [Execution plan for roadmap 2.2.1](execplans/roadmap-2-2-1.md) records how
+  the artefact settings and day durations were built.
 - [Proposed artefact policy](design/artefact-policy-proposal.toml) shows TTL
   in whole days, default `2d`; it is not a current config.
 - [Combined-sweep contract cases](design/combined-sweep-cases.json) specify
