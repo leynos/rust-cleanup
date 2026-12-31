@@ -9,6 +9,7 @@ import dataclasses
 import os
 import shutil
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - drives make's dry run.
+import types
 import typing as typ
 
 import pytest
@@ -24,6 +25,7 @@ if typ.TYPE_CHECKING:
 
     from cmd_mox import CmdMox
     from cmd_mox.ipc import Invocation
+    from cuprum import CommandResult, SafeCmd
 
 pytestmark = pytest.mark.cmd_mox(auto_lifecycle=False)
 HARNESS = 'def one(n):\n    """\n    post: True\n    """\n'
@@ -139,6 +141,31 @@ def test_a_broken_harness_cannot_qualify(
         "claim count" if content == b"def another(): pass" else "cannot read harness"
     )
     assert expected in outcome.lines[0], outcome.lines
+
+
+def test_a_run_that_names_no_claim_searches_every_required_one() -> None:
+    """Qualifying one claim must not pass for qualifying them all."""
+    searched: list[str] = []
+
+    def silent(command: SafeCmd, **_: object) -> CommandResult:
+        """Note the claim asked for and report nothing, which ends its search.
+
+        Returns
+        -------
+        CommandResult
+            A search that printed nothing.
+        """
+        searched.append(command.argv_with_program[-1])
+        result = types.SimpleNamespace(exit_code=0, stdout="", stderr="")
+        return typ.cast("CommandResult", result)
+
+    launch = crosshair_process.Launch(run=silent)
+
+    outcome = spread.spread(contract_manifest.MANIFEST, None, launch)
+
+    required = sorted(spread.required_claims(contract_manifest.MANIFEST))
+    assert sorted(searched) == required, searched
+    assert outcome.status == report_reader.UNVERIFIED, outcome.lines
 
 
 def test_an_unknown_claim_is_refused(harness: contracts.Harness) -> None:
