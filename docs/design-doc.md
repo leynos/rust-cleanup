@@ -672,8 +672,11 @@ dependencies outside production. The runner owns the manifest, budgets and
 verdicts because a process exit code alone cannot distinguish an unmet
 precondition from a successful search. Only command-line options can narrow the
 run. Inheriting options from the environment could silently change which claims
-were checked. This exception to the scripting standards also keeps the search
-reproducible across CI jobs.
+were checked. This exception to the scripting standards keeps the claims that
+are checked the same from one CI job to the next. It does not make the results
+of the search reproducible: whether a claim is confirmed still depends on the
+environment the search runs in, as the
+[developer guide](developers-guide.md#when-a-claim-counts) records.
 
 The contracts constrain policy values, finite usage and cutoff ranges, and
 special values such as the empty-target negative-infinity sentinel. Real
