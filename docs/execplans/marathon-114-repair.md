@@ -330,3 +330,9 @@ no longer contain; their results belong to those revisions only. Published #114
 had reorganized descriptor preparation, so the repeated-descriptor repair was
 ported into the new structure and the new tests failed before it. Host names
 were removed from the receipts and the developers' guide.
+
+The three runtime repairs have since moved into #114, one commit each, with
+their tests and guide text. This slice now carries only coverage tests, the
+installed custody trial and its records. It was replayed onto #114 at 86f78d31
+and compared with a three-way merge of its previous head; the only differences
+are the resolutions of three files that both sides changed.
