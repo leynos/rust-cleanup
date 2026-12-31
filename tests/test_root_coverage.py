@@ -138,7 +138,9 @@ def refused(pair: list[Path], capsys: pytest.CaptureFixture[str]) -> None:
     walked = _record(output.err, "discovery")
     assert walked["failed"] == 2, "lost inspection failures"
     assert walked["scanned_roots"] == walked["failed_roots"] == 1, "wrong totals"
-    assert "Scan roots scanned=1 failed=1" in output.err, "partial walk hidden"
+    assert "Scan roots scanned=1 failed=1" in output.err.splitlines(), (
+        "partial walk hidden"
+    )
     assert all((p / "project/target/build.o").exists() for p in pair), "removed output"
 
 
@@ -151,7 +153,7 @@ def test_decline_default_alias_to_home(home: Path) -> None:
     assert "unsafe-default" in {s.reason for s in selection.skipped}, "silent skip"
 
 
-def _unreached_selection(stderr: str) -> dict[str, object]:
+def _unreached_selection(stderr: str, expected: str) -> dict[str, object]:
     """Reject walk counts on an early exit, such as lock contention.
 
     Returns
@@ -159,6 +161,7 @@ def _unreached_selection(stderr: str) -> dict[str, object]:
     dict[str, object]
         The selection that did not reach discovery.
     """
+    assert expected in stderr.splitlines(), stderr
     assert "scanned_roots" not in stderr, "unreached scope counted"
     assert "Scan roots scanned=" not in stderr, "unreached scope reported"
     return _record(stderr, "root_selection")
@@ -177,7 +180,11 @@ def test_aliases_and_lock_contention(
         assert cli.main([str(home), str(alias), str(home / "child")]) == 0, (
             "lock failed"
         )
-    selected = _unreached_selection(capsys.readouterr().err)
+    selected = _unreached_selection(
+        capsys.readouterr().err,
+        "Scan roots origin=cli requested=3 effective=1 "
+        "absent=0 invalid=0 deduplicated=2",
+    )
     assert selected["origin"] == "cli", "lost explicit source"
     assert selected["requested_roots"] == 3, "lost explicit alias"
     assert selected["deduplicated_roots"] == 2, "lost nested or duplicate root"
@@ -192,13 +199,17 @@ def test_unreadable_configuration_is_not_a_partial_success(
     loop.symlink_to(loop)
     config = home / "config.toml"
     config.write_text(
-        '[scan]\nroots = ["~/loop", "~/missing", "~/config.toml", "~"]\n',
+        '[scan]\nroots = ["~/loop", "~/missing", "~/config.toml", "~", "~"]\n',
         encoding="utf-8",
     )
     with mock.patch.object(cli, "advisory_lock") as lock:
         assert cli.main(["--config", str(config)]) == 1, "inspection failure hidden"
         lock.assert_not_called()
-    selected = _unreached_selection(capsys.readouterr().err)
+    selected = _unreached_selection(
+        capsys.readouterr().err,
+        "Scan roots origin=config requested=5 effective=1 "
+        "absent=1 invalid=2 deduplicated=1",
+    )
     assert selected["absent_roots"] == 1, "missing path lost"
     assert selected["invalid_roots"] == 2, "loop or ordinary file lost"
     assert selected["outcome"] == "failed", "inspection failure suppressed"
@@ -236,7 +247,11 @@ def test_invalid_explicit_selection_stops_at_first_failure(
     lock.assert_not_called()
     load.assert_not_called()
     stderr = capsys.readouterr().err
-    selected = _unreached_selection(stderr)
+    expected = (
+        "Scan roots origin=cli requested=3 effective=0 "
+        f"absent={int(missing)} invalid={int(not missing)} withheld=2"
+    )
+    selected = _unreached_selection(stderr, expected)
     assert selected["origin"] == "cli", "invalid explicit selection lost"
     assert selected["outcome"] == "failed", "rejected selection reported success"
     assert selected["requested_roots"] == 3, "argument count changed"
@@ -244,7 +259,6 @@ def test_invalid_explicit_selection_stops_at_first_failure(
     assert selected["absent_roots"] == int(missing), "misclassified absence"
     assert selected["invalid_roots"] == int(not missing), "misclassified invalidity"
     assert selected["withheld_roots"] == 2, "unexamined entries were classified"
-    assert "Scan roots origin=cli requested=3 effective=0" in stderr, "missing summary"
 
 
 @pytest_bdd.when("the operator previews cleanup with the former defaults")
@@ -292,7 +306,9 @@ def test_holding_root_is_neither_walked_nor_failed(
     assert walked["failed_roots"] == walked["failed"] == walked["scanned"] == 0, (
         "a holding exclusion must neither fail nor discover targets"
     )
-    assert "Scan roots scanned=1 failed=0" in stderr, "incorrect human coverage"
+    assert "Scan roots scanned=1 failed=0" in stderr.splitlines(), (
+        "incorrect human coverage"
+    )
 
 
 def test_home_inspection_failure(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:

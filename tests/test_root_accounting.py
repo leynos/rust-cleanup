@@ -3,16 +3,21 @@
 import contextlib
 import json
 import tempfile
+import typing as typ
 from pathlib import Path
 from unittest import mock
 
-from conftest import RecordingSink
+from conftest import RecordingSink, make_target
 from hypothesis import event, example, given
 from hypothesis import strategies as st
 from scan_root_support import CONVENTIONAL_ROOTS
+from test_root_substitution import _observe_walk
 
 from rust_cleanup import cli, discovery, root_coverage, sweep_discovery
 from rust_cleanup.roots import ScanRootError, select_scan_roots
+
+if typ.TYPE_CHECKING:
+    import pytest
 
 _NAMES = st.lists(
     st.sampled_from(("top", "top/sub", "alias", "missing", "file")),
@@ -166,3 +171,28 @@ def test_walk_partition(results: list[int]) -> None:
     assert scan.scanned_roots == results.count(0), "wrong completion count"
     assert scan.failed_roots == sum(n > 0 for n in results), "wrong failure count"
     assert scan.failures == sum(max(n, 0) for n in results), "lost inspection errors"
+
+
+def test_parent_redirected_during_its_walk(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Discard the only walk when its parent changes under it and stays changed."""
+    parent, other = tmp_path / "parent", tmp_path / "other"
+    root = parent / "projects"
+    make_target(root, "project", 1)
+    replacement = make_target(other / "projects", "project", 1)
+
+    def redirect() -> None:
+        """Point the parent elsewhere within this fixture, and leave it there."""
+        parent.rename(tmp_path / "moved")
+        parent.symlink_to(other, target_is_directory=True)
+
+    walked = _observe_walk(tmp_path, monkeypatch, after_root=redirect)
+    scan = sweep_discovery.scan_roots((root,))
+    assert walked[0] == root, walked
+    assert parent.is_symlink(), "substitution was not reached"
+    assert not scan.complete, scan
+    assert (scan.scanned_roots, scan.failed_roots) == (0, 1), scan
+    assert not scan.targets, scan
+    assert not scan.base_accepted, scan
+    assert replacement.is_dir(), replacement

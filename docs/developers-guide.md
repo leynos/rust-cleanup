@@ -1068,6 +1068,39 @@ and withhold the remaining arguments. The `_dispatch` boundary catches both
 initial validation and a subsequent selection error. Trust-output validation
 keeps its own error path. The `origin` token stays out of metric labels.
 
+The types that carry this evidence live in `rust_cleanup/root_coverage.py`.
+`Origin` names the source of the scope: `builtin`, `config` or `cli`.
+`SkipReason` is the bounded cause of an exclusion: `missing`, `not-directory`,
+`duplicate`, `nested`, `unreadable` or `unsafe-default`. `ScanRootError` takes
+a keyword-only `reason: SkipReason`, which defaults to `unreadable`, and
+`SkippedRoot.reason` is a `SkipReason`. Both functions return a `RootCoverage`
+record:
+
+| Field          | Meaning                                                    |
+| -------------- | ---------------------------------------------------------- |
+| `origin`       | The `Origin` of the requested paths                        |
+| `requested`    | Entries the operator or the defaults asked for             |
+| `effective`    | Roots that would be walked                                 |
+| `absent`       | Entries that do not exist                                  |
+| `invalid`      | Entries that cannot be used, for any other reason          |
+| `deduplicated` | Duplicate or nested entries                                |
+| `failed`       | Whether the selection refuses the run                      |
+| `withheld`     | Arguments left unexamined by a rejection, otherwise `None` |
+
+`render.render_root_selection(coverage)` writes one line to standard error:
+`Scan roots origin=… requested=… effective=… absent=… invalid=…`, ending in
+`deduplicated=…`, or in `withheld=…` after a rejection.
+`render.render_root_walks(outcome)` writes `Scan roots scanned=… failed=…` to
+standard error after a sweep returns.
+
+The CLI publishes the same selection as a `root_selection` event, with the
+counters `requested_roots`, `roots` (the effective count), `absent_roots`,
+`invalid_roots` and either `deduplicated_roots` or `withheld_roots`. The
+`discovery` event carries `scanned_roots` and `failed_roots`. These names
+belong to the record vocabulary described under
+[Metrics export](#metrics-export), so change `observability.py` and
+`tests/telemetry_vocabulary.py` together.
+
 Only discovery can establish whether a walk occurred. Count successful and
 failed walks in `sweep_discovery.scan_roots` using the existing per-root
 inspection and holding evidence. A holding directory selected as a root
@@ -1566,15 +1599,20 @@ because a later walk can invalidate an earlier root. This adds root metadata
 reads and no new directory traversal. Never promote a changed target or holding
 name to its replacement destination, even within another selected root.
 Identification and the live scope check must retain the original name. These
-checks cannot detect a swap restored between observations.
+checks cannot detect a swap restored between observations. A concurrent rename
+after a directory yield may redirect a pending child lookup. The pathname walk
+can therefore observe entries outside the selected root. If the redirection
+persists, the post-walk check rejects the entire result before the next root is
+checked.
 
 Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
 once before the sweep. After invocation locking the CLI passes the names
 already selected to the internal cleanup_selected_roots entry point. Both
 routes construct one sweep. Repeating resolution at that boundary could follow
 a new alias. The stability predicate in scan_roots defaults to the filesystem
-check before, after and across walks. Only synthetic accounting tests should
-substitute a predicate for names that do not exist.
+check before, after and across walks. Its type is the `StableRoot` alias in
+`sweep_discovery.py`, a callable from a root path to `bool`. Only synthetic
+accounting tests should substitute a predicate for names that do not exist.
 
 ### Generated redirection checks
 

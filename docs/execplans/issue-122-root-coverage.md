@@ -548,17 +548,26 @@ There is no claim that pathname discovery prevents every read outside the root
 during concurrent renames. Stronger read confinement would require a separate
 traversal design. No deletion rule changes here.
 
-- [ ] In a private fixture redirect the selected name after the first real
+- [x] In a private fixture redirect the selected name after the first real
   directory yield. Keep it changed until aggregation. Verify the schedule,
   failed root and empty accepted result, including base provenance. Contrast
   the stable walk. Omit the post-walk check in a private copy and verify the
   observation is rejected at the intended boundary independently of the final
   set check. Document both the read limit and the abandonment boundary in the
   design, guide and telemetry docstring.
-- [ ] Require complete human selection lines for aliases, invalid config
+- [x] Require complete human selection lines for aliases, invalid config
   and both explicit failures alongside the structured assertions. Substitute an
   incorrect final field and require the new tests to fail between passes. Reuse
   the existing walk and CLI fixtures. Limit additions to 75 Python lines.
   Repeat focused coverage and substitution checks, CodeScene, all seven gates
   and review. Discard any fixture that needs a live home or permits a changed
   name to supply accepted output.
+
+M6 evidence, 31 December 2026: a second fixture redirects the parent of the
+only selected root after its first directory yield, under the default
+predicate, and requires no completed walk. Four seeded faults each failed their
+control: no name recheck, swapped absent and invalid counts, a deduplicated
+label on withheld arguments and a wrong failed count. Omitting only the
+post-walk check also failed the yield-time control. The test additions came to
+about 100 lines, over the 75-line limit above, because of the parent case.
+CodeScene and hosted review are still outstanding.
