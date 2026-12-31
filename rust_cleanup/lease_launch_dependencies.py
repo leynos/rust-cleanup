@@ -16,7 +16,15 @@ if typ.TYPE_CHECKING:
 
 @dc.dataclass(frozen=True, slots=True)
 class LaunchDependencies:
-    """Independent startup adapters, e.g. a fake workload with real custody."""
+    """Independent startup adapters, e.g. a fake workload with real custody.
+
+    Attributes
+    ----------
+    process : CustodyProcess
+        Fork, session, descriptor and diagnostic operations for the custodian.
+    workload : collections.abc.Callable
+        Starts the command with its environment and returns its status.
+    """
 
     process: CustodyProcess = PROCESS
     workload: cabc.Callable[[cabc.Sequence[str], cabc.Mapping[str, str]], int] = (

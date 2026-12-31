@@ -81,6 +81,18 @@ def main(
 ) -> int:
     """Run one workload under shared leases and return its status.
 
+    Parameters
+    ----------
+    argv : collections.abc.Sequence[str] | None, default=None
+        Command-line arguments; ``None`` reads :data:`sys.argv`.
+    lease_registry : LeaseRegistry | None, default=None
+        Registry to acquire from. ``None`` selects the default user registry.
+    environment : collections.abc.Mapping[str, str] | None, default=None
+        Inherited environment to classify and pass on. ``None`` reads
+        :data:`os.environ`.
+    dependencies : LaunchDependencies | None, default=None
+        Custody process and workload effects. ``None`` selects the real ones.
+
     Returns
     -------
     int
