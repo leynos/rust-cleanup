@@ -83,6 +83,16 @@ def test_failed_diagnostic_preserves_the_original_fence_exception(
     )
 
 
+@pytest.mark.parametrize("failure", [RuntimeError, KeyboardInterrupt])
+def test_a_notice_lets_other_reporter_failures_propagate(
+    failure: type[BaseException],
+) -> None:
+    """Only transport errors are contained, not bugs or interruption."""
+    process = dataclasses.replace(PROCESS, report=mock.Mock(side_effect=failure))
+    with pytest.raises(failure):
+        process.notice("armed")
+
+
 def test_validation_failure_survives_failed_close_of_a_received_right(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
