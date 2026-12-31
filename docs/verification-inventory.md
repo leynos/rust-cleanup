@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 77 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 87 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -95,6 +95,16 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `atime_mount_properties`: `a_mount_id_has_at_most_twenty_digits`                                      | Up to 20 digits parse; 21 and more do not                                                                      | Over 60 digits; parent ID                                                                                                 |
 | `atime_mount_properties`: `a_nul_anywhere_makes_a_table_unusable`                                     | A NUL at any offset gives `unavailable`                                                                        | More than one entry or NUL                                                                                                |
 | `atime_mount_properties`: `a_table_damaged_in_a_known_way_is_unavailable`                             | A NUL, cut last line, stray backslash, or 21-digit ID gives `unavailable`                                      | Other damage; tables other than two lines; more than one damage; IDs over 40 digits                                       |
+| `custody_close_properties`: `close_history_attempts_every_right_and_retains_first_failure`            | Each right gets one close, in order; the first `OSError` is returned                                           | Over eight rights; repeated numbers; real descriptors, as `close` is a double; failures other than `OSError`              |
+| `custody_close_properties`: `validation_history_retains_primary_and_bounded_cleanup_context`          | A validation failure stays primary, with one note exactly when a close fails; every right is attempted         | Accepted or merely refused packets; failures other than `OSError`; real receipt and descriptors; over eight rights        |
+| `custody_marker_properties`: `marker_conflicts_preserves_legacy_and_neutral_candidates`               | Legacy integers, then ASCII digit runs of the offer and control values, in order with duplicates               | Absent variables; values built from over six pieces; large numbers except where free text draws them                      |
+| `custody_scope`: `only_empty_scope_permits_release`                                                   | The wait ends only on an empty or removed scope; a read error propagates; unknown state is reported once       | Over 32 readings; other malformed records and error numbers; a failing reporter; interrupted waits; a real cgroup         |
+| `lease_custody`: `legacy_is_never_translated`                                                         | Any legacy list alone is refused in strict mode and accepted otherwise                                         | Environments that also carry the v1 offer or control variables; an absent legacy variable                                 |
+| `lease_custody_lifecycle`: `generated_fence_history`                                                  | Real custodians and locks: cleanup is refused while any link remains, in any completion and recovery order     | Over six owners; owners starting after one ends; several trees; loss before arming; a real cgroup or supervisor           |
+| `lease_handoff_properties`: `a_screening_refusal_unwinds_the_complete_acquired_prefix`                | A rejection or raising screen at any position releases every acquired lease in reverse order                   | Over eight units; real locks; a release that raises; a registry refusal in the same run                                   |
+| `lease_handoff_properties`: `acquisition_exception_unwinds_and_preserves_original_exception`          | A raising acquisition releases the prefix in reverse order and re-raises the same object                       | Interrupts and other non-`Exception` failures; a screen supplied; over eight units; real locks                            |
+| `lease_handoff_properties`: `partial_acquisition_unwinds_every_prior_lease_in_reverse_order`          | A busy unit returns its status and no leases, after releasing the prefix in reverse order                      | Unknown status; runs where every unit is acquired; a screen supplied; over eight units; real locks                        |
+| `lease_handoff_properties`: `strict_handoff_keeps_one_inheritable_descriptor_per_identity`            | One inheritable descriptor per locked file, unchanged when the leases are listed twice                         | Separate opens of one file; aliases split across leases; inheritable input; failing flag calls; legacy preparation        |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a
