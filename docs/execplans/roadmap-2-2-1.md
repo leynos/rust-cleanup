@@ -488,13 +488,12 @@ Its other properties (state decoding, telemetry, StatsD lines) are untouched.
 
 ## Concrete steps
 
-Run from the worktree root. Gates run one at a time through the shared queue:
+Run from the worktree root, one gate at a time:
 
 ```bash
-UV_PYTHON=3.14 TMPDIR=/var/tmp/claude-1000 \
-  PYTEST_ADDOPTS=--basetemp=/var/tmp/claude-1000/pytest/r221 \
-  PYTEST_XDIST_WORKERS=4 env --default-signal=HUP,INT,QUIT \
-  <gate-slot.sh> -m 16G make <target>
+UV_PYTHON=3.14 PYTEST_XDIST_WORKERS=4 \
+  PYTEST_ADDOPTS=--basetemp="${TMPDIR:-/var/tmp}/pytest-r221" \
+  env --default-signal=HUP,INT,QUIT make <target>
 ```
 
 with `<target>` each of `fmt`, `check-fmt`, `lint`, `typecheck`, `markdownlint`,
