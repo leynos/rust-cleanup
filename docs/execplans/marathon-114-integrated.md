@@ -126,3 +126,9 @@ these checks.
   launch command. The wire protocol is unchanged. Planted faults for release on
   unknown or populated scopes, a dropped marker screen and a skipped unwind
   each failed the lease and custody tests.
+- [x] EP-L6. Repair four faults before publication, one commit each: release a
+  lease when screening it or locking its second target raises; keep a repeated
+  descriptor number inheritable; contain a diagnostic `OSError` in the
+  custodian; keep a validation failure primary when a close also fails. No
+  repair brings a release forward. Production cannot repeat a descriptor number
+  today.
