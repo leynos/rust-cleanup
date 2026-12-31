@@ -43,6 +43,29 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.timing import Monotonic
 
 
+def chosen[T](given: T | None, default: T) -> T:
+    """Pick an injected port, or the default when none was given.
+
+    Parameters
+    ----------
+    given : T | None
+        What the caller injected.
+    default : T
+        The adapter to use when nothing was.
+
+    Returns
+    -------
+    T
+        ``given`` unless it is ``None``, however it reads as a truth value.
+
+    Examples
+    --------
+    >>> chosen(0, 1), chosen(None, 1)
+    (0, 1)
+    """
+    return default if given is None else given
+
+
 @dataclasses.dataclass(frozen=True, slots=True)
 class CleanupRun:
     """Dependencies and options for one injected cleanup sweep.

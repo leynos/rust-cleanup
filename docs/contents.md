@@ -46,6 +46,8 @@ engineering references.
 - [Execution plan for roadmap 1.3.2](execplans/roadmap-1-3-2.md) records how
   the default-threshold and age claims and the environment-size spread were
   built.
+- [Execution plan for roadmap 2.1.1](execplans/roadmap-2-1-1.md) records how
+  the reusable target inventory was built.
 - [Proposed artefact policy](design/artefact-policy-proposal.toml) shows TTL
   in whole days, default `2d`; it is not a current config.
 - [Combined-sweep contract cases](design/combined-sweep-cases.json) specify

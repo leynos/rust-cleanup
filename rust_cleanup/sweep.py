@@ -13,7 +13,7 @@ deletes what is allowed and prints nothing; callers render `CleanupOutcome`.
 import functools
 import typing as typ
 
-from rust_cleanup import discovery, fallback_survey, sweep_discovery
+from rust_cleanup import activity, discovery, fallback_survey, sweep_discovery
 from rust_cleanup.active_build import active_build_factory, inspect_active_builds
 from rust_cleanup.cargo_locks import FileLockProbe
 from rust_cleanup.diagnostics import (
@@ -46,7 +46,7 @@ from rust_cleanup.provenance_store import PROVENANCE_DIR_NAME, ProvenanceStore
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.removal import delete_directory, delete_leftover
-from rust_cleanup.run import CleanupRun
+from rust_cleanup.run import CleanupRun, chosen
 from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_enrolment import Enrolment
 from rust_cleanup.sweep_registry import sweep_registry
@@ -76,7 +76,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.discovery import FallbackChecker
     from rust_cleanup.observability import EventPort
     from rust_cleanup.pressure import FilesystemIdentity
-    from rust_cleanup.reclaim import ActivityGetter, TargetCandidate
+    from rust_cleanup.reclaim import TargetCandidate
 
 
 def cleanup_scan_roots(
@@ -122,11 +122,9 @@ class _CleanupSweep:
 
     def _adopt_adapters(self, run: CleanupRun) -> None:
         """Adopt the filesystem adapters ``run`` injects, defaulting the rest."""
-        self.usage_getter = run.usage_getter or usage_percent
-        self.identity_getter = run.identity_getter or filesystem_identity
-        self.activity_getter: ActivityGetter = (
-            run.activity_getter or discovery.newest_mtime
-        )
+        self.usage_getter = chosen(run.usage_getter, usage_percent)
+        self.identity_getter = chosen(run.identity_getter, filesystem_identity)
+        self.activity_getter = chosen(run.activity_getter, discovery.newest_mtime)
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory
             if run.delete_directory is not None
@@ -191,7 +189,7 @@ class _CleanupSweep:
             config=run.config,
             store=self.store,
             usage_getter=self.usage_getter,
-            activity_getter=self.activity_getter,
+            inventory_getter=activity.inventory_getter(self.activity_getter),
             detector=self.detector,
             lock_probe=self.lock_probe,
             lease_probe=self.lease_guard,

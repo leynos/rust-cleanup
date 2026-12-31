@@ -1144,6 +1144,12 @@ target, and `delete_leftover(holding, *, take_target)` finishes a
 too. If a caller sets `delete_directory` and not `delete_leftover`, stopped
 removals are left alone.
 
+`CleanupRun` also takes `usage_getter`, `identity_getter` and
+`activity_getter`. Only `None` selects the built-in default for these. A
+supplied callable is used even when it is falsey, such as an object whose
+`__bool__` returns `False`; earlier builds replaced one with the default. Pass
+`None` to select the default.
+
 Discovery is a query in its own right, and it is reached through
 `rust_cleanup.discovery.scan_target_dirs`. That function always returns a
 `DiscoveryScan`, whose `targets` are the discovered build-output directories,
