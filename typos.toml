@@ -30,6 +30,7 @@ extend-exclude = [
 [default]
 locale = "en-gb"
 extend-ignore-re = [
+    "\"--color\"",
     "(?m)^            \\(\"mold\", \"-run\", \"cargo\", \"build\", \"--target-dir\", \"/x\"\\),$",
     "(?m)^    \"mold\",$",
     "(?m)^FORBIDDEN_SHORT = \"UPn\"$",
@@ -48,6 +49,7 @@ extend-ignore-re = [
     "\\bCARGO_TERM_COLOR\\b",
     "\\bNO_COLOR\\b",
     "\\bartifact-(?:name|server-path)\\b",
+    "\\bartifact-name\\b",
     "\\bcolor-(?:mix|contrast)\\b",
     "\\bhonor_labels\\b",
     "\\brust-analyzer\\b",
