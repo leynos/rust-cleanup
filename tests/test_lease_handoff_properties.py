@@ -4,6 +4,7 @@ Generated descriptor offers complement the custody policy table and real
 launcher tests by checking inherited descriptor ownership across inputs.
 """
 
+import functools as ft
 import os
 import tempfile
 import typing as typ
@@ -131,43 +132,59 @@ def test_partial_acquisition_unwinds_every_prior_lease_in_reverse_order(
     )
 
 
+class _ScreeningError(Exception):
+    """An ordinary failure raised while a lease is being screened."""
+
+
+@pytest.mark.parametrize("failure", [None, _ScreeningError, KeyboardInterrupt])
 @hyp.given(
     unit_count=st.integers(min_value=1, max_value=8),
     index=st.integers(min_value=0, max_value=7),
 )
-def test_a_rejected_lease_unwinds_the_complete_acquired_prefix(
-    unit_count: int, index: int
+def test_a_screening_refusal_unwinds_the_complete_acquired_prefix(
+    failure: type[BaseException] | None, unit_count: int, index: int
 ) -> None:
-    """A rejected lease is a distinct outcome at every acquisition position."""
+    """A rejection or a raising screen releases every lease at any position."""
     position = min(index, unit_count - 1)
     released: list[int] = []
     registry = _FailingRegistry(unit_count, released)
     screened: list[tuple[Lease, list[int]]] = []
 
     def rejects(lease: Lease) -> bool:
-        """Reject only at the generated acquisition position.
+        """Refuse only at the generated acquisition position.
 
         Returns
         -------
         bool
             Whether the caller cannot accept this lease.
+
+        A configured failure is raised instead of returning at that position.
         """
         screened.append((lease, list(released)))
-        return len(screened) == position + 1
+        refused = len(screened) == position + 1
+        if refused and failure is not None:
+            raise failure
+        return refused
 
-    result = acquire_all(
+    acquire = ft.partial(
+        acquire_all,
         typ.cast("LeaseRegistry", registry),
         [Path(f"unit-{n}") for n in range(unit_count)],
         wait=False,
         rejects=rejects,
     )
-    assert isinstance(result, RejectedLease), "the rejection is its own outcome"
-    assert len(screened) == position + 1, "acquisition stops at the rejected lease"
+    if failure is None:
+        assert isinstance(acquire(), RejectedLease), "rejection is its own outcome"
+    else:
+        with pytest.raises(failure):
+            acquire()
+
+    assert len(screened) == position + 1, "acquisition stops at the refused lease"
     assert all(not already for _, already in screened), (
         "every lease is screened while all acquired leases are still held"
     )
     assert released == list(reversed(range(position + 1))), (
-        "rejection must unwind every acquired lease in reverse order"
+        "the current and every earlier lease must be released in reverse order"
     )
 
 

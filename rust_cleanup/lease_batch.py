@@ -71,11 +71,11 @@ def acquire_all(
             if status is not LeaseStatus.ACQUIRED or lease is None:
                 release_all(held)
                 return Acquisition(status, [])
+            # Held before it is screened, so that a raising screen releases it.
+            held.append(lease)
             if rejects is not None and rejects(lease):
-                lease.release()
                 release_all(held)
                 return RejectedLease()
-            held.append(lease)
     except BaseException:
         release_all(held)
         raise
