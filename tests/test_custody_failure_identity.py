@@ -1,14 +1,20 @@
-"""Diagnostic failures cannot interrupt or replace a custody outcome."""
+"""Diagnostic and cleanup failures cannot replace the primary custody outcome."""
 
+import contextlib
 import dataclasses
+import os
+import typing as typ
 from unittest import mock
 
 import pytest
 from test_custody_diagnostics import _run_watch
 
-from rust_cleanup import lease_custody
+from rust_cleanup import custody_arm, lease_custody
 from rust_cleanup.custody_environment import KERNEL
 from rust_cleanup.custody_process import PROCESS
+
+if typ.TYPE_CHECKING:
+    from pathlib import Path
 
 
 def quiet_custody(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -75,3 +81,45 @@ def test_failed_diagnostic_preserves_the_original_fence_exception(
     assert caught.value is error, (
         "the failure diagnostic replaced the primary exception"
     )
+
+
+def test_validation_failure_survives_failed_close_of_a_received_right(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Every close is attempted while the validation failure stays primary."""
+    rights = [os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY) for _ in range(2)]
+    primary = OSError("owned validation failure")
+    closer = os.close
+    attempts: list[int] = []
+
+    def close(descriptor: int) -> None:
+        """Record and refuse one close, without claiming that it succeeded.
+
+        Raises
+        ------
+        OSError
+            The first owned descriptor deliberately remains open.
+        """
+        attempts.append(descriptor)
+        if descriptor == rights[0]:
+            message = "owned close failure"
+            raise OSError(message)
+        closer(descriptor)
+
+    monkeypatch.setattr(custody_arm, "_receive_arm", lambda _: (b"arm", rights, 0))
+    monkeypatch.setattr(custody_arm, "_accept_arm", mock.Mock(side_effect=primary))
+    try:
+        with monkeypatch.context() as patch:
+            patch.setattr(os, "close", close)
+            with pytest.raises(OSError, match="owned") as caught:
+                custody_arm.receive_scope_or_close_rights(typ.cast("typ.Any", None))
+        assert caught.value is primary, "cleanup replaced the validation failure"
+        assert primary.__notes__ == ["Received custody rights cleanup also failed"], (
+            "the cleanup failure needs bounded diagnostic context"
+        )
+        assert set(attempts) == set(rights), "a failed close hid another owned right"
+        assert len(attempts) == len(rights), "a received right was closed twice"
+    finally:
+        for descriptor in rights:
+            with contextlib.suppress(OSError):
+                closer(descriptor)

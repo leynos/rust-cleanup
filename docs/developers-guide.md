@@ -1141,16 +1141,18 @@ The ratified contained, uncached v1 path separates offer compatibility in
 launcher composes an offer before replacing itself. Only the custodian uses
 `custody_arm.py`. Its receiver consumes one message and hands the raw rights to
 the caller. The validator borrows those descriptors while checking the packet
-and querying the scope. `receive_scope_or_close_rights` closes all rights on
-rejection or error, attempting each close even if another fails. On success it
-returns the open events handle to the custodian. `lease_custody.py` owns
-process supervision. `custody_scope.py` validates and polls the original events
-handle, and `custody_fences.py` creates persistent links before the `armed`
-acknowledgement. `custody_environment.py` supplies kernel operations for
-deterministic tests. `custody_diagnostics.py` defines the bounded diagnostic
-vocabulary and selects journal priority. `custody_process.py` groups the
-injectable fork, session, descriptor-discovery and diagnostic operations used
-by the supervisor.
+and querying the scope. `receive_scope_or_close_rights` attempts every owned
+close on rejection or error, even when another close fails. A validation
+failure stays primary if cleanup also fails, with a bounded note; a
+cleanup-only failure propagates. A failed close is not evidence that its
+descriptor closed. On success it returns the open events handle to the
+custodian. `lease_custody.py` owns process supervision. `custody_scope.py`
+validates and polls the original events handle, and `custody_fences.py` creates
+persistent links before the `armed` acknowledgement. `custody_environment.py`
+supplies kernel operations for deterministic tests. `custody_diagnostics.py`
+defines the bounded diagnostic vocabulary and selects journal priority.
+`custody_process.py` groups the injectable fork, session, descriptor-discovery
+and diagnostic operations used by the supervisor.
 
 Pass a `CustodyProcess` to `lease_launcher.main` to replace the reporter once.
 The launcher reports a failed custody start only after releasing the leases and
@@ -1161,7 +1163,9 @@ reporting boundary: an `OSError` from its reporter cannot strand verified
 empty-scope fences or replace an original persistence error. It delegates to
 the same injected reporter, without swallowing programmer errors or process
 interruption. Reuse this boundary for custody lifecycle notices; do not create
-another logging port.
+another logging port. The receiver-local `_close_rights` helper aggregates
+close attempts separately from primary validation errors; the existing fence
+cleanup helper aggregates path removals and does not own received rights.
 
 The supervisor owns placement and launch gating. The custodian owns registry
 locks and fences. An uncertain read or failed acknowledgement never authorizes
