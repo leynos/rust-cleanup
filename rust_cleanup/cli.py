@@ -90,7 +90,9 @@ def _load_cli_config(
         return None
 
 
-def _run_cleanup(roots: tuple[Path, ...], run: CleanupRun, *, verbose: bool) -> int:
+def _run_cleanup(
+    roots: tuple[Path, ...], run: CleanupRun, events: EventPort, *, verbose: bool
+) -> int:
     """Run one locked multi-root cleanup sweep and report its outcome.
 
     Returns
@@ -98,8 +100,7 @@ def _run_cleanup(roots: tuple[Path, ...], run: CleanupRun, *, verbose: bool) -> 
     int
         The CLI status for lock contention, failure, or pressure outcome.
     """
-    # ``_dispatch`` always wires both, although the library type allows neither.
-    events = typ.cast("EventPort", run.events)
+    run = dataclasses.replace(run, events=events)
     correlation = run.correlation
     try:
         with advisory_lock(lock_path()) as acquired:
@@ -174,12 +175,11 @@ def _dispatch(
     run = CleanupRun(
         config=config,
         dry_run=args.dry_run,
-        events=events,
         correlation=correlation,
         usage_getter=host.usage_getter,
         active_build_detector=host.active_build_detector,
     )
-    return _run_cleanup(selection.roots, run, verbose=args.verbose)
+    return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
 
 
 def _trust_output_or_conflict(args: CliArguments, trusted: tuple[Path, ...]) -> int:
