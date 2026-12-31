@@ -11,10 +11,12 @@ launcher does not pay for Cyclopts.
 The grammar follows the one argparse offered, apart from the deliberate changes
 ADR 005 lists: the same option names and short forms, positional paths, ``--``
 ending the options, ``--name=value``, bundled short flags, a repeated scalar
-option keeping its last value (with every occurrence still checked), and
+option keeping its last value (numbers, flags and the artefact age checked
+at every occurrence), and
 repeated ``--trust-output`` keeping every path. Cyclopts' own additions that
 would add to that grammar are switched off: there is no ``--version`` flag, no
 ``--no-<flag>`` negation, and no environment-variable configuration.
+``--no-artefacts`` is an option of its own, not a generated negation.
 Configuration files are read by
 :mod:`rust_cleanup.config_loading`, not by Cyclopts.
 """
@@ -27,65 +29,12 @@ from pathlib import Path  # ruff: ignore[typing-only-standard-library-import] - 
 import cyclopts
 from cyclopts import App, Parameter
 
+from rust_cleanup.cli_converters import ArtefactAge, Percent, Switch  # ruff: ignore[typing-only-first-party-import] - Cyclopts reads the annotations at run time.
+
 USAGE_ERROR_STATUS = 2
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-
-    from cyclopts import Token
-
-
-def _decimal_percent(_target: object, tokens: cabc.Sequence[Token]) -> int:
-    """Convert a percentage option, checking every occurrence of it.
-
-    Each occurrence must be a decimal integer exactly as Python's ``int`` reads
-    one, and the last one wins. Cyclopts' own integer coercion also accepts
-    ``1.5`` (rounding it) and ``0x10``, and a percentage that silently changes
-    value is worse than one that is refused.
-
-    Parameters
-    ----------
-    _target : object
-        The annotated type; unused because the target is always ``int``.
-    tokens : collections.abc.Sequence[cyclopts.Token]
-        The value of every occurrence of the option, in order.
-
-    Returns
-    -------
-    int
-        The last percentage given.
-
-    Raises
-    ------
-    cyclopts.CoercionError
-        If any occurrence is not a decimal integer. It carries that token, so
-        the usage error names the option and shows the refused text.
-
-    Examples
-    --------
-    >>> class _Token:
-    ...     def __init__(self, value):
-    ...         self.value = value
-    >>> _decimal_percent(int, [_Token("60"), _Token("7_0")])
-    70
-    """
-    values: list[int] = []
-    for token in tokens:
-        try:
-            values.append(int(token.value))
-        except ValueError as error:
-            raise cyclopts.CoercionError(msg=str(error), token=token) from error
-    return values[-1]
-
-
-# Cyclopts drops all but the last occurrence of a scalar option before it
-# converts, so an earlier bad value would never be seen. ``n_tokens=-1`` makes
-# it keep every occurrence while each one still takes a single word. That also
-# appends ``...`` to the help's type name, so the name is given explicitly.
-type _Percent = typ.Annotated[
-    int | None,
-    Parameter(converter=_decimal_percent, n_tokens=-1, metavar="INT"),
-]
 
 
 @Parameter(name="*")
@@ -138,7 +87,7 @@ class InvocationOptions:
 @Parameter(name="*")
 @dataclasses.dataclass(frozen=True, slots=True)
 class PolicyOverrides:
-    """Retention-policy values given on the command line.
+    """Retention-policy and artefact values given on the command line.
 
     Each field is the option of the same name with hyphens, and ``None`` means
     the option was not given.
@@ -159,6 +108,14 @@ class PolicyOverrides:
         Used-capacity percentage that recovers from critical mode.
     critical_stale_after : str | None
         Critical-mode inactivity cutoff, for example ``2m``.
+    artefacts : list[bool] | None
+        One value for each ``--artefacts``. The switches are lists because
+        Cyclopts keeps only the last occurrence of a plain flag, which would
+        hide an earlier ``=false``.
+    no_artefacts : list[bool] | None
+        One value for each ``--no-artefacts``.
+    artefact_stale_after : str | None
+        Artefact age limit in whole days, for example ``7d``.
     """
 
     normal_stale_after: typ.Annotated[
@@ -168,11 +125,11 @@ class PolicyOverrides:
         ),
     ] = None
     pressure_enter_percent: typ.Annotated[
-        _Percent,
+        Percent,
         Parameter(help="Used-capacity percentage that enters pressure mode"),
     ] = None
     pressure_exit_percent: typ.Annotated[
-        _Percent,
+        Percent,
         Parameter(help="Used-capacity percentage that recovers from pressure mode"),
     ] = None
     pressure_stale_after: typ.Annotated[
@@ -182,11 +139,11 @@ class PolicyOverrides:
         ),
     ] = None
     critical_enter_percent: typ.Annotated[
-        _Percent,
+        Percent,
         Parameter(help="Used-capacity percentage that enters critical mode"),
     ] = None
     critical_exit_percent: typ.Annotated[
-        _Percent,
+        Percent,
         Parameter(help="Used-capacity percentage that recovers from critical mode"),
     ] = None
     critical_stale_after: typ.Annotated[
@@ -195,6 +152,57 @@ class PolicyOverrides:
             help="Critical-mode inactivity cutoff, for example 2m", metavar="DURATION"
         ),
     ] = None
+    artefacts: typ.Annotated[
+        Switch,
+        Parameter(
+            help=(
+                "Allow removal of old build artefacts from targets that are kept "
+                "(default). No effect yet in this release"
+            )
+        ),
+    ] = None
+    no_artefacts: typ.Annotated[
+        Switch,
+        Parameter(
+            help=(
+                "Remove only whole targets; overrides the configuration file. "
+                "No effect yet in this release"
+            )
+        ),
+    ] = None
+    artefact_stale_after: typ.Annotated[
+        ArtefactAge,
+        Parameter(
+            help=(
+                "Whole days after which a build artefact counts as old, for "
+                "example 7d. No effect yet in this release"
+            )
+        ),
+    ] = None
+
+
+def loader_values(overrides: PolicyOverrides) -> dict[str, object]:
+    """Give the policy options as the configuration loader takes them.
+
+    Parameters
+    ----------
+    overrides : PolicyOverrides
+        The options as parsed.
+
+    Returns
+    -------
+    dict[str, object]
+        Every field by name, a given switch as ``True``.
+
+    Examples
+    --------
+    >>> loader_values(PolicyOverrides(artefacts=[True, True]))["artefacts"]
+    True
+    """
+    values = dataclasses.asdict(overrides)
+    for name in ("artefacts", "no_artefacts"):
+        values[name] = True if values[name] else None
+    return values
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -273,6 +281,25 @@ def _collect(
     )
 
 
+def _switch_error(overrides: PolicyOverrides) -> str | None:
+    """Return why the artefact switches cannot be read, if they cannot.
+
+    ``--artefacts=false`` could mean "off" or "not given", and the two switches
+    together ask for both, so neither is guessed at.
+
+    Returns
+    -------
+    str | None
+        The usage error, or ``None`` when the switches are clear.
+    """
+    switches = (overrides.artefacts, overrides.no_artefacts)
+    if any(False in (given or ()) for given in switches):
+        return "--artefacts and --no-artefacts take no value; give the switch alone"
+    if all(switches):
+        return "--artefacts and --no-artefacts cannot be used together"
+    return None
+
+
 def parse_arguments(argv: cabc.Sequence[str] | None = None) -> CliArguments:
     """Parse ``argv``, or end the invocation for help or a usage error.
 
@@ -307,4 +334,8 @@ def parse_arguments(argv: cabc.Sequence[str] | None = None) -> CliArguments:
     if parsed is None:
         # Only the help command returns nothing; it has already printed.
         raise SystemExit(0)
-    return typ.cast("CliArguments", parsed)
+    arguments = typ.cast("CliArguments", parsed)
+    if error_text := _switch_error(arguments.overrides):
+        print(f"rust-cleanup: error: {error_text}", file=sys.stderr)
+        raise SystemExit(USAGE_ERROR_STATUS)
+    return arguments

@@ -19,8 +19,8 @@ from rust_cleanup.config_loading import load_config
 _AMOUNTS = st.integers(min_value=1, max_value=10**9)
 _PADDING = st.sampled_from(["", "0", "00", "000"])
 # Written out here, so that the oracle shares no arithmetic with the parser.
-_SECONDS = {"s": 1, "m": 60, "h": 3600}
-_DURATIONS = st.tuples(st.integers(1, 10**6), st.sampled_from("smh"))
+_SECONDS = {"s": 1, "m": 60, "h": 3600, "d": 86_400}
+_DURATIONS = st.tuples(st.integers(1, 10**6), st.sampled_from("smhd"))
 _DEFAULTS = {
     "normal_stale_after": 7200,
     "pressure_stale_after": 600,
@@ -30,6 +30,9 @@ _DEFAULTS = {
     "critical_enter_percent": 95,
     "critical_exit_percent": 90,
 }
+_ARTEFACT_DEFAULTS = {"artefacts_enabled": True, "artefacts_stale_after_days": 2}
+_DAYS = st.integers(1, 10**6)
+_SOURCES = st.sampled_from(["default", "toml", "cli", "cli-over-toml"])
 # A value the command line shadows may be any valid one, even one that would
 # break the ordering rules, so a leak from the file shows as an error too.
 _PERCENTS = st.integers(0, 100)
@@ -38,8 +41,8 @@ _PERCENTS = st.integers(0, 100)
 @example(amount=1, padding="")
 @example(amount=10**9, padding="000")
 @given(amount=_AMOUNTS, padding=_PADDING)
-def test_each_larger_unit_is_sixty_of_the_next(amount: int, padding: str) -> None:
-    """Seconds are literal, a minute is 60 of them and an hour 3,600."""
+def test_every_unit_has_its_own_scale(amount: int, padding: str) -> None:
+    """Seconds are literal; a minute, an hour, and a day are 60, 3,600, 86,400."""
     for unit, seconds in _SECONDS.items():
         parsed = parse_duration(f"{padding}{amount}{unit}")
         assert parsed == amount * seconds, f"{unit} was scaled wrongly"
@@ -51,7 +54,7 @@ class _Layered:
 
     toml: str
     overrides: dict[str, object]
-    expected: dict[str, int]
+    expected: dict[str, object]
 
 
 def _percentages(draw: st.DrawFn, fixed: dict[str, int]) -> dict[str, int]:
@@ -126,23 +129,89 @@ def _assemble(settings_drawn: list[_Setting]) -> _Layered:
         f"[cleanup.{mode}]\n" + "\n".join(lines) + "\n"
         for mode, lines in tables.items()
     )
-    expected = {setting.name: setting.expected for setting in settings_drawn}
+    expected: dict[str, object] = {s.name: s.expected for s in settings_drawn}
     return _Layered(toml, overrides, expected)
 
 
-@st.composite
-def _layered_policies(draw: st.DrawFn) -> _Layered:
-    """Build the file text, the overrides and the policy they should produce.
+def _enabled_layer(draw: st.DrawFn, source: str) -> _Layered:
+    """Draw an effective switch and shadow its opposite when both are given.
 
     Returns
     -------
     _Layered
-        One constructed valid input and its expected result.
+        The enabled setting alone, including its expected value.
     """
-    sources = {
-        name: draw(st.sampled_from(["default", "toml", "cli", "cli-over-toml"]))
-        for name in _DEFAULTS
-    }
+    key = "artefacts_enabled"
+    if source == "default":
+        return _Layered("", {}, {key: _ARTEFACT_DEFAULTS[key]})
+    enabled = draw(st.booleans())
+    if source == "toml":
+        return _Layered(f"enabled = {str(enabled).lower()}\n", {}, {key: enabled})
+    option = "artefacts" if enabled else "no_artefacts"
+    shadow = (
+        f"enabled = {str(not enabled).lower()}\n" if source == "cli-over-toml" else ""
+    )
+    return _Layered(shadow, {option: True}, {key: enabled})
+
+
+def _age_layer(draw: st.DrawFn, source: str) -> _Layered:
+    """Draw a whole-day limit and any underlying file value.
+
+    Returns
+    -------
+    _Layered
+        The age setting alone, including its expected day count.
+    """
+    key = "artefacts_stale_after_days"
+    if source == "default":
+        return _Layered("", {}, {key: _ARTEFACT_DEFAULTS[key]})
+    days = draw(_DAYS)
+    if source == "toml":
+        return _Layered(f'stale_after = "{days}d"\n', {}, {key: days})
+    shadow = f'stale_after = "{draw(_DAYS)}d"\n' if source == "cli-over-toml" else ""
+    return _Layered(shadow, {"artefact_stale_after": f"{days}d"}, {key: days})
+
+
+def _combine(first: _Layered, second: _Layered, header: str = "") -> _Layered:
+    """Combine disjoint settings in file order.
+
+    Returns
+    -------
+    _Layered
+        Both settings under a shared header, or two complete tables.
+    """
+    return _Layered(
+        header + first.toml + second.toml,
+        first.overrides | second.overrides,
+        first.expected | second.expected,
+    )
+
+
+def _artefact_layers(draw: st.DrawFn) -> _Layered:
+    """Place the two artefact settings, whose spellings differ by source.
+
+    Returns
+    -------
+    _Layered
+        The table's text, the overrides and the two expected settings.
+    """
+    sources = {name: draw(_SOURCES, label=name) for name in _ARTEFACT_DEFAULTS}
+    enabled = _enabled_layer(draw, sources["artefacts_enabled"])
+    age = _age_layer(draw, sources["artefacts_stale_after_days"])
+    for name, chosen in sources.items():
+        event(f"{name} from {chosen}")
+    return _combine(enabled, age, "[cleanup.artefacts]\n")
+
+
+def _mode_layers(draw: st.DrawFn) -> _Layered:
+    """Place the mode cutoffs and watermarks.
+
+    Returns
+    -------
+    _Layered
+        The tables' text, the overrides and the expected settings.
+    """
+    sources = {name: draw(_SOURCES) for name in _DEFAULTS}
     # Watermarks left to their defaults constrain the drawn ones.
     watermarks = _percentages(
         draw,
@@ -166,6 +235,18 @@ def _layered_policies(draw: st.DrawFn) -> _Layered:
             shadowed = f"{other}{scale}"
             drawn.append(_Setting(name, source, f"{amount}{unit}", seconds, shadowed))
     return _assemble(drawn)
+
+
+@st.composite
+def _layered_policies(draw: st.DrawFn) -> _Layered:
+    """Build the file text, the overrides and the policy they should produce.
+
+    Returns
+    -------
+    _Layered
+        One constructed valid input and its expected result.
+    """
+    return _combine(_mode_layers(draw), _artefact_layers(draw))
 
 
 @given(_layered_policies())
