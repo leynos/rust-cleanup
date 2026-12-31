@@ -580,22 +580,26 @@ so this run uses transient user units instead, as M1 did, with every unit's
 `HOME` and XDG directory inside one new tree. No managed timer or installed
 service was touched.
 
-Source `973bb5145c11d3c7b91c1ce3e8da254d3a080942` with runtime Git tree
-`69a37828b5d2c23b9b8a2b68632cd22f04ed0a89` built a wheel with SHA-256
-`6ba069c8408f0b674d22d01e64c7f8b59a97ff12ee5c49eec30e869b46e1c5a9`. It was
+Source `345e81c5417452622ae6713bf48ea6c715017012` with runtime Git tree
+`bf7741efa1f8b1901745caba6ca306258537d556` built a wheel with SHA-256
+`75a2d6c6d39ce13b28a045481520899624acda96e9299bfb42e920a994b03aea`. It was
 installed into a new environment and run under systemd 258 with
 `systemd-run --user --wait --collect` and `/usr/bin/env -i`. Before each dry
 run a unit resolved the selection with the installed package and required every
 root to lie inside the tree. Each dry run changed no file, and its output named
 no path outside the tree. The real run followed.
 
-| Declaration  | Origin    | Roots walked | Targets removed | Run          |
-| ------------ | --------- | ------------ | --------------- | ------------ |
-| None         | `builtin` | 5            | 5               | `run_9a7caa` |
-| Two roots    | `config`  | 2            | 2               | `run_755b9d` |
-| `roots = []` | `config`  | 0            | 0               | `run_0519bb` |
+| Declaration           | Origin    | Roots walked | Targets removed | Run          |
+| --------------------- | --------- | ------------ | --------------- | ------------ |
+| None, one root absent | `builtin` | 4            | 4               | `run_2687ec` |
+| None                  | `builtin` | 5            | 5               | `run_d0b42f` |
+| Two roots             | `config`  | 2            | 2               | `run_8308c8` |
+| `roots = []`          | `config`  | 0            | 0               | `run_d4e255` |
+
+With `~/worktrees` absent, the summary read `requested=5 effective=4 absent=1`,
+the verbose preview named the root as missing, and no run created it.
 
 No walk failed. A marked target outside the roots, an unmarked `target`
-directory and an ordinary file under `scratch` survived every run. All nine
+directory and an ordinary file under `scratch` survived every run. All twelve
 units reported `LoadState` `not-found` afterwards. This establishes root scope
 and removal in a transient unit, not any host's installed state.
