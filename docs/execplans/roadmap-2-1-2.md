@@ -13,7 +13,9 @@ replay boundary of its first layer: `git rebase --onto <new-base> 39eed7b`.
 
 On 2026-12-27 the stack was replayed onto main. The boundary of each layer is
 now the head of the layer below it (`roadmap-2-2-1` for the first), and commit
-names in this plan are those of before that replay.
+names in this plan are those of before that replay. The layers below are
+landing on main one at a time, so the boundary of `EP-M1` is main's merge of
+2.2.1 (pull request 108); its commit is to be named here when it lands.
 
 Roadmap item: `2.1.2` in `docs/roadmap.md`.
 
@@ -408,9 +410,10 @@ Proposed, for approval.
   it. `rust_cleanup/atime_policy.py` now holds the rules; `atime_mounts.py`
   keeps its name, reads the kernel through `MountSources`, and is what callers
   and witnesses use. Design §11.7 now states the cache rule and the refusals.
-  This takes `EP-M1` past its production, documentation, and file limits: 495
-  production lines (315), 471 test lines (450), 47 documentation lines (30),
-  and 19 files (18). The split and the text are review work; the desk has to
+  This takes `EP-M1` past its production, documentation, configuration, and
+  file limits: 495 production lines (315), 471 test lines (450), 47
+  documentation lines (30), 4 configuration lines (3), and 20 files counting
+  this plan (18). The split and the text are review work; the desk has to
   accept the figures. Date/Author: implementer.
 
 ## Surprises & discoveries
@@ -458,10 +461,11 @@ to what the witnesses depend on: the classifier and its two imports. Two
 reviews then added the read-only, overlay, cache, parsing, and empty-type
 repairs, with seven planted faults for the first and properties over generated
 tables for the second, and a third the refusal of a NUL and of odd types. Net
-lines from `git diff --numstat origin/roadmap-2-2-1...HEAD` (then from
-`39eed7b`), additions minus deletions: production 305, tests 422, documentation
-20, configuration 3. This plan's lines are left out of those; the 18 files
-include it.
+lines against the `EP-M1` boundary, from `git diff --numstat`, additions minus
+deletions (2026-12-31): production 495, tests 471, documentation 47,
+configuration 4. This plan's lines are left out of those; the 20 files include
+it. Before the review's split and docstrings they were 305, 422, 20, 3, and 18
+files.
 
 ## Conformance basis
 
