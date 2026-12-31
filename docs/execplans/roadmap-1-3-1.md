@@ -1086,8 +1086,8 @@ plus 67, 79, 83 and 87. The slowest observed search took 14.8 seconds for
 `recovery_needs_a_reading` were 4.9 and 2.3 seconds. The two intentionally
 unsuccessful controls belong to the separate single-environment run.
 
-Revision note, 31 December 2026. Roadmap 1.3.2 read the observations about
-the environment the same way as the findings above: the cause is not known, and
+Revision note, 31 December 2026. Roadmap 1.3.2 read the observations about the
+environment the same way as the findings above: the cause is not known, and
 they rule out neither machine load nor the path limit. A limit of 30 was not
 compared with the default under a heavy load. The findings themselves are
 unchanged by 1.3.2.

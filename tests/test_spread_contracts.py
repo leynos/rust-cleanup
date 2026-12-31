@@ -13,9 +13,11 @@ import typing as typ
 
 import pytest
 
+from scripts import contract_manifest, contract_search, crosshair_process
 from scripts import contract_report as report_reader
 from scripts import contract_source as contracts
 from scripts import spread_contracts as spread
+from tests.crosshair_double import stubbed_launch
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -23,11 +25,7 @@ if typ.TYPE_CHECKING:
     from cmd_mox import CmdMox
     from cmd_mox.ipc import Invocation
 
-pytest_plugins = ("tests.crosshair_double",)
-pytestmark = [
-    pytest.mark.cmd_mox(auto_lifecycle=False),
-    pytest.mark.usefixtures("let_the_stub_answer"),
-]
+pytestmark = pytest.mark.cmd_mox(auto_lifecycle=False)
 HARNESS = 'def one(n):\n    """\n    post: True\n    """\n'
 # Written out here, so that a change to the script's sizes is noticed.
 SIZES = [*range(6, 83, 4), 67, 79, 83, 87]
@@ -50,7 +48,10 @@ def harness(tmp_path: Path) -> contracts.Harness:
 
 
 def _search(
-    cmd_mox: CmdMox, harness: contracts.Harness, fails_at: int | None, said: str
+    cmd_mox: CmdMox,
+    harness: contracts.Harness,
+    failure: tuple[int | None, str],
+    launch: crosshair_process.Launch | None = None,
 ) -> tuple[list[int], int]:
     """Spread the claim against a double that fails at one size.
 
@@ -59,6 +60,7 @@ def _search(
     tuple[list[int], int]
         How many variables each search received, and the status.
     """
+    fails_at, said = failure
     received: list[int] = []
 
     def answer(invocation: Invocation) -> tuple[str, str, int]:
@@ -78,7 +80,8 @@ def _search(
 
     cmd_mox.stub("crosshair").runs(answer)
     cmd_mox.replay()
-    return received, spread.spread((harness,), None).status
+    launch = launch or stubbed_launch()
+    return received, spread.spread((harness,), None, launch).status
 
 
 def test_every_size_is_searched(
@@ -86,12 +89,12 @@ def test_every_size_is_searched(
 ) -> None:
     """A claim qualifies after one search for each size and no fewer."""
     monkeypatch.setitem(os.environ, "CALLERS_OWN", "set")
-    shipped = len(spread.runner.environment("")) - len(DOUBLE)
+    shipped = len(contract_search.environment("", stubbed_launch())) - len(DOUBLE)
     assert shipped == min(SIZES), f"{shipped} variables cannot be made fewer"
     # Leave room for the double's own, so that each size is met exactly.
-    monkeypatch.setattr(spread.runner, "PASSED", ("PATH", *DOUBLE))
+    launch = crosshair_process.Launch(scripts=None, passed=("PATH", *DOUBLE))
 
-    received, status = _search(cmd_mox, harness, None, "")
+    received, status = _search(cmd_mox, harness, (None, ""), launch)
 
     assert status == report_reader.VERIFIED, status
     assert sorted(received) == sorted(SIZES), received
@@ -111,7 +114,7 @@ def test_a_claim_stops_at_its_first_failure(
     """No later size is tried, and the status says what kind of failure it was."""
     failing = spread.SIZES[3]
 
-    received, status = _search(cmd_mox, harness, failing, said)
+    received, status = _search(cmd_mox, harness, (failing, said))
 
     assert status == expected, status
     assert len(received) == 4, received
@@ -160,35 +163,37 @@ def test_a_run_that_searched_nothing_is_not_verified(
     assert "no claim chosen" in capsys.readouterr().err, "nothing was said"
 
 
-def test_the_command_says_what_it_did(
-    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+def test_no_claim_is_taken_from_the_environment(
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """No inherited claim is taken, and a narrowed run is not read as a whole one."""
+    """An inherited variable must not narrow a run."""
     one = "pressure_contracts.critical_is_held"
     monkeypatch.setitem(os.environ, "INPUT_CLAIM", one)
-    asked: list[list[str] | None] = []
 
-    codes = {True: report_reader.VERIFIED, False: report_reader.REFUTED}
+    _, unnamed, _ = spread.app.parse_args([])
+    _, named, _ = spread.app.parse_args(["--claim", one])
 
-    monkeypatch.setattr(
-        spread,
-        "spread",
-        lambda _, claims: (
-            asked.append(claims) or spread.runner.Outcome(codes[claims is None], ())
-        ),
-    )
-    said = []
-    for arguments in ([], ["--claim", one]):
-        with pytest.raises(SystemExit):
-            spread.app(arguments)
-        said.append(capsys.readouterr().out.splitlines())
+    assert unnamed.arguments == {}, unnamed.arguments
+    assert named.arguments == {"claim": [one]}, named.arguments
 
-    total = len(spread.required_claims(spread.runner.MANIFEST))
-    assert asked == [None, [one]], asked
-    assert said[0][-1] == "qualified", said[0]
-    assert said[1][-1] == f"REFUTED (partial run: 1 of {total} claims)", said[1]
-    assert said[0][0].startswith("Python "), said[0]
-    assert "crosshair-tool 0." in said[0][0], said[0]
+
+@pytest.mark.parametrize(
+    ("status", "word"),
+    [
+        (report_reader.VERIFIED, "qualified"),
+        (report_reader.REFUTED, "REFUTED"),
+        (report_reader.UNVERIFIED, "NOT QUALIFIED"),
+    ],
+)
+def test_a_narrowed_run_is_not_read_as_a_whole_one(status: int, word: str) -> None:
+    """The last line counts what was searched, unless that was everything."""
+    required = list(spread.required_claims(contract_manifest.MANIFEST))
+    one = required[0]
+
+    assert spread._last_line(status, None) == word, "a whole run was marked"
+    assert spread._last_line(status, required) == word, "a whole run was marked"
+    narrowed = f"{word} (partial run: 1 of {len(required)} claims)"
+    assert spread._last_line(status, [one]) == narrowed, "not marked"
 
 
 @pytest.mark.skipif(shutil.which("make") is None, reason="make is not installed")
@@ -198,7 +203,7 @@ def test_make_takes_a_claim_from_its_command_line_only() -> None:
     planned = [
         subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed words.
             ["make", "-n", "spread-contracts", *given],  # ruff: ignore[start-process-with-partial-path] - make comes from PATH.
-            cwd=spread.runner.ROOT,
+            cwd=contract_manifest.ROOT,
             check=True,
             capture_output=True,
             env=env,

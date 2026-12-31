@@ -277,7 +277,9 @@ def test_the_spread_exits_with_its_verdict(
 
     ended = _start(tmp_path, "--claim", claim, script="spread_contracts")
 
-    last = ended.stdout.splitlines()[-1]
+    first, *_, last = ended.stdout.splitlines()
+    assert first.startswith("Python "), first
+    assert "crosshair-tool 0." in first, first
     assert (ended.returncode, last.split(" (")[0]) == (status, word), ended.stderr
     assert "partial run: 1 of " in last, last
 

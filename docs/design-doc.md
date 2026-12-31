@@ -724,6 +724,12 @@ dependency. Preserve shrunk failures with named examples rather than relying on
 the disposable Hypothesis database. Later artefact work extends this baseline;
 it does not replace current whole-target safety checks with a new model.
 
+`make spread-contracts` is the qualification step for a symbolic claim: a claim
+counts only after it is confirmed at all 24 environment sizes, because the
+number of environment variables can decide whether CrossHair confirms it. Only
+Make's command line can narrow it with `CLAIM`, and it is not a gate. The
+[developer guide](developers-guide.md#when-a-claim-counts) gives the rule.
+
 ## 10. Rationale and references
 
 | Choice                                                  | Alternative                                          | Reason and consequence                                                                                                       |

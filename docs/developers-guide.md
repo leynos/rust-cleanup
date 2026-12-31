@@ -77,7 +77,7 @@ Import its annotated types at run time. CrossHair silently skips a function
 whose annotations it cannot resolve. State the domain in PEP 316 `pre:` clauses
 and each claim in a `post:` clause. The runner selects `--analysis_kind=PEP316`.
 
-Add the function to `MANIFEST` in `scripts/verify_contracts.py`, with one
+Add the function to `MANIFEST` in `scripts/contract_manifest.py`, with one
 `Expect` value per postcondition in source order. Use `CONFIRMED` for required
 claims. An `OPTIONAL` claim may remain inconclusive, but a counterexample still
 fails the run. Use `REFUTED` for a deliberately false control and `UNMET` for a
@@ -92,9 +92,11 @@ every target in that module. A missing, undecodable or malformed source raises
 parser checks each entry, even a skipped target, for a non-blank string name
 and a JSON Boolean `checked`. A string such as `"false"` fails the listing
 before any claim in the module is searched. The checked names must match the
-manifest. In `scripts/contract_report.py`, `read_report` associates reports
-with claims, `status_of` compares observed verdicts with expectations, `judge`
-applies it to a module and `render` words the result.
+manifest. `scripts/contract_search.py` builds and runs a harness's searches for
+`verify_contracts.py`, and gives `spread_contracts.py` the budgets, environment
+and arguments of one claim. In `scripts/contract_report.py`, `read_report`
+associates reports with claims, `status_of` compares observed verdicts with
+expectations, `judge` applies it to a module and `render` words the result.
 
 The launcher in `scripts/crosshair_process.py` sets the executable and
 deadline. It takes what it needs from its surroundings from a `Launch`: the

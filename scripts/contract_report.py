@@ -1,6 +1,6 @@
 """Read CrossHair's reports and judge what each postcondition came to.
 
-Nothing here runs a process. :mod:`scripts.verify_contracts` does that, hands
+Nothing here runs a process. :mod:`scripts.contract_search` does that, hands
 each report here, and takes anything this module cannot recognize as not
 verified. :func:`judge` decides what each claim came to and :func:`render`
 words it. No function here reads a file's contents; the one filesystem access
@@ -8,7 +8,8 @@ is in ``_read_line``, which resolves the path CrossHair names and the
 harness's own, so that a link to the harness counts as the harness. The
 listing, reports and verdict use the same line numbers from
 ``scripts.contract_source.read_harness``. :mod:`scripts.spread_contracts`
-reads its reports here too, and both print the line from ``versions``.
+reads its reports here too, and it and the runner print the line from
+``versions``.
 """
 
 import dataclasses

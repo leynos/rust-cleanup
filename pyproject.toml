@@ -778,3 +778,6 @@ reason = "Each script declares its own uv metadata, which must be in the file it
 [[tool.duplication_gate.allow]]
 members = ["tests/test_spread_contracts.py", "tests/test_verify_contracts.py", "tests/test_verify_contracts_isolation.py"]
 reason = "An import and marker block matches by shape; each module arms the same crosshair double."
+[[tool.duplication_gate.allow]]
+members = ["scripts/contract_search.py::_commands", "scripts/contract_search.py::search_harness"]
+reason = "One builds a harness's commands and the other runs them; the match is their shared shape of a pair of a mapping and what goes with it, not shared behaviour."

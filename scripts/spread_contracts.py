@@ -13,15 +13,15 @@
 A claim confirmed once may not be confirmed again with another number of
 variables, so ``make spread-contracts`` runs this before a claim is relied on:
 see "When a claim counts" in the developers' guide. It exits as
-``scripts/verify_contracts.py`` does, takes its claims from that runner's
-``MANIFEST`` and environment, and judges them with
+``scripts/verify_contracts.py`` does, takes its claims from
+:mod:`scripts.contract_manifest`, searches them with
+:mod:`scripts.contract_search` and judges them with
 :mod:`scripts.contract_report`.
 """
 
 import concurrent.futures
 import dataclasses
 import sys
-import time
 from pathlib import Path
 
 import cyclopts
@@ -30,16 +30,18 @@ import cyclopts
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from scripts import crosshair_process
-from scripts import verify_contracts as runner
+from scripts import contract_search, crosshair_process
+from scripts.contract_manifest import MANIFEST, ROOT
 from scripts.contract_report import (
     REFUTED,
     UNVERIFIED,
     VERIFIED,
-    describe,
+    judge,
     read_report,
+    render,
     versions,
 )
+from scripts.contract_search import Limits, Outcome
 from scripts.contract_source import (
     Expect,
     Harness,
@@ -52,6 +54,7 @@ from scripts.contract_source import (
 # Numbers of variables; four odd ones, lest parity or alignment hide an effect.
 SIZES = (*range(6, 83, 4), 67, 79, 83, 87)
 WORKERS = 4
+_LAST = {VERIFIED: "qualified", REFUTED: "REFUTED", UNVERIFIED: "NOT QUALIFIED"}
 
 
 def _source(harness: Harness) -> ParsedHarness | str:
@@ -68,7 +71,39 @@ def _source(harness: Harness) -> ParsedHarness | str:
         return str(fault)
 
 
-def _first_failure(harness: ParsedHarness | str, target: Target) -> tuple[int, str]:
+def _at_size(
+    harness: ParsedHarness,
+    target: Target,
+    size: int,
+    launch: crosshair_process.Launch,
+) -> tuple[int, str]:
+    """Search one target with ``size`` variables.
+
+    Returns
+    -------
+    tuple[int, str]
+        The status, and what was said against it; empty when confirmed.
+    """
+    name = f"{harness.path.stem}.{target.function}"
+    path = contract_search.search_path(harness, ROOT)
+    variables = contract_search.environment(path, launch)
+    variables |= {f"ZZ_{n}": "1" for n in range(size - len(variables))}
+    deadline = launch.now() + Limits().module
+    setting = crosshair_process.Setting(ROOT, variables, deadline)
+    try:
+        answer = crosshair_process.run_crosshair(
+            contract_search.claim_arguments(name), setting, launch=launch
+        )
+        reports = read_report(harness, target.function, answer)
+    except UnverifiedError as fault:
+        return UNVERIFIED, str(fault)
+    claims, status = judge(dataclasses.replace(harness, targets=(target,)), reports)
+    return status, "" if status == VERIFIED else "; ".join(render(claims))
+
+
+def _first_failure(
+    harness: ParsedHarness | str, target: Target, launch: crosshair_process.Launch
+) -> tuple[int, str]:
     """Search one target at each size until one does not confirm it.
 
     Returns
@@ -81,28 +116,13 @@ def _first_failure(harness: ParsedHarness | str, target: Target) -> tuple[int, s
     name = f"{harness.path.stem}.{target.function}"
     if len(harness.post.get(target.function, ())) != len(target.expect):
         return UNVERIFIED, f"failed: {name}: claim count differs from manifest"
-    search_path = runner.search_path(harness, runner.ROOT)
     slowest = 0.0
     for size in SIZES:
-        variables = runner.environment(search_path)
-        variables |= {f"ZZ_{n}": "1" for n in range(size - len(variables))}
-        started = time.monotonic()
-        try:
-            answer = crosshair_process.run_crosshair(
-                runner.claim_arguments(name),
-                runner.ROOT,
-                variables,
-                started + runner.Limits().module,
-            )
-            reports = read_report(harness, target.function, answer)
-        except UnverifiedError as fault:
-            return UNVERIFIED, f"failed: {name} at size {size}: {fault}"
-        slowest = max(slowest, time.monotonic() - started)
-        lines, status = describe(
-            dataclasses.replace(harness, targets=(target,)), reports
-        )
+        started = launch.now()
+        status, said = _at_size(harness, target, size, launch)
         if status != VERIFIED:
-            return status, f"failed: {name} at size {size}: {'; '.join(lines)}"
+            return status, f"failed: {name} at size {size}: {said}"
+        slowest = max(slowest, launch.now() - started)
     return VERIFIED, f"qualified: {name} slowest {slowest:.1f} s"
 
 
@@ -124,37 +144,74 @@ def required_claims(
     }
 
 
-def spread(harnesses: tuple[Harness, ...], claims: list[str] | None) -> runner.Outcome:
+def _search_all(
+    selected: list[tuple[Harness, Target]], launch: crosshair_process.Launch
+) -> list[tuple[int, str]]:
+    """Search the selected targets, a few at a time, saying each as it ends.
+
+    Returns
+    -------
+    list[tuple[int, str]]
+        Each target's status and line, in the order they ended.
+    """
+    sources = {h: _source(h) for h in {h for h, _ in selected}}
+    results: list[tuple[int, str]] = []
+    with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
+        searches = [
+            pool.submit(_first_failure, sources[harness], target, launch)
+            for harness, target in selected
+        ]
+        for search in concurrent.futures.as_completed(searches):
+            results.append(search.result())
+            print(results[-1][1], flush=True)
+    return results
+
+
+def spread(
+    harnesses: tuple[Harness, ...],
+    claims: list[str] | None,
+    launch: crosshair_process.Launch | None = None,
+) -> Outcome:
     """Spread the required targets of ``harnesses``, or those named in ``claims``.
 
     Returns
     -------
-    runner.Outcome
+    Outcome
         The worst status, and a line for each claim.
     """
+    launch = launch or crosshair_process.Launch()
     required = required_claims(harnesses)
     chosen = list(required) if claims is None else claims
     if unknown := sorted(set(chosen) - set(required)):
         print(f"not a required claim: {unknown}", file=sys.stderr)
-        return runner.Outcome(UNVERIFIED, ())
+        return Outcome(UNVERIFIED, ())
     if not chosen:
         print("no claim chosen", file=sys.stderr)
-        return runner.Outcome(UNVERIFIED, ())
-    selected = [required[name] for name in chosen]
-    sources = {h: _source(h) for h in {h for h, _ in selected}}
-    statuses, lines = [VERIFIED], []
-    with concurrent.futures.ThreadPoolExecutor(WORKERS) as pool:
-        searches = [
-            pool.submit(_first_failure, sources[harness], target)
-            for harness, target in selected
-        ]
-        for search in concurrent.futures.as_completed(searches):
-            status, line = search.result()
-            print(line, flush=True)
-            statuses.append(status)
-            lines.append(line)
+        return Outcome(UNVERIFIED, ())
+    results = _search_all([required[name] for name in chosen], launch)
+    statuses = [VERIFIED, *(status for status, _ in results)]
+    lines = [line for _, line in results]
     worst = REFUTED if REFUTED in statuses else max(statuses)
-    return runner.Outcome(worst, tuple(lines))
+    return Outcome(worst, tuple(lines))
+
+
+def _last_line(status: int, claim: list[str] | None) -> str:
+    """Word the verdict, saying so if only some required claims were searched.
+
+    Returns
+    -------
+    str
+        The last line a run prints.
+
+    Examples
+    --------
+    >>> _last_line(VERIFIED, None)
+    'qualified'
+    """
+    required = set(required_claims(MANIFEST))
+    searched = required if claim is None else required & set(claim)
+    part = f" (partial run: {len(searched)} of {len(required)} claims)"
+    return _LAST[status] + (part if searched < required else "")
 
 
 # No configuration from the environment, for the runner's reason.
@@ -172,12 +229,8 @@ def run(*, claim: list[str] | None = None) -> int:
     """
     print(versions())
     print(f"sizes: {' '.join(map(str, SIZES))}")
-    status = spread(runner.MANIFEST, claim).status
-    required = set(required_claims(runner.MANIFEST))
-    searched = required if claim is None else required & set(claim)
-    part = f" (partial run: {len(searched)} of {len(required)} claims)"
-    last = {VERIFIED: "qualified", REFUTED: "REFUTED", UNVERIFIED: "NOT QUALIFIED"}
-    print(last[status] + (part if searched < required else ""))
+    status = spread(MANIFEST, claim).status
+    print(_last_line(status, claim))
     return status
 
 
