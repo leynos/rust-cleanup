@@ -1493,9 +1493,14 @@ refuses. A held tree is never started unleased
 The launcher is installed as a console script and is intended for the
 build/gate launcher, not for each `RUSTC_WRAPPER` invocation.
 
-A missing standard input, output, or error becomes `/dev/null` before any lock
-file is opened, so that no lease is held on a standard descriptor. A message is
-dropped when standard error is absent, and is never sent to standard output.
+The launcher fills vacant standard descriptors before opening any lock file, so
+that no lease is held on a standard descriptor. An import may already have
+occupied a slot absent at Python stream initialization. Immediately before
+exec, both workload paths replace such a slot with `/dev/null`, even if the
+occupying file is inheritable. A Python console script cannot distinguish
+earlier shell or interpreter opens from descriptors supplied by its caller. A
+message is dropped when standard error is absent, and is never sent to standard
+output.
 
 ### 12.3. Cleanup-side exclusive leases
 

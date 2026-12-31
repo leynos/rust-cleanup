@@ -7,6 +7,7 @@ without letting a missing or dead stream change what the launcher does.
 
 import contextlib
 import os
+import sys
 import typing as typ
 
 from rust_cleanup.render import shown
@@ -38,21 +39,28 @@ def fill_standard_descriptors() -> None:
 
 
 def keep_standard_descriptors_open() -> None:
-    """Give the null device to any of 0, 1, and 2 that would close at exec.
+    """Restore missing streams and keep all three open for the workload.
 
-    CPython can hold a file of its own, closing at exec, under a number the
-    process was started without. It is left alone until now, when only the
-    workload remains to use the number.
+    An import can occupy an originally vacant slot with an inheritable file.
+    CPython retains the original absence even if the descriptor is now open.
+    Leave the import alone until the shared handover point before exec.
 
     Examples
     --------
     >>> keep_standard_descriptors_open()
     """
-    for number in range(3):
-        if not os.get_inheritable(number):
-            null = os.open(os.devnull, os.O_RDWR)
-            os.dup2(null, number)
-            os.close(null)
+    originals = (sys.__stdin__, sys.__stdout__, sys.__stderr__)
+    for number, stream in enumerate(originals):
+        if stream is not None and os.get_inheritable(number):
+            continue
+        null = os.open(os.devnull, os.O_RDWR)
+        if null == number:
+            os.set_inheritable(number, _INHERITED)
+        else:
+            try:
+                os.dup2(null, number)
+            finally:
+                os.close(null)
 
 
 def write_units(
