@@ -155,6 +155,13 @@ one sample. Do this when a claim, the code under it or a pinned tool changes;
 it is not a gate. A claim that fails at any size is restated over parts that
 cover exactly the same inputs, and measured again.
 
+No command in this tree makes that measurement, and `make verify-contracts`
+searches in one environment only, so its success does not qualify a changed
+claim. Roadmap task [1.3.2](roadmap.md) adds the command. Until then, follow
+the plan's
+[D20 replay](execplans/roadmap-1-3-1.md#d20-replay-against-the-revised-131-manifest),
+which takes its spread runner from a pinned tooling revision.
+
 If a run leaves a claim unconfirmed, do not raise limits or add retries. First
 record the `argv`, working directory, environment variable names, load,
 `/proc/pressure` and memory figures, then search the claim again by hand with
