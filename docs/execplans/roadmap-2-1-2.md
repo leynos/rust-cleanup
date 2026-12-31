@@ -408,7 +408,7 @@ Proposed, for approval.
   it. `rust_cleanup/atime_policy.py` now holds the rules; `atime_mounts.py`
   keeps its name, reads the kernel through `MountSources`, and is what callers
   and witnesses use. Design §11.7 now states the cache rule and the refusals.
-  This takes `EP-M1` past its production, documentation, and file limits: 456
+  This takes `EP-M1` past its production, documentation, and file limits: 495
   production lines (315), 471 test lines (450), 47 documentation lines (30),
   and 19 files (18). The split and the text are review work; the desk has to
   accept the figures. Date/Author: implementer.

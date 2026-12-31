@@ -37,7 +37,8 @@ class AtimeOptions(typ.NamedTuple):
     unrecorded : bool
         No access time is recorded.
     relatime : bool
-        Access times are recorded at most about once a day.
+        A read moves the access time only if the old one is not newer than
+        the modification or change time, or is over 24 hours old.
     """
 
     unrecorded: bool
