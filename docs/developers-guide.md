@@ -139,9 +139,6 @@ gate. Spelling uses `typos-config-builder` with scope `all`. `make nixie`
 validates the Mermaid diagrams in Markdown; it is separate from `make all`, so
 run it whenever a diagram changes.
 
-Local runs need `yamllint` on `PATH`, as they already need `actionlint`.
-Install the version CI uses with `uv tool install 'yamllint==1.38.0'`.
-
 `tests/test_removal_cargo.py` builds real crates and stops their removal. It is
 opt-in: set `RUST_CLEANUP_CARGO_ACCEPTANCE=1` and give `RUST_CLEANUP_CARGO` a
 comma-separated list of Cargo toolchains (default `stable`), all of which must
