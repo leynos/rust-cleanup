@@ -82,9 +82,10 @@ allowance, to 1,115, for process controls and the shared script launcher
 brought forward from 1.3.2. Other limits stand.
 
 Count against the stack boundary with
-`git diff --numstat 8710b3cb...HEAD -- . ':(exclude)docs/execplans/'`. Net
-lines are additions minus deletions. `uv.lock` is generated and is checked by
-package name instead.
+`git diff --numstat c97a21e5...HEAD -- . ':(exclude)docs/execplans/'`, where
+`c97a21e5` is the commit of main the branch now sits on (records dated before
+2026-12-31 counted from `8710b3cb`). Net lines are additions minus deletions.
+`uv.lock` is generated and is checked by package name instead.
 
 - Files: more than 28, not counting `uv.lock`, stop and escalate (raised from
   16; D17, D20, D24).
@@ -595,11 +596,11 @@ whole-module run, before D15.
   runner) is one frozen `crosshair_process.Launch`, so tests pass their own
   instead of patching module variables. `contract_report.judge` decides and
   `render` words. The parser keeps its one `Path.resolve` call, now named in
-  its docstring, because a report through a link must count. Against main, the
-  branch comes to 1,129 net lines under `scripts/` (750 allowed before), 1,170
-  of test code outside the harness (1,115), 307 of documentation (290) and 27
-  files (22); the move of the deadline runner, the required split and their
-  tests account for it. The limits rise to 1,150, 1,200, 330 and 28.
+  its docstring, because a report through a link must count. Against
+  `c97a21e5`, the branch comes to 1,129 net lines under `scripts/` (750 allowed
+  before), 1,170 of test code outside the harness (1,115), 307 of documentation
+  (290) and 27 files (22); the move of the deadline runner, the required split
+  and their tests account for it. The limits rise to 1,150, 1,200, 330 and 28.
   Date/Author: 2026-12-31, implementer, carrying out the desk's instruction to
   action every item of the assessment.
 
