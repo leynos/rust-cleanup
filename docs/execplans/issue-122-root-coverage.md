@@ -580,9 +580,9 @@ so this run uses transient user units instead, as M1 did, with every unit's
 `HOME` and XDG directory inside one new tree. No managed timer or installed
 service was touched.
 
-Source `345e81c5417452622ae6713bf48ea6c715017012` with runtime Git tree
-`bf7741efa1f8b1901745caba6ca306258537d556` built a wheel with SHA-256
-`75a2d6c6d39ce13b28a045481520899624acda96e9299bfb42e920a994b03aea`. It was
+Source `d62770aa2ec0b8b4eaf457b57c99c1d4566646cb` with runtime Git tree
+`aa11ca9155f06217cafb3bab959fb5717b5994bd` built a wheel with SHA-256
+`fce4dce3d662611e8b774510d82b0567a2be112e3ad01647ae413c2ed688e535`. It was
 installed into a new environment and run under systemd 258 with
 `systemd-run --user --wait --collect` and `/usr/bin/env -i`. Before each dry
 run a unit resolved the selection with the installed package and required every
@@ -591,10 +591,10 @@ no path outside the tree. The real run followed.
 
 | Declaration           | Origin    | Roots walked | Targets removed | Run          |
 | --------------------- | --------- | ------------ | --------------- | ------------ |
-| None, one root absent | `builtin` | 4            | 4               | `run_2687ec` |
-| None                  | `builtin` | 5            | 5               | `run_d0b42f` |
-| Two roots             | `config`  | 2            | 2               | `run_8308c8` |
-| `roots = []`          | `config`  | 0            | 0               | `run_d4e255` |
+| None, one root absent | `builtin` | 4            | 4               | `run_ea7cfc` |
+| None                  | `builtin` | 5            | 5               | `run_fad2db` |
+| Two roots             | `config`  | 2            | 2               | `run_0a0c15` |
+| `roots = []`          | `config`  | 0            | 0               | `run_5fb098` |
 
 With `~/worktrees` absent, the summary read `requested=5 effective=4 absent=1`,
 the verbose preview named the root as missing, and no run created it.
