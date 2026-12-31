@@ -46,7 +46,7 @@ from rust_cleanup.provenance_store import PROVENANCE_DIR_NAME, ProvenanceStore
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.removal import delete_directory, delete_leftover
-from rust_cleanup.run import CleanupRun
+from rust_cleanup.run import CleanupRun, chosen
 from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_enrolment import Enrolment
 from rust_cleanup.sweep_registry import sweep_registry
@@ -122,10 +122,9 @@ class _CleanupSweep:
 
     def _adopt_adapters(self, run: CleanupRun) -> None:
         """Adopt the filesystem adapters ``run`` injects, defaulting the rest."""
-        self.usage_getter = run.usage_getter or usage_percent
-        self.identity_getter = run.identity_getter or filesystem_identity
-        source = run.activity_getter
-        self.activity_getter = discovery.newest_mtime if source is None else source
+        self.usage_getter = chosen(run.usage_getter, usage_percent)
+        self.identity_getter = chosen(run.identity_getter, filesystem_identity)
+        self.activity_getter = chosen(run.activity_getter, discovery.newest_mtime)
         self.delete_directory: DirectoryDeleter = (
             run.delete_directory
             if run.delete_directory is not None

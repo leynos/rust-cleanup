@@ -372,12 +372,12 @@ Conditions of the approval:
   counting at the first `filesystem_decision` start. Both targets share one
   synthetic filesystem, so this start follows their entire plan and precedes
   any reclamation.
-- D18 (2026-12-31). Only `None` selects the default activity source, as
-  `CleanupRun` documents. The selection by truth came from the layer below; a
-  review found that it discarded a falsey source. The command injects none, so
-  its decisions do not change. Review work takes the test code to 1,229 lines
-  and the files to 22 (the documentation contents), past 1,220 and 21 by less
-  than a fifth. Date/Author: 2026-12-31, implementer.
+- D18 (2026-12-31). Only `None` selects the default activity, usage, and
+  identity sources, as `CleanupRun` documents, through `run.chosen`. The
+  selection by truth came from the layer below; a review found that it
+  discarded a falsey source. The command injects none, so its decisions do not
+  change. Review work takes the test code and the files past 1,220 and 21 lines
+  and files by less than a fifth. Date/Author: 2026-12-31, implementer.
 
 ## Surprises after `EP-M2`
 

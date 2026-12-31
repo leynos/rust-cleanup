@@ -14,7 +14,7 @@ import typing as typ
 import pytest
 from activity_trees import vanish
 from conftest import make_target
-from sweep_support import inert_sweep
+from sweep_support import inert_sweep, synthetic_identity
 
 from rust_cleanup.activity import inventory_getter, inventory_target
 from rust_cleanup.artefact_vocabulary import PreservationReason
@@ -256,6 +256,43 @@ def test_a_falsey_source_is_still_the_source(
 
     assert asked == [target], "planning asked the adapter"
     assert target.exists(), f"new by the adapter, so kept: {outcome}"
+
+
+@pytest.mark.parametrize("port", ["usage_getter", "identity_getter"])
+def test_a_falsey_filesystem_port_is_still_the_port(port: str, tmp_path: Path) -> None:
+    """Only ``None`` selects the default for the other two getters too."""
+    asked: list[Path] = []
+    answers = {"usage_getter": 1.0, "identity_getter": synthetic_identity(tmp_path)}
+
+    class Falsey:
+        """A port that reads as false."""
+
+        def __bool__(self) -> bool:
+            """Read as absent.
+
+            Returns
+            -------
+            bool
+                Always false.
+            """
+            return False
+
+        def __call__(self, path: Path) -> object:
+            """Record the question and answer it.
+
+            Returns
+            -------
+            object
+                The scripted answer for ``port``.
+            """
+            asked.append(path)
+            return answers[port]
+
+    make_target(tmp_path / "root", "project", _STAMP)
+    overrides: dict[str, typ.Any] = {port: Falsey()}
+    inert_sweep(tmp_path / "root", tmp_path, **overrides)
+
+    assert asked, f"the injected {port} was never asked"
 
 
 def test_a_source_whose_truth_changes_serves_both_passes(tmp_path: Path) -> None:
