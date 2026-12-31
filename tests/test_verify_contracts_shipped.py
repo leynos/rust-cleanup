@@ -3,7 +3,8 @@
 The runner's manifest, its script block, the harness directory, the workflow
 and the verification inventory each restate something; these checks keep them
 equal. They also start the runner as a process, with its own CrossHair double,
-and check what ``make verify-contracts`` passes to it.
+and check what ``make verify-contracts`` passes to it. The spread script is
+started as a process the same way.
 """
 
 import ast
@@ -261,6 +262,29 @@ def test_the_script_exits_with_its_verdict(
 
     said = ended.stderr if options else ended.stdout
     assert (ended.returncode, said.splitlines()[-1]) == (status, last), said
+
+
+@pytest.mark.parametrize(
+    "case",
+    [
+        ("info: Confirmed over all paths.", 0, "qualified"),
+        ("error: false when calling it", 1, "REFUTED"),
+    ],
+)
+def test_the_spread_exits_with_its_verdict(
+    tmp_path: Path, case: tuple[str, int, str]
+) -> None:
+    """The spread's process gives its status and last line, for one claim."""
+    told, status, word = case
+    _double(tmp_path, told)
+    spoilt = runner.MANIFEST[1]
+    claim = f"{spoilt.path.stem}.{spoilt.targets[0].function}"
+
+    ended = _start(tmp_path, "spread_contracts", "--claim", claim)
+
+    last = ended.stdout.splitlines()[-1]
+    assert (ended.returncode, last.split(" (")[0]) == (status, word), ended.stderr
+    assert "partial run: 1 of " in last, last
 
 
 @pytest.mark.skipif(shutil.which("make") is None, reason="make is not installed")
