@@ -43,7 +43,8 @@ The cleaner's behaviour does not change.
 
 ## Tolerances (exception triggers)
 
-For the 28 December carry, compare against the integrated 1.3.1 revision
+Compare against `159ee3c20c3b57f8c4fa2969c2e101a09426f9b2`, the commit on main
+that carries 1.3.1 (#105). Until 31 December the boundary was the 1.3.1 revision
 `17430c53917e003c71f2b5603cdd9de1e01ca2d9`. The old 1.3.2 diff used 189 of 190
 spread test lines, 293 of 295 test lines outside the harnesses, and 219 of 225
 script lines. The lead approved 215 spread test lines within 325 test lines
@@ -252,7 +253,7 @@ the two below with the special-time claims and `eligibility_of_special_ages`.
   that the runner and the spread are two command lines over them. The spread
   takes a `crosshair_process.Launch` as the runner does. Against the replayed
   1.3.1 layer this comes to 316 net lines under `scripts/` (245 allowed
-  before), 17 files (12) and 243 lines of spread tests (215), within the other
+  before), 17 files (12) and 248 lines of spread tests (215), within the other
   limits; the limits rise to 325, 17 and 250, and other tests to 340.
   Date/Author: 2026-12-31, implementer.
 
@@ -404,3 +405,7 @@ After joining the 1.3.1 receipt, the unchanged runner completed
 33 required clauses and gave the two expected control results. The 545-second
 spread was a separate command. The corrected guide adds 66 net lines against
 this boundary, within the documentation limit.
+
+On 31 December, on main with #105, `make verify-contracts` confirmed the same
+33 clauses in at most 104 wall-clock seconds, and `make spread-contracts`
+qualified every required claim.
