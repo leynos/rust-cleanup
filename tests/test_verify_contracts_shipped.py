@@ -116,7 +116,7 @@ def test_production_code_imports_nothing_from_the_tests() -> None:
 
 
 def test_the_inventory_lists_every_generated_property() -> None:
-    """A property added, renamed or removed must change its inventory row."""
+    """A property added, renamed or removed changes its row and the count."""
     text = (ROOT / "docs/verification-inventory.md").read_text(encoding="utf-8")
     listed = re.findall(r"^\| `(\w+)`: `(\w+)` +\|", text, re.MULTILINE)
     found = [
@@ -131,6 +131,9 @@ def test_the_inventory_lists_every_generated_property() -> None:
     ]
 
     assert sorted(listed) == sorted(found), set(listed) ^ set(found)
+    stated = re.findall(r"There are (\d+) `@given`\s+functions", text)
+    # A merge can keep one side's total over both sides' rows.
+    assert stated == [str(len(found))], f"{len(found)} properties, {stated} stated"
 
 
 def test_only_the_interpreters_own_crosshair_is_run(tmp_path: Path) -> None:
