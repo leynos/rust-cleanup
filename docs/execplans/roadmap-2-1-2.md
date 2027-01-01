@@ -415,6 +415,11 @@ Proposed, for approval.
   documentation lines (30), 4 configuration lines (3), and 20 files counting
   this plan (18). The split and the text are review work; the desk has to
   accept the figures. Date/Author: implementer.
+- (2027-01-01) The desk accepted `EP-M1`'s final size. Against `eacb4cce` it is
+  550 production lines, 531 test lines, 57 documentation lines (this plan
+  excluded), and 4 configuration lines, and 21 files counting this plan, from
+  `git diff --numstat`. Review asked for the split, the injected sources, the
+  examples, and the controls. Date/Author: desk; recorded by the implementer.
 
 ## Surprises & discoveries
 
