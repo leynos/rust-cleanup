@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 import pytest_bdd
+from pytest_bdd import parsers
 
 from rust_cleanup import cli
 from tests.conftest import InactiveBuilds, make_target, recorded_lines
@@ -64,7 +65,7 @@ def second_root(tmp_path: Path) -> Path:
 
 
 @pytest_bdd.when(
-    pytest_bdd.parsers.re(
+    parsers.re(
         r"the (?P<lost>short-lived directory|first root) is removed during the sweep"
     ),
     target_fixture="swept",

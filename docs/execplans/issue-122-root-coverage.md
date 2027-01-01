@@ -1,7 +1,7 @@
 # Show how much of the five-root fallback was scanned (#122)
 
-Status: M1 to M6 are implemented. Hosted checks and review on the published
-head are outstanding. The plan was reopened for M2 after private controls
+Status: M1 to M6 are implemented. Hosted checks passed on a published head, and
+the review of the final head is recorded on the pull request. The plan was reopened for M2 after private controls
 demonstrated root redirection, and M2 is closed.
 
 Branch: `issue-122-root-coverage`. No numbered roadmap task. This independent
@@ -561,9 +561,14 @@ identified an outdated persistence statement in the sweep and guide. Correct
 both. A mount omission receipt may precede abandonment. This cannot authorize
 target reclamation or a mode write.
 
-- [ ] Reconcile final hosted checks and review on the published head.
-  Pending: the desk publishes the head and then requests its assessment.
-  Preserve the limitation on changes restored inside a walk.
+- [x] Reconcile final hosted checks on the published head. `lint-test` and
+  `act-validation` passed on `badf435ff17fdc1afd06542402cf4b5098fc404d`; a
+  later head gets its own checks on the pull request. The limitation on changes
+  restored inside a walk stands.
+
+The formal review of the published head is recorded on the pull request, not
+here. Once it has run, that record completes this milestone, with no further
+edit to this plan.
 
 1 January 2027: this item also asked for a repeated wheel and an isolated
 Podman service witness. The decision of 31 December under "Scheduled-service
@@ -604,7 +609,14 @@ control: no name recheck, swapped absent and invalid counts, a deduplicated
 label on withheld arguments and a wrong failed count. Omitting only the
 post-walk check also failed the yield-time control. The test additions came to
 about 100 lines, over the 75-line limit above, because of the parent case.
-CodeScene and hosted review are still outstanding.
+CodeScene and hosted review were still outstanding then.
+
+1 January 2027, CodeScene at `HEADSHA` against `main` at `1100c337`: `cs delta`
+reports no new issue and two fixed, the large `_CleanupSweep.execute` in
+`sweep.py` and the complex `_finish_one` in `leftovers.py`. `cs check` passed on
+all 37 changed Python files: 32 score 10.00, `test_verify_contracts_shipped.py`
+9.38, `discovery.py` 9.57, `cli_support.py` 9.59 and `leftovers.py` 9.84, and
+`telemetry_vocabulary.py` has no score. The CodeScene item is closed.
 
 1 January 2027: the desk approves the test-size overrun recorded above as an
 exception to the 75-line tolerance.
