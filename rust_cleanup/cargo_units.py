@@ -115,6 +115,15 @@ def _is_earlier_entry(directory: Path, entry: Entry) -> bool:
     bool
         ``True`` for a build script's run files and compiled files, which are
         regular files, and for its ``out`` and debug symbol directories.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> from rust_cleanup.bounded_reads import Entry
+    >>> _is_earlier_entry(Path("/nonexistent"), Entry("out", True, False))
+    True
+    >>> _is_earlier_entry(Path("/nonexistent"), Entry("notes", True, False))
+    False
     """
     if entry.name == _RUN_DIRECTORY:
         return entry.is_dir
@@ -133,13 +142,29 @@ def _units(build: Path, listing: _Listing) -> tuple[list[Path], bool]:
     A directory holding a ``<hash>`` directory is a package's, whatever it is
     called: a package name may itself end like an earlier-layout directory. One
     that holds none and is named like an earlier-layout directory may hold only
-    what that layout puts there.
+    what that layout puts there. An empty one is a package's whose units were
+    removed: a cleanup that takes units leaves their shared directory.
 
     Returns
     -------
     tuple[list[pathlib.Path], bool]
         The unit directories, and whether anything sits where neither layout
         would put it.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> root = tempfile.TemporaryDirectory()
+    >>> build = Path(root.name)
+    >>> (build / "demo" / "0123456789abcdef").mkdir(parents=True)
+    >>> units, stray = _units(build, _Listing(10))
+    >>> [unit.name for unit in units], stray
+    (['0123456789abcdef'], False)
+    >>> (build / "notes.txt").touch()
+    >>> _units(build, _Listing(10))[1]
+    True
+    >>> root.cleanup()
     """
     units: list[Path] = []
     stray = False
@@ -171,6 +196,20 @@ def _is_unit_shaped(unit: Path, listing: _Listing) -> bool:
     -------
     bool
         ``True`` for an empty one too.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> root = tempfile.TemporaryDirectory()
+    >>> unit = Path(root.name)
+    >>> (unit / "out").mkdir()
+    >>> _is_unit_shaped(unit, _Listing(10))
+    True
+    >>> (unit / "notes").mkdir()
+    >>> _is_unit_shaped(unit, _Listing(10))
+    False
+    >>> root.cleanup()
     """
     return all(
         entry.is_dir and entry.name in UNIT_ENTRIES for entry in listing.entries(unit)
@@ -184,6 +223,13 @@ def _unit_families(unit: Path, listing: _Listing, notices: TargetNotices) -> set
     -------
     set[str]
         The families found, possibly none.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> from rust_cleanup.read_notices import DISCARD
+    >>> _unit_families(Path("/nonexistent"), _Listing(10), DISCARD)
+    set()
     """
     # The readers below list these in full, so the budget is drawn first.
     for name in ("fingerprint", "out"):
@@ -206,6 +252,12 @@ def _per_unit(
     -------
     ProfileEvidence
         Nothing when it holds no unit directory.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> _per_unit(Path("/nonexistent/build"), _Listing(10), None).unrecognized
+    False
     """
     try:
         is_directory = stat.S_ISDIR(build.lstat().st_mode)

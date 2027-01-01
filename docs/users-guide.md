@@ -222,16 +222,17 @@ records and rustc output sit under `build/<package>/<hash>/`, in the unit's
 `fingerprint` and `out` directories, where `<hash>` is 16 hexadecimal digits.
 Such a `build` directory must hold only package directories, each holding only
 unit directories, and each unit only `fingerprint`, `out` and `run`. Anything
-else declines the whole candidate. Directories the earlier layout left there,
-named `<package>-<hash>`, are accepted beside them when each is empty or holds
-only what that layout writes: a build script's `out` directory, `output`,
-`root-output`, `stderr` and `invoked.timestamp`, or its compiled
-`build-script-`, `build_script_` or `metabuild` files, with their macOS `.dSYM`
-directories. What `out` and `run` hold is not checked for layout, and nothing
-below a unit's or an earlier-layout directory's contents is read as per-unit
-output. Unit evidence is read only from `fingerprint` and `out`, and by content;
-`run` supplies none. The vetoes above still apply inside all three, so a
-`Cargo.toml` under `out` declines the candidate. A nested Cargo target
+else declines the whole candidate. An empty package directory does not: it is
+what remains once a cleanup has removed a package's units. Directories the
+earlier layout left there, named `<package>-<hash>`, are accepted beside them
+when each is empty or holds only what that layout writes: a build script's
+`out` directory, `output`, `root-output`, `stderr` and `invoked.timestamp`, or
+its compiled `build-script-`, `build_script_` or `metabuild` files, with their
+macOS `.dSYM` directories. What `out` and `run` hold is not checked for layout,
+and nothing below a unit's or an earlier-layout directory's contents is read as
+per-unit output. Unit evidence is read only from `fingerprint` and `out`, and
+by content; `run` supplies none. The vetoes above still apply inside all three,
+so a `Cargo.toml` under `out` declines the candidate. A nested Cargo target
 directory, such as `llvm-cov-target`, counts towards the `target` that holds
 it. See the [migration note](v0-1-0-migration-guide.md#per-unit-partial-output)
 for the effect on an upgrade.

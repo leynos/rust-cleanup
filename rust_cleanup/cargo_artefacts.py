@@ -148,21 +148,16 @@ def is_dep_info(data: bytes | None) -> bool:
         text = data.decode("utf-8")
     except UnicodeError:
         return False
-    # Require the complete first line. A prefix read can end mid-token, so a
-    # line without its terminator cannot prove the last dependency is a ``.rs``
-    # file: ``x.rmeta: aaa.rs.txt`` would otherwise match on the truncated
+    # Require the complete first line. A prefix read can end mid-token, so that
+    # ``x.rmeta: aaa.rs.txt`` would otherwise match on the truncated
     # ``...aaa.rs``.
     first_line, separator, _rest = text.partition("\n")
     if not separator:
         return False
-    # Split the target list from its dependencies once, then scan the
-    # dependency list for a ``.rs`` token. Splitting first avoids the quadratic
-    # backtracking a single ``[^:]+:\s+[^\n]*\.rs`` pattern invites on a long
-    # run of spaces.
+    # Split before scanning: a single ``[^:]+:\s+[^\n]*\.rs`` pattern invites
+    # quadratic backtracking on a long run of spaces.
     _targets, colon, dependencies = first_line.partition(":")
-    if not colon:
-        return False
-    return _DEP_INFO_TARGET.search(dependencies) is not None
+    return bool(colon) and _DEP_INFO_TARGET.search(dependencies) is not None
 
 
 def holds_fingerprint_record(record: Path, *, notices: TargetNotices) -> bool:
@@ -177,6 +172,13 @@ def holds_fingerprint_record(record: Path, *, notices: TargetNotices) -> bool:
     bool
         Whether any ``.json`` file in ``record`` is a complete record within
         the cap.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> from rust_cleanup.read_notices import DISCARD
+    >>> holds_fingerprint_record(Path("/nonexistent/demo"), notices=DISCARD)
+    False
     """
     return any(
         _is_complete_record(_record_bytes(path, notices))
@@ -216,13 +218,10 @@ def _is_complete_record(data: bytes | None) -> bool:
     Returns
     -------
     bool
-        Whether the bytes are present, no longer than the cap, and parse as a
-        Cargo fingerprint record. A record followed by over-cap padding is
-        rejected because the complete file is then not a valid record.
+        Whether the bytes are present, no longer than the cap, and parse.
     """
-    if data is None or len(data) > MAX_FINGERPRINT_BYTES:
-        return False
-    return is_fingerprint_record(data)
+    within_cap = data is not None and len(data) <= MAX_FINGERPRINT_BYTES
+    return within_cap and is_fingerprint_record(data)
 
 
 def has_fingerprint_record(profile: Path, *, notices: TargetNotices) -> bool:
@@ -300,13 +299,17 @@ def holds_rustc_output(directory: Path) -> bool:
     ------
     OSError
         If the directory cannot be listed.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> holds_rustc_output(Path("/nonexistent/debug/deps"))
+    False
     """  # ruff: ignore[extraneous-docstring-exception] - regular_files raises it.
-    if any(
+    return any(
         read_prefix(path, len(RUSTC_METADATA_MAGIC)) == RUSTC_METADATA_MAGIC
         for path in regular_files(directory, ".rmeta")
-    ):
-        return True
-    return any(
+    ) or any(
         is_dep_info(read_prefix(path, MAX_DEP_INFO_BYTES))
         for path in regular_files(directory, ".d")
     )

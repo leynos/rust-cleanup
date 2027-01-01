@@ -99,6 +99,18 @@ def test_a_partly_cleaned_per_unit_tree_is_recognized(
     assert accepted(repository, candidate), omission_reason(repository, candidate)
 
 
+def _fingerprint_and_incremental(profile: Path) -> None:
+    """Keep one unit's record, and no unit output."""
+    _fingerprint(_unit(profile))
+    write_incremental_session(profile)
+
+
+def _beside_an_emptied_package(profile: Path) -> None:
+    """Leave a package directory whose units a cleanup has removed."""
+    _dep_info_and_fingerprint(profile)
+    (profile / "build" / "emptied").mkdir()
+
+
 def _dep_info_and_fingerprint(profile: Path) -> None:
     """Fill one unit with two families."""
     unit = _unit(profile)
@@ -126,12 +138,14 @@ def _package_named_like_an_earlier_directory(profile: Path) -> None:
         _dep_info_and_fingerprint,
         _one_family_in_each_of_two_units,
         _package_named_like_an_earlier_directory,
+        _fingerprint_and_incremental,
+        _beside_an_emptied_package,
     ],
 )
-def test_two_families_can_both_come_from_units(
+def test_two_families_qualify_a_per_unit_profile(
     tmp_path: Path, fill: cabc.Callable[[Path], None]
 ) -> None:
-    """A profile holding only unit directories, with no earlier container."""
+    """Both may come from units, with no earlier container, or only one."""
     repository = init_repository(tmp_path / "repo")
     candidate = repository / "target"
     fill(candidate / "debug")
@@ -176,7 +190,6 @@ _TOO_LITTLE = "fallback-insufficient-evidence"
     [
         ("notes.txt", "keep", UNRECOGNIZED),
         ("out/libdemo.rmeta", "keep", _TOO_LITTLE),
-        ("fingerprint/lib-demo.json", _RECORD, None),
         ("fingerprint/lib-demo.json", _RECORD[:-9], _TOO_LITTLE),
         ("fingerprint/lib-demo.json", '{"rustc": 1, "deps": []}', _TOO_LITTLE),
         ("fingerprint/lib-demo.json", "", _TOO_LITTLE),
@@ -184,14 +197,13 @@ _TOO_LITTLE = "fallback-insufficient-evidence"
     ids=[
         "unrelated-file",
         "output-rustc-did-not-write",
-        "valid-record",
         "truncated-record",
         "record-missing-keys",
         "empty-record",
     ],
 )
 def test_unit_positions_are_read_for_their_content(
-    tmp_path: Path, relative: str, content: str, reason: str | None
+    tmp_path: Path, relative: str, content: str, reason: str
 ) -> None:
     """A ``build/<name>/<hash>`` name, or a file's name there, proves nothing."""
     repository = init_repository(tmp_path / "repo")
@@ -346,20 +358,12 @@ def test_build_contents_that_are_not_units_are_not_judged(
     assert accepted(repository, candidate), omission_reason(repository, candidate)
 
 
-_SEGMENTS = st.sampled_from([
-    "build",
-    "tool",
-    "debug",
-    "deps",
-    "out",
-    UNIT,
-    f"demo-{UNIT}",
-])
+_SEGMENTS = ["build", "tool", "debug", "deps", "out", UNIT, f"demo-{UNIT}"]
 
 
 @settings(max_examples=40)
 @example(path=["build", "tool", UNIT])
-@given(path=st.lists(_SEGMENTS, min_size=1, max_size=6))
+@given(path=st.lists(st.sampled_from(_SEGMENTS), min_size=1, max_size=6))
 def test_contents_of_out_never_change_an_earlier_tree_verdict(
     path: list[str],
 ) -> None:

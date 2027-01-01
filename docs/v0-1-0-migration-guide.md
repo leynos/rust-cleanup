@@ -118,7 +118,9 @@ The fallback concerns only a `target` directory, or one holding
 `.rustc_info.json`, which the usual markers do not vouch for. It requires that
 Git ignores the directory and tracks nothing in it, so such a directory is kept
 if Git tracks a file in it or does not ignore it, or if it holds a `Cargo.toml`
-or `Cargo.lock` anywhere. None of that protects a directory with
-`CACHEDIR.TAG`, or with `.rustc_info.json` and a Cargo profile: the base rule
-accepts it without asking Git, as before. Move output that must be kept outside
-the scan roots.
+or `Cargo.lock` anywhere. None of that protects a directory that already has
+`CACHEDIR.TAG`, or `.rustc_info.json` and a Cargo profile, when the scan finds
+it: the base rule accepts it without asking Git, as before. A directory the
+fallback admitted keeps those protections until it is deleted, even if it gains
+such a marker in the meantime. Move output that must be kept outside the scan
+roots.
