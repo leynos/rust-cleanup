@@ -33,10 +33,10 @@ class _Entry(typ.NamedTuple):
 _RUN_FILES = ["output", "root-output", "stderr", "invoked.timestamp"]
 _STEMS = st.sampled_from(["build", "main", "gen-things", "a.b", UNIT])
 _SCRIPTS = st.one_of(
-    _STEMS.map("build-script-{}".format),
-    _STEMS.map(f"build_script_{{}}-{UNIT}.d".format),
-    _STEMS.map("metabuild-{}".format),
-    _STEMS.map(f"metabuild_{{}}-{UNIT}".format),
+    _STEMS.map(lambda stem: f"build-script-{stem}"),
+    _STEMS.map(lambda stem: f"build_script_{stem}-{UNIT}.d"),
+    _STEMS.map(lambda stem: f"metabuild-{stem}"),
+    _STEMS.map(lambda stem: f"metabuild_{stem}-{UNIT}"),
 )
 _CARGOS = st.one_of(
     st.just(_Entry("out", "directory", is_cargos=True)),
