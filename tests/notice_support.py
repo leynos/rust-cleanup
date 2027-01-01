@@ -1,4 +1,15 @@
-"""A scripted kernel for record reads, and the events a sweep emitted."""
+"""Script how a record can be opened, and keep the events a sweep emits.
+
+A test chooses whether an open with ``O_NOATIME``, and the plain open that may
+follow it, succeeds or fails with a given ``errno``, without patching
+``os.open``. :func:`inject_opener` puts such an opener underneath
+:func:`rust_cleanup.bounded_reads.open_without_renewal`, so the reader's own
+retry rule still runs. :class:`KeptEvents` records the telemetry that
+:class:`rust_cleanup.read_notices.ReadNotices` publishes at the end of a sweep.
+
+``test_read_notices.py``, ``test_fallback_survey.py``,
+``test_fallback_noatime.py`` and ``test_metrics_sweep.py`` use these helpers.
+"""
 
 import os
 import typing as typ
