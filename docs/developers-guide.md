@@ -620,12 +620,15 @@ Tests script the ports instead of patching module attributes.
   survey-and-decide callable. `fallback_survey.py` performs the single bounded
   walk (`MAX_ENTRIES`), takes Git's view through `fallback.git_view`, finds
   profiles by shape (a directory holding `.fingerprint`, `deps`, or
-  `incremental`), and returns the observation; `checker_for(store, *, notices)`
-  composes it with a provenance store. `notices` is required there, as it is in
-  `survey`, `has_fingerprint_record` and `profile_families`, so that no caller
-  drops a report by leaving it out. Discovery applies the fallback only to the
-  base tokens in `cargo_layout.RECONSIDERABLE`, and never surveys a target the
-  base rule accepts.
+  `incremental`), and returns the observation. It calls `fallback_entries.py`,
+  which reads the structural vetoes of the entries the walk meets, including
+  for the re-check before deletion, which reads names only.
+  `checker_for(store, *, notices)` composes it with a provenance store.
+  `notices` is required there, as it is in `survey`, `has_fingerprint_record`
+  and `profile_families`, so that no caller drops a report by leaving it out.
+  Discovery applies the fallback only to the base tokens in
+  `cargo_layout.RECONSIDERABLE`, and never surveys a target the base rule
+  accepts.
 - `cargo_artefacts.py` validates the three artefact families by content, using
   `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
   helper. The fallback survey and the provenance store read through the same

@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 91 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 92 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -27,6 +27,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `fallback_noatime`: `only_eperm_is_retried_without_the_flag`                                          | Only `EPERM` is retried, once; another error comes back unchanged                                              | Errors without an `errno`; a failing retry; a flag accepted and ignored                                                   |
 | `read_notices`: `git_is_asked_only_if_its_answer_matters`                                             | Asked only without a veto and with two units; answers kept or `absent`                                         | More than four units; answers over 12 characters                                                                          |
 | `read_notices`: `a_query_that_fails_is_a_value_that_reads_as_absent`                                  | `OSError` and `RuntimeError` are named and read as `absent`                                                    | Subclasses of either; the text of the error                                                                               |
+| `read_notices`: `each_kind_of_notice_is_one_event_counting_every_one`                                 | One event a kind, each count the notices of it, no path                                                        | Over 30 notices or 3 targets; other error names                                                                           |
 | `provenance_properties`: `revalidation_reports_the_first_differing_fact`                              | Reason and match flag follow scripted facts                                                                    | More than one record; real path resolution and identity reads; two identity fields differing                              |
 | `mount_table`: `every_escaped_mount_point_is_read_back`                                               | Parsed set equals the generated mount points                                                                   | More than six lines; fields besides mount point and optional tags                                                         |
 | `mount_table`: `containment_is_by_whole_path_components`                                              | Containment equals component-prefix test                                                                       | Root `/`; several points at once; the empty set                                                                           |

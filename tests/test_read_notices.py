@@ -5,11 +5,13 @@ able to see that a record was renewed or left unread. Events carry counts and
 ``errno`` names, never a path.
 """
 
+import collections
 import errno
 import functools
 import os
 import subprocess  # ruff: ignore[suspicious-subprocess-import] - scripting Git's results.
 import typing as typ
+from pathlib import Path
 
 import pytest
 from cargo_fixture_support import write_incremental_session
@@ -30,7 +32,6 @@ from rust_cleanup.read_notices import ReadNotices
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
-    from pathlib import Path
 
 
 def _reported(notices: ReadNotices) -> list[dict[str, object]]:
@@ -308,3 +309,48 @@ def test_a_refusal_is_kept_whatever_the_retry_finds(
     found = bounded_reads.read_record(tmp_path / "record", 16, opener=opener)
 
     assert found == bounded_reads.Evidence(b"", refused=True), found
+
+
+_CODES = st.sampled_from([errno.EACCES, errno.EIO, errno.ELOOP, errno.ESTALE])
+_NOTICES = st.lists(
+    st.tuples(
+        st.integers(0, 2),
+        st.one_of(
+            st.tuples(st.just("refused"), st.none()),
+            st.tuples(st.just("unread"), _CODES),
+            st.tuples(st.just("query"), st.sampled_from(["eio", "runtimeerror"])),
+        ),
+    ),
+    max_size=30,
+)
+
+
+@given(drawn=_NOTICES)
+def test_each_kind_of_notice_is_one_event_counting_every_one(
+    drawn: list[tuple[int, tuple[str, int | str | None]]],
+) -> None:
+    """The count is of notices, over all targets, and no event holds a path."""
+    notices = ReadNotices()
+    tally: collections.Counter[tuple[str, str, str]] = collections.Counter()
+    for index, (kind, detail) in drawn:
+        seen = notices.for_target(Path("build", f"target-{index}"))
+        match kind:
+            case "refused":
+                seen.atime_refused()
+                tally["evidence_read", "refused", "eperm"] += 1
+            case "unread":
+                code = typ.cast("int", detail)
+                seen.open_failed(code)
+                name = errno.errorcode[code].lower()
+                tally["evidence_read", "failed", name] += 1
+            case _:
+                error = typ.cast("str", detail)
+                seen.git_failed(error)
+                tally["git_query", "failed", error] += 1
+
+    events = _reported(notices)
+
+    expected = [_record(*kind, count) for kind, count in sorted(tally.items())]
+    assert events == expected, "one event for each kind, with its count"
+    assert sum(typ.cast("int", e["count"]) for e in events) == len(drawn), "a total"
+    assert not any("target-" in str(v) for e in events for v in e.values()), "a path"
