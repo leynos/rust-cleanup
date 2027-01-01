@@ -116,6 +116,35 @@ def _check_partition(
     )
 
 
+# What selection says of a default of each shape other than a directory.
+_SKIPPED_AS = {
+    "home": "unsafe-default",
+    "ancestor": "unsafe-default",
+    "dangling": "missing",
+    "loop": "unreadable",
+}
+
+
+def _populate_default(home: Path, path: Path, shape: str) -> Path:
+    """Create one conventional name as a directory or an alias.
+
+    A loop is unreadable whoever runs the test: it has no canonical form.
+
+    Returns
+    -------
+    Path
+        The path selection names if it skips this default.
+    """
+    path.parent.mkdir(exist_ok=True)
+    if shape == "dir":
+        path.mkdir()
+        return path
+    links = {"home": home, "ancestor": home.parent, "dangling": home / "gone"}
+    destination = links.get(shape, path)
+    path.symlink_to(destination)
+    return path if shape == "loop" else destination.resolve()
+
+
 def _populate_defaults(home: Path, shapes: list[str]) -> dict[str, list[Path]]:
     """Create a directory or alias for each conventional name.
 
@@ -124,27 +153,12 @@ def _populate_defaults(home: Path, shapes: list[str]) -> dict[str, list[Path]]:
     dict[str, list[Path]]
         The paths expected to be skipped, by reason, in declaration order.
     """
-    links = {"home": home, "ancestor": home.parent, "dangling": home / "gone"}
-    skipped: dict[str, list[Path]] = {
-        "unsafe-default": [],
-        "missing": [],
-        "unreadable": [],
-    }
+    skipped: dict[str, list[Path]] = {reason: [] for reason in _SKIPPED_AS.values()}
     for name, shape in zip(CONVENTIONAL_ROOTS, shapes, strict=True):
         event(shape)
-        path = home / name
-        path.parent.mkdir(exist_ok=True)
-        if shape == "dir":
-            path.mkdir()
-        elif shape == "loop":
-            # Unreadable whoever runs the test: a loop has no canonical form.
-            path.symlink_to(path)
-            skipped["unreadable"].append(path)
-        else:
-            destination = links[shape]
-            path.symlink_to(destination)
-            reason = "missing" if shape == "dangling" else "unsafe-default"
-            skipped[reason].append(destination.resolve())
+        named = _populate_default(home, home / name, shape)
+        if shape != "dir":
+            skipped[_SKIPPED_AS[shape]].append(named)
     return skipped
 
 

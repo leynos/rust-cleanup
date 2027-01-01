@@ -64,31 +64,21 @@ def second_root(tmp_path: Path) -> Path:
 
 
 @pytest_bdd.when(
-    "the short-lived directory is removed during the sweep", target_fixture="swept"
+    pytest_bdd.parsers.re(
+        r"the (?P<lost>short-lived directory|first root) is removed during the sweep"
+    ),
+    target_fixture="swept",
 )
-def lose_subdirectory(
-    tree: Tree, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
-) -> tuple[int, dict[str, object]]:
-    """Remove it once the walk has listed its name.
-
-    Returns
-    -------
-    tuple[int, dict[str, object]]
-        The exit status and the discovery event.
-    """
-    root, brief, _ = tree
-    _remove_once_listed(monkeypatch, brief, brief)
-    return _sweep(capsys, root)
-
-
-@pytest_bdd.when("the first root is removed during the sweep", target_fixture="swept")
-def lose_root(
+def lose(
+    lost: str,
     tree: Tree,
-    other: Path,
+    request: pytest.FixtureRequest,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> tuple[int, dict[str, object]]:
-    """Remove the whole first root while it is being walked.
+    """Remove the named directory once the walk has listed the short-lived one.
+
+    Losing the first root is swept together with the second one.
 
     Returns
     -------
@@ -96,8 +86,11 @@ def lose_root(
         The exit status and the discovery event.
     """
     root, brief, _ = tree
-    _remove_once_listed(monkeypatch, brief, root)
-    return _sweep(capsys, root, other.parents[1])
+    roots = [root]
+    if lost == "first root":
+        roots.append(request.getfixturevalue("other").parents[1])
+    _remove_once_listed(monkeypatch, brief, root if lost == "first root" else brief)
+    return _sweep(capsys, *roots)
 
 
 @pytest_bdd.then("the sweep succeeds and deletes the cold target")
