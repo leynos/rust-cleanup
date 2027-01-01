@@ -474,7 +474,11 @@ Tests script the ports instead of patching module attributes.
   `freeing.py` (`free_rebuildable_space`, the full-disk policy). `holding.py`
   recognizes holding directories: `is_holding` raises when an entry with the
   prefix cannot be read, `entered_directories` reports such a one and keeps a
-  walk out of it, and `walk_outside_holdings` is the discovery walk.
+  walk out of it, and `walk_outside_holdings` is the walk discovery takes.
+  `listed_outside_holdings` lists one directory afresh as that walk would yield
+  it, returning the subdirectories to enter and the other entries, and raises
+  `OSError` when the listing fails or an entry's kind cannot be asked;
+  discovery uses it to list a candidate again after a path inside it has gone.
   `leftovers.py` (`finish_leftovers`, given a `LeftoverRequest`) finishes what
   a removal left; `sweep_leftovers` calls it for a sweep and emits its
   telemetry. Invariant: every reader that treats a target as build output must
@@ -1009,6 +1013,9 @@ The walk is divided between these modules:
 - `scan_tally.py` keeps the totals of one walk in `ScanTally`: `record` for an
   error, `count_if_gone` for a candidate just judged, and `close` for the last
   look at the root.
+- `omissions.linked_candidates(here, dirs, record)` reports links that name
+  build output. It passes each link it cannot inspect to `record`, which takes
+  the `OSError`, removes that name from `dirs`, and returns a list of omissions.
 - `event_vocabulary.py` names the telemetry counters for each class, and
   `cause_counts` maps a scan's totals to them.
 

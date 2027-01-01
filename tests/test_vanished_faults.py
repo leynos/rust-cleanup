@@ -2,6 +2,12 @@
 
 Each test injects one fault into the checks behind the vanished count: the
 root's identity, the second look at a path, and the inspection of a link.
+
+The root's identity and the second look are injected through ``Probes``. Three
+faults are patched instead, each a deliberate boundary the scan has no port
+for: ``os.scandir`` for a listing that is refused, whoever runs the test;
+``holding.is_holding`` for a change made between two steps of the walk; and
+``Path.stat`` for the inspection of a link.
 """
 
 import os

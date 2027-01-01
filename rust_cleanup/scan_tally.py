@@ -1,7 +1,8 @@
 """What the walk of one root could not inspect, and what had gone.
 
 :mod:`rust_cleanup.scan_errors` decides which of the two each error is; this
-module only keeps the running totals of one walk.
+module puts the questions about one walk's lost paths through its probes and
+keeps the running totals.
 """
 
 import collections
@@ -17,7 +18,7 @@ if typ.TYPE_CHECKING:
 
 @dataclasses.dataclass(slots=True)
 class ScanTally:
-    """Totals for one walk.
+    """Gather the totals of one walk, asking ``probes`` about lost paths.
 
     Build one from :func:`~rust_cleanup.scan_errors.list_root` before the walk
     starts and call :meth:`close` when it ends: losing the root leaves nothing

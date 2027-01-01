@@ -173,7 +173,10 @@ looked at once more, and is dropped if that look fails for any reason. A
 directory that loses a path while it is being inspected, but is still there, is
 listed and inspected once more; losing one again makes the scan incomplete. A
 root that is moved away and put back between two of these checks, without the
-walk meeting an error, is not detected.
+walk meeting an error, is not detected. A metadata file such as
+`.rustc_info.json` that goes after its directory is listed is not a removed
+directory and is not counted: the base rule declines the directory, and the
+fallback may still accept it on independent evidence.
 
 The checks are separate moments, and no order of them closes every interval. A
 root that is away when the walk fails on a path and when that path is looked at
