@@ -823,9 +823,11 @@ The `cargo-witness` workflow runs each version on changes to the matrix, the
 set, or the witnesses, and weekly. The weekly run also holds current stable to
 the newest row. A weekly run that fails, or reaches a time limit, opens an
 issue, or comments on the one still open; `tests/test_scheduled_workflows.py`
-holds every scheduled workflow to that. To certify a version, add it to
-`observed` and `certified_rows`, run the witnesses, and update design §11.6 in
-the same change.
+holds every scheduled workflow to that. `tests/test_scheduled_report_run.py`
+runs each report job with `act`, under `make test WITH_ACT=1` and in CI: the
+jobs it waits for have planned results, and a stand-in records what the shared
+action is given. To certify a version, add it to `observed` and
+`certified_rows`, run the witnesses, and update design §11.6 in the same change.
 
 ### Comparing with cargo-sweep
 
