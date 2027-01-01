@@ -702,3 +702,14 @@ four declarations removed 4, 5, 2 and 0 targets in runs `run_bccaab`,
 reported `LoadState` `not-found` afterwards. The access-time witness module,
 `tests/test_atime_evidence.py`, passed its 20 tests at the same commit. No
 other witness module exercises code this branch changes.
+
+### Repeated after #159 merged
+
+The branch was replayed onto `main` with the change for #159, and both
+witnesses were run again the same day at
+`777596cc8f1b2240bcc74658ff7a00a7c7ce66cd`, runtime Git tree
+`0af0eecc7d2a9bc3441ded3af358c6634b041d3f`, wheel SHA-256
+`0fa891c6b20f5b3660f6ffd4aec23685e470eb26ff570ce004dcb9833f896f04`. The four
+timer declarations removed 4, 5, 2 and 0 targets in runs `run_7cd86d`,
+`run_94c557`, `run_77b7ba` and `run_92e8c9`, and every unit reported `LoadState`
+`not-found` afterwards. `tests/test_atime_evidence.py` passed its 20 tests.
