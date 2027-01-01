@@ -215,9 +215,12 @@ def _finish_one(holding: Path, request: LeftoverRequest) -> tuple[str, bool]:
         return PROTECT_PATH_REPLACED, False
     if request.dry_run:
         status = request.lease_guard.inspect(target)
-        if status is not LeaseStatus.ACQUIRED:
-            return lease_protection_reason(status), False
-        return DECISION_LEFTOVER_WOULD_DELETE, False
+        decision = (
+            DECISION_LEFTOVER_WOULD_DELETE
+            if status is LeaseStatus.ACQUIRED
+            else lease_protection_reason(status)
+        )
+        return decision, False
     identity = request.path_identity(holding)
     status, lease = request.lease_guard.try_exclusive(target)
     if status is not LeaseStatus.ACQUIRED or lease is None:
