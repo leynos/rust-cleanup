@@ -177,7 +177,7 @@ plan. Commit names are those the records cite; later rebases renamed them.
       "Scheduled-service qualification".
 - [x] 2027-01-01. Review round: named each unwalked root with its reason,
       separated enrolment from request resolution, and repeated the
-      qualification with timer-triggered sweeps at `3db99ea8`; see
+      qualification with timer-triggered sweeps at `2a6562f8`; see
       "Timer witness, 1 January 2027".
 
 ## Surprises & discoveries
@@ -643,9 +643,9 @@ and removal in a transient unit, not any host's installed state.
 
 ## Timer witness, 1 January 2027
 
-Source `3db99ea88869916598da3f353706d5daf37522aa` with runtime Git tree
-`332a567435e7b4cb2f75801923e3d0c80c83e9c9` built a wheel with SHA-256
-`3f61ca4e9a07dbc3f285c911a53b19a94438735cf71bfa2fea3f08d7a96c2618`. It was
+Source `2a6562f8e3bb7367551a4751cd9a093ed55e17b1` with runtime Git tree
+`d70f724aedc0ab1363222d1e66532b199c46e5c2` built a wheel with SHA-256
+`e66d16518a3d0ce75c595ea428dc078ed0bfd6ff0fbe66730ed449994671fbb4`. It was
 installed into a new environment and run under systemd 258 with every unit's
 `HOME` and XDG directory inside one new tree. Each real sweep,
 `rust-cleanup --verbose` under `/usr/bin/env -i`, was started by a timer made
@@ -655,10 +655,10 @@ The selection checks and dry runs before them ran with `--wait --collect`.
 
 | Declaration           | Origin    | Roots walked | Targets removed | Run          |
 | --------------------- | --------- | ------------ | --------------- | ------------ |
-| None, one root absent | `builtin` | 4            | 4               | `run_e40391` |
-| None                  | `builtin` | 5            | 5               | `run_53fec2` |
-| Two roots             | `config`  | 2            | 2               | `run_a7a1e1` |
-| `roots = []`          | `config`  | 0            | 0               | `run_f08607` |
+| None, one root absent | `builtin` | 4            | 4               | `run_5a5b29` |
+| None                  | `builtin` | 5            | 5               | `run_73e2d3` |
+| Two roots             | `config`  | 2            | 2               | `run_6dd15c` |
+| `roots = []`          | `config`  | 0            | 0               | `run_7f890c` |
 
 No walk failed, each dry run changed no file, and the controls survived. All
 services and timers reported `LoadState` `not-found` afterwards. No managed
