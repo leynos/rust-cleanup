@@ -25,16 +25,16 @@ import stat
 import typing as typ
 
 from rust_cleanup import cargo_artefacts
-from rust_cleanup.bounded_reads import Entry, scan_entries
+from rust_cleanup.bounded_reads import scan_entries
 from rust_cleanup.fallback import (
     GIT_IGNORED,
     FallbackObservation,
     decline,
     veto_reason,
 )
+from rust_cleanup.fallback_entries import child_directories
 from rust_cleanup.fallback_git import git_view
 from rust_cleanup.git_evidence import GitOwnership, git_ownership
-from rust_cleanup.holding import is_holding
 from rust_cleanup.provenance import revalidate
 
 if typ.TYPE_CHECKING:
@@ -126,25 +126,6 @@ def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
         survey.unreadable = True
 
 
-def _entry_device(child: Path, device: int, survey: _Survey) -> bool:
-    """Compare one entry's device with the candidate's, recording a failure.
-
-    A bind mount can make even a regular file live on another device, so every
-    entry is checked rather than only directories. An entry that cannot be
-    inspected is an unreadable tree, not evidence of a foreign device.
-
-    Returns
-    -------
-    bool
-        Whether the entry is on a device different from ``device``.
-    """
-    try:
-        return os.lstat(child).st_dev != device
-    except OSError:
-        survey.unreadable = True
-        return False
-
-
 def _walk(root: Path, device: int, survey: _Survey) -> None:
     """Classify every directory below ``root`` with an explicit work stack.
 
@@ -181,43 +162,10 @@ def _walk(root: Path, device: int, survey: _Survey) -> None:
         if survey.vetoed:
             return
         _record_families(directory, names, survey)
-        below = _child_directories(directory, entries, device, survey)
+        below = child_directories(directory, entries, device, survey)
         if below is None:
             return
         pending.extend(below)
-
-
-def _child_directories(
-    directory: Path, entries: tuple[Entry, ...], device: int, survey: _Survey
-) -> list[Path] | None:
-    """Return the plain child directories to survey next.
-
-    A symbolic link or a cross-device directory sets the matching veto and
-    stops the walk, because the candidate is already declined.
-
-    Returns
-    -------
-    list[pathlib.Path] | None
-        The child directories to visit, or ``None`` when a veto ended the walk.
-    """
-    below: list[Path] = []
-    for entry in entries:
-        if entry.is_symlink:
-            survey.has_symlink = True
-            return None
-        child = directory / entry.name
-        if _entry_device(child, device, survey):
-            survey.has_cross_device = True
-            return None
-        if survey.unreadable:
-            return None
-        try:
-            if entry.is_dir and not is_holding(child):
-                below.append(child)
-        except OSError:
-            survey.unreadable = True
-            return None
-    return below
 
 
 def _device_of(path: Path, survey: _Survey) -> int:

@@ -25,7 +25,6 @@ from rust_cleanup.diagnostics import (
 from rust_cleanup.evidence import DeclineReasonChecker
 from rust_cleanup.filesystem import (
     DirectoryDeleter,
-    ResolvedTarget,
     filesystem_identity,
     path_identity,
     usage_percent,
@@ -252,7 +251,9 @@ class _CleanupSweep:
             return abandon_sweep(self.roots, scan, self.trace, span)
         exempt = sweep_discovery.veto_exempt_targets(scan)
         self._build_ports(self.run, exempt)
-        targets, unresolved, escaped = self._resolve_targets(scan.targets)
+        targets, unresolved, escaped = sweep_discovery.identify_in_roots(
+            scan.targets, self.roots, self.identity_getter, warn=self.warn
+        )
         # Record each verified target before planning. This writes provenance
         # records, so it is an explicit step in the command sequence rather than
         # a side effect hidden inside resolution.
@@ -299,35 +300,6 @@ class _CleanupSweep:
             correlation=self.correlation,
         )
         return outcome
-
-    def _resolve_targets(
-        self, targets: cabc.Iterable[Path]
-    ) -> tuple[
-        list[ResolvedTarget],
-        list[sweep_discovery.UnresolvedTarget],
-        list[discovery.Omission],
-    ]:
-        """Identify each in-root target, preserving the ones that fail.
-
-        This step reads and writes nothing: the enrolment that records verified
-        output runs in :meth:`execute` after resolution. A target that resolves
-        outside every effective root is returned as an
-        omission instead of an error: the roots, not the walk, define what may
-        be deleted, and an operator needs to see that something was excluded.
-
-        Returns
-        -------
-        tuple[list[ResolvedTarget], list[UnresolvedTarget], list[Omission]]
-            The identified targets, the preserved targets with their reasons,
-            and any target that escaped the effective roots.
-        """
-        kept, escaped = sweep_discovery.confine_targets(targets, self.roots)
-        resolved, unresolved = sweep_discovery.resolve_targets(
-            kept, self.identity_getter
-        )
-        if unresolved:
-            self.warn("Warning: preserving a target; cannot identify its filesystem")
-        return resolved, list(unresolved), escaped
 
     def _process_filesystem(
         self, identity: FilesystemIdentity, candidates: list[TargetCandidate]
