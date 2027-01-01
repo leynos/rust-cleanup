@@ -15,7 +15,7 @@ On 2026-12-27 the stack was replayed onto main. The boundary of each layer is
 now the head of the layer below it (`roadmap-2-2-1` for the first), and commit
 names in this plan are those of before that replay. The layers below are
 landing on main one at a time, so the boundary of `EP-M1` is main's merge of
-2.2.1 (pull request 108); its commit is to be named here when it lands.
+2.2.1 (pull request 108), `eacb4cce`.
 
 Roadmap item: `2.1.2` in `docs/roadmap.md`.
 
