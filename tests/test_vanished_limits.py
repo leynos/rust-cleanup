@@ -16,7 +16,14 @@ from hypothesis import strategies as st
 
 from rust_cleanup.cargo_layout import OMIT_SOURCE
 from rust_cleanup.discovery import scan_target_dirs
-from rust_cleanup.scan_errors import REAL_PROBES, failure_of, list_root
+from rust_cleanup.scan_errors import (
+    REAL_PROBES,
+    ListedRoot,
+    Probes,
+    failure_of,
+    list_root,
+    vanish_failure,
+)
 from tests.conftest import make_target
 from tests.test_vanished_faults import (
     _ERRORS,
@@ -72,6 +79,25 @@ def test_only_a_confirmed_loss_below_the_same_root_is_vanished(
     lost = code == errno.ENOENT and not found and root_state == "same"
     expected = None if lost else _CLASSES[code]
     assert failure == expected, f"misclassified: {code=} {present=} {root_state=}"
+
+
+def test_the_root_itself_is_never_vanished() -> None:
+    """Not even when both questions would let a path below it vanish."""
+
+    def gone(path: Path) -> object:
+        """Answer that nothing is there.
+
+        Raises
+        ------
+        FileNotFoundError
+            Always.
+        """
+        raise FileNotFoundError(errno.ENOENT, "gone", str(path))
+
+    listed = ListedRoot(Path("/srv"), (1, 2))
+    probes = Probes(identify=lambda _: (1, 2), look=gone)
+
+    assert vanish_failure(listed.path, listed, probes) == "missing", "it vanished"
 
 
 def test_a_root_away_between_the_two_checks_is_accepted_as_vanished(
