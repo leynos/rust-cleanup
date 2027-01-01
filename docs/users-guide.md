@@ -9,8 +9,9 @@ and [technical design](design-doc.md).
 The current command removes whole target directories. Artefact-level pruning
 inside retained targets is
 [proposed](design-doc.md#11-proposed-combined-target-and-artefact-cleanup) and
-tracked in the [draft implementation roadmap](roadmap.md); the proposed
-configuration keys and flags are not available yet.
+tracked in the [draft implementation roadmap](roadmap.md). Its
+[artefact settings](#artefact-settings) are accepted and checked, but have no
+effect on deletion in this release.
 
 ## Install from a checkout
 
@@ -304,11 +305,16 @@ Pressure and critical runs remeasure usage after each successful deletion and
 stop when the recovery threshold is crossed. Normal runs apply retention to all
 eligible targets. Only filesystems containing discovered output are assessed.
 
-Durations require a positive integer followed by `s`, `m`, or `h`; examples are
-`90s`, `10m`, and `2h`. Percentages must be integers from 0 through 100.
-Recovery thresholds must be lower than their respective entry thresholds, and
-the critical entry threshold must exceed the pressure entry threshold. Activity
-at exactly the cutoff remains protected.
+Durations require a positive integer followed by `s`, `m`, `h`, or `d`;
+examples are `90s`, `10m`, `2h`, and `7d`. A day is 86,400 seconds. In the TOML
+file, a mode's `stale_after` may also be a positive bare integer, in seconds;
+the command line needs the suffix, and the artefact age is always in days. A
+duration whose number of seconds is too large for planning to convert, above
+about `1.8e308`, is refused as a configuration error, exit status 2.
+Percentages must be integers from 0 through 100. Recovery thresholds must be
+lower than their respective entry thresholds, and the critical entry threshold
+must exceed the pressure entry threshold. Activity at exactly the cutoff
+remains protected.
 
 Command-line settings override TOML settings, which override defaults:
 
@@ -319,9 +325,54 @@ rust-cleanup --dry-run --normal-stale-after 4h --pressure-stale-after 20m .
 Unknown TOML keys fail before deletion. Malformed values also fail unless an
 explicit command-line setting replaces them first, because command-line
 overrides are applied before the merged settings are validated; an unknown key
-is always rejected. A missing config file uses defaults, including when its
-path was supplied with `--config`; check the file exists when selecting a
-custom policy.
+is always rejected. The `[cleanup.artefacts]` table is stricter: see
+[Artefact settings](#artefact-settings). A missing config file uses defaults,
+including when its path was supplied with `--config`; check the file exists
+when selecting a custom policy. An integer in the file that is longer than
+Python will read, by default more than 4,300 decimal digits (Python's own
+limit), is a configuration error that names the file, exit status 2. In that
+case no command-line setting replaces it, because the file is not read.
+
+## Artefact settings
+
+**These settings have no effect in this release: `rust-cleanup` removes only
+whole target directories.** They are accepted and checked so that they can be
+set before a later release also removes old build artefacts (the files of one
+compiled item) from targets that are kept. That release will have the strategy
+on unless it is turned off.
+
+```toml
+[cleanup.artefacts]
+enabled = true
+stale_after = "2d"
+```
+
+`enabled` is `true` or `false` and defaults to `true`. `stale_after` is the age
+at which an artefact counts as old, in whole days such as `2d` or `7d`, and
+defaults to `2d`. Hours, minutes, seconds, and bare numbers are refused,
+because access times are only accurate to about a day. The same age applies in
+every mode; the modes' own `stale_after` values do not change it.
+
+| Command line                         | `enabled` in the file | Result                |
+| ------------------------------------ | --------------------- | --------------------- |
+| neither switch                       | absent or `true`      | enabled               |
+| neither switch                       | `false`               | disabled              |
+| `--artefacts`                        | any boolean           | enabled               |
+| `--no-artefacts`                     | any boolean           | disabled              |
+| both switches                        | any                   | usage error, status 2 |
+| `--artefacts=false` or the other one | any                   | usage error, status 2 |
+
+A switch may be repeated. An explicit `=false` anywhere is an error, even when
+the bare switch is also given.
+
+`--artefact-stale-after DURATION` outranks the file's `stale_after`. It does
+not turn the strategy on. Given more than once, every value must be valid, and
+the last one wins. An invalid value in this table stops the command with status
+2 even when an option overrides it, and `--no-artefacts` does not skip the
+check: correct or remove the line the message names. Releases before this one
+refuse the table as unknown.
+
+The names use the spelling `artefact`, not `artifact`.
 
 ## Record verified output
 
@@ -1240,6 +1291,9 @@ rust-cleanup [OPTIONS] [PATH ...]
 | `--critical-enter-percent INTEGER` | Override the critical entry threshold.                                                                                           |
 | `--critical-exit-percent INTEGER`  | Override the critical recovery threshold.                                                                                        |
 | `--critical-stale-after DURATION`  | Override critical-mode inactivity.                                                                                               |
+| `--artefacts`                      | Enable the artefact strategy; no effect in this release.                                                                         |
+| `--no-artefacts`                   | Disable the artefact strategy; no effect in this release.                                                                        |
+| `--artefact-stale-after DURATION`  | Override the artefact age in whole days; no effect in this release.                                                              |
 
 Run `rust-cleanup --help` to check the exact surface of the installed version.
 

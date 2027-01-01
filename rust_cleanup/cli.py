@@ -166,7 +166,9 @@ def _dispatch(
         return 1
     if trusted:
         return _trust_output_or_conflict(args, trusted)
-    config = _load_cli_config(args.config, dataclasses.asdict(args.overrides))
+    from rust_cleanup.cli_arguments import loader_values
+
+    config = _load_cli_config(args.config, loader_values(args.overrides))
     if config is None:
         return 2
     selection = _select_roots(args, explicit, config)
