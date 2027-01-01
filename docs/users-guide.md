@@ -185,10 +185,12 @@ again, and back before the root is looked at, makes the path count as removed.
 The sweep then misses whatever is below it, for that run only: nothing extra is
 deleted, and the next sweep sees it.
 
-The `discovery` event's `vanished` field counts the removed paths. Its
-`failed_denied`, `failed_missing`, `failed_stale`, `failed_io`, and
-`failed_other` fields say what made a scan incomplete, without naming any path.
-The
+The `discovery` event's `vanished` field counts the removed paths. A symbolic
+link to a directory counts too if it is removed before the scan can inspect it:
+the scan lists such a link among the directories, and once it is gone nothing
+shows that it was a link. Its `failed_denied`, `failed_missing`, `failed_stale`,
+`failed_io`, and `failed_other` fields say what made a scan incomplete,
+without naming any path. The
 [migration note](v0-1-0-migration-guide.md#directories-removed-during-a-scan)
 says what changes on an upgrade.
 
