@@ -156,6 +156,44 @@ The walk skips `.git`, `.svn`, `.hg`, `node_modules`, `__pycache__`,
 `.pytest_cache`, `.cargo`, and `.rustup`. It does not clean Cargo's downloaded
 package cache or installed Rust toolchains.
 
+### Directories that vanish, and directories that cannot be read
+
+A directory that the walk, or the inspection of a candidate, cannot read may
+hold anything, so one permission, input or output, or stale file handle error
+there makes the scan incomplete: the sweep deletes nothing, on any root, and
+exits 1. The fallback's own evidence is the exception: if that cannot be read,
+only its candidate is declined, as `fallback-unreadable`, and the sweep
+continues. A directory that was removed while the walk ran holds nothing to
+delete or protect. It is dropped, and the sweep continues. It counts as removed
+only when the error says it does not exist, a second check agrees, and the scan
+root is still the directory the walk began in. Losing or replacing a scan root
+during the walk still makes the scan incomplete, as does a root that cannot be
+checked at the start or the end. A directory that has just been accepted is
+looked at once more, and is dropped if that look fails for any reason. A
+directory that loses a path while it is being inspected, but is still there, is
+listed and inspected once more; losing one again makes the scan incomplete. A
+root that is moved away and put back between two of these checks, without the
+walk meeting an error, is not detected. A metadata file such as
+`.rustc_info.json` that goes after its directory is listed is not a removed
+directory and is not counted: where the directory has no `CACHEDIR.TAG` and so
+needs that file, the base rule declines it, and the fallback may still accept
+it on independent evidence.
+
+The checks are separate moments, and no order of them closes every interval. A
+root that is away when the walk fails on a path and when that path is looked at
+again, and back before the root is looked at, makes the path count as removed.
+The sweep then misses whatever is below it, for that run only: nothing extra is
+deleted, and the next sweep sees it.
+
+The `discovery` event's `vanished` field counts the removed paths. A symbolic
+link to a directory counts too if it is removed before the scan can inspect it:
+the scan lists such a link among the directories, and once it is gone nothing
+shows that it was a link. Its `failed_denied`, `failed_missing`, `failed_stale`,
+`failed_io`, and `failed_other` fields say what made a scan incomplete,
+without naming any path. The
+[migration note](v0-1-0-migration-guide.md#directories-removed-during-a-scan)
+says what changes on an upgrade.
+
 ### Mounted directories
 
 Deleting a directory also deletes the contents of anything mounted inside it,

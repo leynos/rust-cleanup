@@ -474,14 +474,19 @@ Tests script the ports instead of patching module attributes.
   `freeing.py` (`free_rebuildable_space`, the full-disk policy). `holding.py`
   recognizes holding directories: `is_holding` raises when an entry with the
   prefix cannot be read, `entered_directories` reports such a one and keeps a
-  walk out of it, and `walk_outside_holdings` is the discovery walk.
-  `leftovers.py` (`finish_leftovers`, given a `LeftoverRequest`) finishes what
-  a removal left; `sweep_leftovers` calls it for a sweep and emits its
-  telemetry. Invariant: every reader that treats a target as build output must
-  skip a directory that is recognized as holding, and must not take one it
-  cannot read for output. The readers are `discovery.py`, `activity.py`,
-  `cargo_layout.py`, `cargo_locks.py`, `fallback_survey.py`, `removal.py` and
-  `freeing.py`.
+  walk out of it, and `walk_outside_holdings` is the walk discovery takes.
+  `listed_outside_holdings` lists one directory afresh as that walk would yield
+  it, returning the subdirectories to enter and the other entries, and raises
+  `OSError` when the listing fails, an entry's kind cannot be asked, or the
+  directory has become a link or anything else, so that the walk never follows
+  one put in its place; discovery uses it to list a candidate again after a
+  path inside it has gone. `leftovers.py` (`finish_leftovers`, given a
+  `LeftoverRequest`) finishes what a removal left; `sweep_leftovers` calls it
+  for a sweep and emits its telemetry. Invariant: every reader that treats a
+  target as build output must skip a directory that is recognized as holding,
+  and must not take one it cannot read for output. The readers are
+  `discovery.py`, `activity.py`, `cargo_layout.py`, `cargo_locks.py`,
+  `fallback_survey.py`, `removal.py` and `freeing.py`.
 - `ActivityGetter`, `EvidenceChecker`, and `ScopeResolver` (`reclaim.py`)
   answer the reclamation questions: newest artefact activity, whether discovery
   would still accept the directory, and whether the live path is still the
@@ -985,6 +990,49 @@ examines. Optional fallback evidence that cannot be inspected is declined as a
 `fallback-unreadable` omission, not counted as a failure, so a complete scan
 can still carry such an omission; a caller that needs to know about one inspects
 `scan.omissions`.
+
+A path removed during the walk is neither: `vanished` counts it, and `complete`
+ignores it. Report a traversal or inspection `OSError` through
+`scan_tally.ScanTally.probe_and_record`, which has `scan_errors.failure_of`
+decide between the two; do not catch `FileNotFoundError` and ignore it. A
+helper that inspects below the root takes that recorder, or lets the `OSError`
+propagate, so the class is not lost. `causes` holds one class per failure. One
+limit is not covered: `os.walk` reads an entry whose kind cannot be asked as a
+file, and where the filesystem supplies the type, only links can meet this. A
+target can be missed for one run; nothing extra is deleted.
+
+The walk is divided between these modules:
+
+- `discovery.py` walks and reports. It does not judge a directory itself.
+- `candidates.py` owns the judgement of one candidate. `is_candidate` says
+  whether a directory is worth classifying, `apply_fallback` reconsiders a base
+  decline, and `judge` answers with the omission reason and the mount check.
+  `record_and_judge_again` records an error from a judgement, adding to the
+  walk's totals, and says whether to judge once more. A candidate lost during
+  judgement is dropped and not descended into.
+- `scan_errors.py` classifies traversal errors and decides whether a path has
+  vanished. It counts nothing and does no work when imported or constructed.
+  `list_root` is called as the walk starts and returns the `ListedRoot` that
+  `failure_of`, `vanish_failure` and `root_loss` compare against. The two
+  filesystem questions are the `Probes` that `scan_target_dirs` accepts; tests
+  replace them there rather than patching `Path` or `os`.
+- `scan_tally.py` keeps the totals of one walk in `ScanTally`:
+  `probe_and_record` for an error, `probe_and_count_if_gone` for a candidate
+  just judged, and `close` for the last look at the root. All three ask the
+  filesystem.
+- `omissions.linked_candidates(here, dirs)` is a query over the links among a
+  directory's subdirectories. It returns a `LinkedCandidates`: the omissions,
+  the errors met, and the names that could not be asked what they are. It leaves
+  `dirs` alone; the walk records the errors and prunes the names.
+- The walk's directory and file lists change in two places.
+  `holding.walk_outside_holdings` drops holding directories before it yields
+  them, and after that only the loop in `scan_target_dirs` changes them:
+  judging a candidate returns the listing it judged for the loop to adopt.
+- `cargo_layout.classify` takes the names the listing showed not to be
+  directories as `files`, and asks none of them about a profile, so a file lost
+  during judgement is not counted as a vanished directory.
+- `event_vocabulary.py` names the telemetry counters for each class, and
+  `cause_counts` maps a scan's totals to them.
 
 Keep that distinction when adding discovery code:
 

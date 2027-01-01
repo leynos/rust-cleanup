@@ -10,7 +10,12 @@ than as stale. Every directory that looks like a candidate but is declined is
 recorded with a fixed reason, so an empty result can be told apart from a scan
 that refused what it found. Traversal and marker inspections that fail are
 counted rather than swallowed, so a caller can refuse to act on a scan it knows
-to be incomplete.
+to be incomplete. A path below the root that was removed while the scan ran is
+counted apart: see :mod:`rust_cleanup.scan_errors`.
+
+:func:`decline_reason` and :func:`is_cache_dir` stay here, beside the scan whose
+rule they re-apply: callers, the sweep's re-check before deletion among them,
+and the package's exports take them from this module.
 
 :func:`scan_target_dirs` is the only public query over the tree, and it always
 returns a :class:`DiscoveryScan`. There is deliberately no helper that hands
@@ -27,21 +32,31 @@ its discovery telemetry event, and abandons the run when the scan is
 incomplete.
 """
 
+import collections
 import dataclasses
 import typing as typ
 
-from rust_cleanup import cargo_layout, fallback
+from rust_cleanup import cargo_layout
 from rust_cleanup.activity import ActivityInspection, inspect_activity, newest_mtime
+from rust_cleanup.candidates import (
+    apply_fallback,
+    is_candidate,
+    judge,
+    record_and_judge_again,
+)
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
 from rust_cleanup.fallback import FallbackChecker, fallback_check
-from rust_cleanup.holding import walk_outside_holdings
+from rust_cleanup.holding import listed_outside_holdings, walk_outside_holdings
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.omissions import TARGET_DIR, Omission, linked_candidates
+from rust_cleanup.scan_errors import REAL_PROBES, list_root
+from rust_cleanup.scan_tally import ScanTally
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.reclaim import MountCheck
+    from rust_cleanup.scan_errors import Probes
 
 SKIP_DIRS = frozenset({
     ".git",
@@ -93,6 +108,11 @@ class DiscoveryScan:
         target was admitted by the fallback and stays subject to its vetoes.
     leftovers : tuple[pathlib.Path, ...]
         Holding directories of stopped removals, which the walk does not enter.
+    vanished : int
+        Paths below the root that were removed while the scan ran. They hold
+        nothing to delete or protect, so they do not make the scan incomplete.
+    causes : collections.Counter[str]
+        The failures counted by class, such as ``denied``, without paths.
     """
 
     targets: tuple[Path, ...]
@@ -100,6 +120,10 @@ class DiscoveryScan:
     omissions: tuple[Omission, ...] = ()
     base_accepted: frozenset[Path] = frozenset()
     leftovers: tuple[Path, ...] = ()
+    vanished: int = 0
+    causes: collections.Counter[str] = dataclasses.field(
+        default_factory=collections.Counter
+    )
 
     @property
     def complete(self) -> bool:
@@ -146,119 +170,6 @@ def is_cache_dir(directory: Path) -> bool:
     return (directory / CACHEDIR_TAG).is_file()
 
 
-def _is_candidate(name: str, files: list[str]) -> bool:
-    """Return whether a directory could plausibly hold Cargo build output.
-
-    ``target`` is Cargo's conventional name, and ``.rustc_info.json`` is the
-    file rustc writes at the root of any ``--target-dir``, so a directory
-    carrying either is worth classifying. Everything else is left alone, which
-    keeps the scan focused on Rust output rather than every marked cache on the
-    machine.
-
-    Returns
-    -------
-    bool
-        Whether the directory is worth classifying.
-    """
-    return name == TARGET_DIR or cargo_layout.CARGO_INFO in files
-
-
-def _apply_fallback(
-    path: Path, base_reason: str | None, fallback_check: FallbackChecker | None
-) -> str | None:
-    """Apply the fallback to a candidate the base rule alone cannot vouch for.
-
-    The fallback reconsiders two base declines, an unmarked candidate and a
-    lookalike, where the layout evidence has gone. A base decline for a symbolic
-    link or a source tree is final.
-
-    A base acceptance here comes from the re-check of a directory not known to
-    have been base-accepted at discovery: one the fallback admitted can gain a
-    cache marker afterwards, and the marker must not switch its vetoes off, so
-    they are applied to it. Discovery never sends a base acceptance here.
-
-    Returns
-    -------
-    str | None
-        The fallback's acceptance (``None``) or its decline token, or the base
-        reason unchanged when the fallback does not apply.
-    """
-    if fallback_check is None:
-        return base_reason
-    if base_reason is None:
-        return fallback.veto_token(path)
-    if base_reason not in cargo_layout.RECONSIDERABLE:
-        return base_reason
-    return fallback_check(path)
-
-
-def _decline(
-    path: Path,
-    files: list[str],
-    entries: set[str],
-    fallback_check: FallbackChecker | None = None,
-) -> tuple[str | None, bool]:
-    """Classify one candidate met by the walk.
-
-    The base rule is shared with :func:`decline_reason`. Source markers are
-    refused before the cache marker is honoured: a checkout carrying
-    ``CACHEDIR.TAG`` is still a checkout. A target the base rule accepts is not
-    surveyed; a declined candidate reaches the fallback, which may accept it on
-    independent evidence.
-
-    Returns
-    -------
-    tuple[str | None, bool]
-        The omission token, or ``None`` for an accepted target, and whether the
-        base rule accepted it on its own.
-
-    Raises
-    ------
-    OSError
-        If the layout cannot be established.
-    """  # ruff: ignore[extraneous-docstring-exception] - classify raises it.
-    base = cargo_layout.classify(path, entries, marked=CACHEDIR_TAG in files)
-    if base is None:
-        return None, True
-    return _apply_fallback(path, base, fallback_check), False
-
-
-def _judge(
-    path: Path,
-    contents: tuple[list[str], list[str]],
-    checks: tuple[FallbackChecker | None, MountCheck],
-) -> tuple[str | None, bool, bool]:
-    """Classify one candidate, then ask whether anything is mounted inside it.
-
-    Parameters
-    ----------
-    path : pathlib.Path
-        The candidate.
-    contents : tuple[list[str], list[str]]
-        Its directory and file names, as the walk listed them.
-    checks : tuple[FallbackChecker | None, MountCheck]
-        The fallback and mount ports.
-
-    Returns
-    -------
-    tuple[str | None, bool, bool]
-        The omission token, or ``None`` for a target; whether the base rule
-        accepted it on its own; and whether it is build output, which the walk
-        does not descend into even when a mount keeps it.
-
-    Raises
-    ------
-    OSError
-        If the layout cannot be established.
-    """  # ruff: ignore[extraneous-docstring-exception] - classify raises it.
-    dirs, files = contents
-    fallback_check, mount_check = checks
-    reason, by_base = _decline(path, files, {*dirs, *files}, fallback_check)
-    if reason is not None:
-        return reason, by_base, False
-    return mount_check(path), by_base, True
-
-
 def decline_reason(
     directory: Path, fallback_check: FallbackChecker | None = None
 ) -> str | None:
@@ -297,7 +208,92 @@ def decline_reason(
         candidate as protected rather than as absent evidence.
     """  # ruff: ignore[extraneous-docstring-exception] - classify raises it.
     base = cargo_layout.classify(directory, marked=is_cache_dir(directory))
-    return _apply_fallback(directory, base, fallback_check)
+    return apply_fallback(directory, base, fallback_check)
+
+
+@dataclasses.dataclass(slots=True)
+class _Found:
+    """What the walk of one root has gathered so far."""
+
+    targets: list[Path] = dataclasses.field(default_factory=list)
+    omissions: list[Omission] = dataclasses.field(default_factory=list)
+    base_accepted: set[Path] = dataclasses.field(default_factory=set)
+    leftovers: list[Path] = dataclasses.field(default_factory=list)
+
+    def add(self, here: Path, verdict: tuple[str | None, bool, bool]) -> bool:
+        """File one judged candidate as a target or as an omission.
+
+        Returns
+        -------
+        bool
+            Whether it is build output, which the walk does not descend into.
+        """
+        reason, by_base, is_output = verdict
+        if reason is None:
+            self.targets.append(here)
+            self.base_accepted.update((here,) if by_base else ())
+        else:
+            self.omissions.append(Omission(here, reason))
+        return is_output
+
+    def relist(self, here: Path, errors: ScanTally) -> tuple[list[str], list[str]]:
+        """List ``here`` again, keeping any holding directory met.
+
+        Returns
+        -------
+        tuple[list[str], list[str]]
+            Its directory and file names as they are now.
+
+        Raises
+        ------
+        OSError
+            If ``here`` cannot be listed.
+        """  # ruff: ignore[extraneous-docstring-exception] - the listing raises it.
+
+        def leftover(path: Path) -> None:
+            """Keep a holding directory the walk had not reported."""
+            if path not in self.leftovers:
+                self.leftovers.append(path)
+
+        return listed_outside_holdings(here, errors.probe_and_record, leftover)
+
+
+def _judge_present(
+    here: Path,
+    listed: tuple[list[str], list[str]],
+    checks: tuple[FallbackChecker | None, MountCheck],
+    walk: tuple[_Found, ScanTally],
+) -> tuple[tuple[str | None, bool, bool] | None, tuple[list[str], list[str]]]:
+    """Judge a candidate, dropping it if it has gone or cannot be judged.
+
+    A candidate that is still there after losing a path inside it is listed and
+    judged once more, so that what it holds now is not passed over.
+
+    The walk's lists are not changed here: the listing judged is returned for
+    the walk to act on.
+
+    Returns
+    -------
+    tuple[tuple[str | None, bool, bool] | None, tuple[list[str], list[str]]]
+        What :func:`rust_cleanup.candidates.judge` answered, or ``None`` when
+        the failure or the loss has been recorded instead; and the directory
+        and file names last listed.
+    """
+    found, errors = walk
+    for last in (False, True):
+        try:
+            if last:
+                listed = found.relist(here, errors)
+            verdict = judge(here, listed, checks)
+        except OSError as error:
+            if record_and_judge_again(error, here, errors, last=last):
+                continue
+        else:
+            # A judgement about a directory that may have gone is void.
+            if not errors.probe_and_count_if_gone(here):
+                return verdict, listed
+        break
+    return None, listed
 
 
 def scan_target_dirs(
@@ -305,6 +301,7 @@ def scan_target_dirs(
     fallback_check: FallbackChecker | None = None,
     *,
     mount_check: MountCheck = mount_reason,
+    probes: Probes = REAL_PROBES,
 ) -> DiscoveryScan:
     """Discover Cargo build-output directories and any inspection failures.
 
@@ -334,61 +331,53 @@ def scan_target_dirs(
         ``None`` to apply the base rule alone.
     mount_check : MountCheck, default=mount_reason
         Answers whether anything is mounted at or below an accepted directory.
+    probes : Probes, default=REAL_PROBES
+        Asks which directory the root is, and whether a path is still there.
 
     Returns
     -------
     DiscoveryScan
-        The discovered targets, the declined candidates, and the number of
-        failed inspections. ``failures`` counts the scan's own traversal and
-        candidate inspections that failed; optional fallback evidence that
-        cannot be inspected declines the candidate with a ``fallback-unreadable``
-        omission instead, so ``complete`` can be true while such an omission
-        is present and callers can inspect ``scan.omissions`` for that reason.
+        The discovered targets, the declined candidates, the number of paths
+        that vanished, and the number of failed inspections. ``failures`` counts
+        the scan's own traversal and candidate inspections that failed; optional
+        fallback evidence that cannot be inspected declines the candidate with a
+        ``fallback-unreadable`` omission instead, so ``complete`` can be true
+        while such an omission is present and callers can inspect
+        ``scan.omissions`` for that reason.
         Only a complete scan's target list may drive deletion.
     """
-    targets: list[Path] = []
-    omissions: list[Omission] = []
-    base_accepted: set[Path] = set()
-    leftovers: list[Path] = []
-    failures = 0
-
-    def collect_error(_error: OSError) -> None:
-        """Count one traversal failure without disclosing its path.
-
-        Parameters
-        ----------
-        _error : OSError
-            Traversal failure reported through :func:`os.walk`.
-        """
-        nonlocal failures
-        failures += 1
+    found = _Found()
+    errors = ScanTally(list_root(root_path, probes.identify), probes)
 
     for here, dirs, files in walk_outside_holdings(
-        root_path, collect_error, leftovers.append
+        root_path, errors.probe_and_record, found.leftovers.append
     ):
-        if here != root_path and _is_candidate(here.name, files):
-            try:
-                reason, by_base, is_output = _judge(
-                    here, (dirs, files), (fallback_check, mount_check)
-                )
-            except OSError:
-                failures += 1
-            else:
-                if reason is None:
-                    targets.append(here)
-                    base_accepted.update((here,) if by_base else ())
-                else:
-                    omissions.append(Omission(here, reason))
-                if is_output:
-                    dirs.clear()
-        linked, linked_failures = linked_candidates(here, dirs)
-        omissions.extend(linked)
-        failures += linked_failures
-        dirs[:] = [dirname for dirname in dirs if not should_skip_dir(dirname)]
+        if here != root_path and is_candidate(here.name, files):
+            checks = (fallback_check, mount_check)
+            verdict, listed = _judge_present(
+                here, (dirs, files), checks, (found, errors)
+            )
+            dirs[:], files[:] = listed
+            # A dropped candidate is not descended into: nothing inside
+            # something that could not be judged is offered on its own.
+            if verdict is None or found.add(here, verdict):
+                dirs.clear()
+        linked = linked_candidates(here, dirs)
+        for error in linked.errors:
+            errors.probe_and_record(error)
+        found.omissions.extend(linked.omissions)
+        dirs[:] = [
+            dirname
+            for dirname in dirs
+            if dirname not in linked.unasked and not should_skip_dir(dirname)
+        ]
+    errors.close()
     return DiscoveryScan(
-        tuple(targets),
-        failures,
-        tuple(omissions),
-        frozenset(base_accepted),
-        tuple(leftovers),
+        tuple(found.targets),
+        errors.causes.total(),
+        tuple(found.omissions),
+        frozenset(found.base_accepted),
+        tuple(found.leftovers),
+        errors.vanished,
+        errors.causes,
     )

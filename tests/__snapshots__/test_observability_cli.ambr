@@ -44,6 +44,7 @@
       'outcome': 'complete',
       'roots': 1,
       'scanned': 1,
+      'vanished': 0,
     }),
     dict({
       'dry_run': True,

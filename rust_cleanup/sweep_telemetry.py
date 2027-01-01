@@ -15,7 +15,7 @@ import dataclasses
 import logging
 import typing as typ
 
-from rust_cleanup import discovery, sweep_discovery
+from rust_cleanup import discovery, event_vocabulary, sweep_discovery
 from rust_cleanup.diagnostics import (
     PROTECT_MOUNT_POINT,
     PROTECT_MOUNT_UNKNOWN,
@@ -324,10 +324,12 @@ def scan_every_root(
         outcome="complete" if combined.complete else "incomplete",
         scanned=len(combined.targets),
         failed=combined.failures,
+        vanished=combined.vanished,
         omitted=len(combined.omissions),
         roots=len(roots),
         duration_ms=span.close(),
         correlation=trace.correlation,
+        **event_vocabulary.cause_counts(combined.causes),
     )
     return combined
 
