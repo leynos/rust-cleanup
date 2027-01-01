@@ -99,45 +99,42 @@ def test_a_partly_cleaned_per_unit_tree_is_recognized(
     assert accepted(repository, candidate), omission_reason(repository, candidate)
 
 
-@requires_git
-@pytest.mark.parametrize(
-    "write", [_dep_info, _fingerprint], ids=["dep-info", "fingerprint"]
-)
-def test_a_profile_holding_only_unit_directories_is_surveyed(
-    tmp_path: Path, write: cabc.Callable[[Path], None]
-) -> None:
-    """Two families can both come from units, with no earlier container."""
-    repository = init_repository(tmp_path / "repo")
-    candidate = repository / "target"
-    unit = _unit(candidate / "debug")
-    write(unit)
-    if write is _dep_info:
-        _fingerprint(unit)
-    else:
-        _rmeta(unit)
-
-    assert accepted(repository, candidate), omission_reason(repository, candidate)
+def _dep_info_and_fingerprint(profile: Path) -> None:
+    """Fill one unit with two families."""
+    unit = _unit(profile)
+    _dep_info(unit)
+    _fingerprint(unit)
 
 
-@requires_git
-def test_two_units_can_supply_one_family_each(tmp_path: Path) -> None:
-    """Evidence is gathered across unit directories."""
-    repository = init_repository(tmp_path / "repo")
-    candidate = repository / "target"
-    _fingerprint(_unit(candidate / "debug"))
-    _rmeta(_unit(candidate / "debug", "helper"))
-
-    assert accepted(repository, candidate), omission_reason(repository, candidate)
+def _one_family_in_each_of_two_units(profile: Path) -> None:
+    """Spread the two families over two packages."""
+    _fingerprint(_unit(profile))
+    _rmeta(_unit(profile, "helper"))
 
 
-@requires_git
-def test_a_package_named_like_an_earlier_directory_is_read(tmp_path: Path) -> None:
-    """A package name may end in what looks like a hash."""
-    repository = init_repository(tmp_path / "repo")
-    candidate = repository / "target"
-    unit = _unit(candidate / "debug", f"demo-{UNIT}")
+def _package_named_like_an_earlier_directory(profile: Path) -> None:
+    """Use a package name that ends in what looks like a hash."""
+    unit = _unit(profile, f"demo-{UNIT}")
     _rmeta(unit)
     _fingerprint(unit)
+
+
+@requires_git
+@pytest.mark.parametrize(
+    "fill",
+    [
+        _dep_info_and_fingerprint,
+        _one_family_in_each_of_two_units,
+        _package_named_like_an_earlier_directory,
+    ],
+)
+def test_two_families_can_both_come_from_units(
+    tmp_path: Path, fill: cabc.Callable[[Path], None]
+) -> None:
+    """A profile holding only unit directories, with no earlier container."""
+    repository = init_repository(tmp_path / "repo")
+    candidate = repository / "target"
+    fill(candidate / "debug")
 
     assert accepted(repository, candidate), omission_reason(repository, candidate)
 
@@ -169,58 +166,44 @@ def test_a_unit_directory_over_the_entry_budget_is_not_read(
         profile_evidence(profile, {"build"}, budget=10, notices=DISCARD)
 
 
+_RECORD = json.dumps(FINGERPRINT_DOCUMENT)
+_TOO_LITTLE = "fallback-insufficient-evidence"
+
+
 @requires_git
 @pytest.mark.parametrize(
-    ("relative", "reason"),
+    ("relative", "content", "reason"),
     [
-        ("notes.txt", UNRECOGNIZED),
-        ("out/libdemo.rmeta", "fallback-insufficient-evidence"),
+        ("notes.txt", "keep", UNRECOGNIZED),
+        ("out/libdemo.rmeta", "keep", _TOO_LITTLE),
+        ("fingerprint/lib-demo.json", _RECORD, None),
+        ("fingerprint/lib-demo.json", _RECORD[:-9], _TOO_LITTLE),
+        ("fingerprint/lib-demo.json", '{"rustc": 1, "deps": []}', _TOO_LITTLE),
+        ("fingerprint/lib-demo.json", "", _TOO_LITTLE),
     ],
-    ids=["unrelated-file", "output-rustc-did-not-write"],
+    ids=[
+        "unrelated-file",
+        "output-rustc-did-not-write",
+        "valid-record",
+        "truncated-record",
+        "record-missing-keys",
+        "empty-record",
+    ],
 )
 def test_unit_positions_are_read_for_their_content(
-    tmp_path: Path, relative: str, reason: str
+    tmp_path: Path, relative: str, content: str, reason: str | None
 ) -> None:
-    """A ``build/<name>/<hash>`` name, or a ``.rmeta`` one, proves nothing."""
+    """A ``build/<name>/<hash>`` name, or a file's name there, proves nothing."""
     repository = init_repository(tmp_path / "repo")
     candidate = repository / "target"
     path = _unit(candidate / "debug") / relative
     path.parent.mkdir(exist_ok=True)
-    path.write_text("keep", encoding="utf-8")
+    path.write_text(content, encoding="utf-8")
     write_incremental_session(candidate / "debug")
 
     found = omission_reason(repository, candidate)
 
     assert found == reason, "unvalidated content must not be evidence"
-
-
-_MISSING_KEYS = {"rustc": 1, "deps": []}
-
-
-@requires_git
-@pytest.mark.parametrize(
-    ("content", "reason"),
-    [
-        (json.dumps(FINGERPRINT_DOCUMENT), None),
-        (json.dumps(FINGERPRINT_DOCUMENT)[:-9], "fallback-insufficient-evidence"),
-        (json.dumps(_MISSING_KEYS), "fallback-insufficient-evidence"),
-        ("", "fallback-insufficient-evidence"),
-    ],
-    ids=["valid", "truncated", "missing-keys", "empty"],
-)
-def test_a_unit_fingerprint_counts_by_its_content(
-    tmp_path: Path, content: str, reason: str | None
-) -> None:
-    """Beside one other family, only a real record makes the second."""
-    repository = init_repository(tmp_path / "repo")
-    candidate = repository / "target"
-    unit = _unit(candidate / "debug")
-    _rmeta(unit)
-    (unit / "fingerprint").mkdir()
-    record = unit / "fingerprint" / "lib-demo.json"
-    record.write_text(content, encoding="utf-8")
-
-    assert omission_reason(repository, candidate) == reason, "judged by presence"
 
 
 def _link(repository: Path, unit: Path) -> None:
@@ -318,31 +301,47 @@ def test_earlier_layout_entries_beside_units_are_not_foreign(tmp_path: Path) -> 
     assert accepted(repository, candidate), omission_reason(repository, candidate)
 
 
-@requires_git
-def test_an_earlier_layout_tree_keeps_its_odd_build_entries(tmp_path: Path) -> None:
-    """With no unit directory, nothing in ``build`` is judged."""
-    repository = init_repository(tmp_path / "repo")
-    candidate = build_candidate(repository, "fingerprint", "metadata")
-    odd = candidate / "debug" / "build" / "odd"
-    odd.mkdir(parents=True)
-    (odd / "notes.txt").write_text("generated", encoding="utf-8")
+def _earlier_tree(repository: Path) -> Path:
+    """Build a partly cleaned target with no unit directory.
 
-    assert accepted(repository, candidate), omission_reason(repository, candidate)
+    Returns
+    -------
+    Path
+        The candidate.
+    """
+    return build_candidate(repository, "fingerprint", "metadata")
+
+
+def _per_unit_tree(repository: Path) -> Path:
+    """Build a partly cleaned target holding a unit.
+
+    Returns
+    -------
+    Path
+        The candidate.
+    """
+    return _partial(repository)[0]
 
 
 @requires_git
 @pytest.mark.parametrize(
-    "holder", [f"old-{UNIT}", f"demo/{UNIT}"], ids=["earlier", "unit"]
+    ("build", "holder"),
+    [
+        (_earlier_tree, "odd"),
+        (_per_unit_tree, f"old-{UNIT}/out/build/tool/{UNIT}"),
+        (_per_unit_tree, f"demo/{UNIT}/out/build/tool/{UNIT}"),
+    ],
+    ids=["tree-without-units", "inside-earlier-out", "inside-unit-out"],
 )
-def test_a_build_directory_inside_build_contents_is_not_judged(
-    tmp_path: Path, holder: str
+def test_build_contents_that_are_not_units_are_not_judged(
+    tmp_path: Path, build: cabc.Callable[[Path], Path], holder: str
 ) -> None:
-    """Whatever a build script writes, however it names it, is not a unit."""
+    """Nothing is judged without a unit, nor whatever a build script writes."""
     repository = init_repository(tmp_path / "repo")
-    candidate, _ = _partial(repository)
-    notes = candidate / "debug" / "build" / holder / "out" / "build" / "tool" / UNIT
-    notes.mkdir(parents=True)
-    (notes / "notes.txt").write_text("generated", encoding="utf-8")
+    candidate = build(repository)
+    notes = candidate / "debug" / "build" / holder / "notes.txt"
+    notes.parent.mkdir(parents=True)
+    notes.write_text("generated", encoding="utf-8")
 
     assert accepted(repository, candidate), omission_reason(repository, candidate)
 
