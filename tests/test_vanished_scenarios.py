@@ -98,7 +98,7 @@ def lose_root(
 
 @pytest_bdd.then("the sweep succeeds and deletes the cold target")
 def deleted_past_it(tree: Tree, swept: tuple[int, dict[str, object]]) -> None:
-    """The removal is counted, not treated as a failed inspection."""
+    """Count the removal, and do not treat it as a failed inspection."""
     status, finish = swept
     assert status == 0, "a vanished directory must not fail the sweep"
     assert (finish["vanished"], finish["failed"]) == (1, 0), "miscounted"
@@ -107,7 +107,7 @@ def deleted_past_it(tree: Tree, swept: tuple[int, dict[str, object]]) -> None:
 
 @pytest_bdd.then("the sweep fails and deletes nothing")
 def refused(other: Path, swept: tuple[int, dict[str, object]]) -> None:
-    """A lost root refuses the sweep for every root."""
+    """Refuse the sweep for every root when one is lost."""
     status, finish = swept
     assert status == 1, "a lost root must fail the sweep"
     assert finish["failed_roots"] == finish["scanned_roots"] == 1, "wrong coverage"

@@ -56,8 +56,8 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.reclaim import MountCheck
-    from rust_cleanup.scan_errors import Probes
     from rust_cleanup.root_coverage import RootFault
+    from rust_cleanup.scan_errors import Probes
 
 SKIP_DIRS = frozenset({
     ".git",
