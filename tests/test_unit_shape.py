@@ -5,6 +5,8 @@ judging them may cost: no evidence file is opened, and one allowance of listed
 entries serves a whole walk, however many profiles it meets.
 """
 
+import contextlib
+import os
 import pathlib
 import typing as typ
 
@@ -89,6 +91,42 @@ def test_each_directory_is_drawn_from_the_allowance(tmp_path: Path) -> None:
     assert BUDGET - judged.budget == shape, "the shape's directories were not drawn"
     assert contents, "the unit must have contents to draw"
     assert BUDGET - read.budget == shape + contents, "the evidence was not drawn"
+
+
+def test_each_directory_is_listed_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One that grows after it was drawn cannot make the readers list more."""
+    profile = per_unit_partial_target(tmp_path) / "debug"
+    unit = profile / "build" / "demo" / UNIT
+    parts = sorted(unit.iterdir())
+    listed: list[Path] = []
+    scan = os.scandir
+
+    def growing(
+        directory: Path,
+    ) -> contextlib.nullcontext[list[os.DirEntry[str]]]:
+        """List a directory, which gains a file straight afterwards.
+
+        Returns
+        -------
+        contextlib.nullcontext[list[os.DirEntry[str]]]
+            What it held before.
+        """
+        listed.append(directory)
+        with scan(directory) as found:
+            entries = list(found)
+        (directory / "late.txt").touch()
+        return contextlib.nullcontext(entries)
+
+    monkeypatch.setattr(bounded_reads.os, "scandir", growing)
+
+    evidence = profile_evidence(profile, {"build"}, Listing(BUDGET), notices=DISCARD)
+
+    assert evidence.families, "the unit's evidence was not read"
+    assert sorted(listed) == [profile / "build", unit.parent, unit, *parts], (
+        "a directory was listed more than once, or not at all"
+    )
 
 
 def test_an_unreadable_holding_marker_is_an_error(

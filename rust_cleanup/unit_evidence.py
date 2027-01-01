@@ -39,25 +39,29 @@ class ProfileEvidence:
     unrecognized: bool = False
 
 
-def _draws_entries(directory: Path, listing: Listing) -> bool:
-    """Draw a unit's directory from the budget before a reader lists it in full.
+def _drawn_files(directory: Path, listing: Listing) -> list[Path]:
+    """List the regular files of a unit's directory, drawing it from the budget.
+
+    The readers take these and list nothing themselves, so a directory that
+    grows meanwhile costs no more than was drawn.
 
     Returns
     -------
-    bool
-        Whether there is anything in it to read. An absent one holds nothing.
+    list[pathlib.Path]
+        Its files. An absent directory holds none.
 
     Examples
     --------
     >>> from pathlib import Path
     >>> from rust_cleanup.cargo_units import Listing
-    >>> _draws_entries(Path("/nonexistent/out"), Listing(10))
-    False
+    >>> _drawn_files(Path("/nonexistent/out"), Listing(10))
+    []
     """
     try:
-        return bool(listing.draw(directory))
+        entries = listing.draw(directory)
     except FileNotFoundError:
-        return False
+        return []
+    return [directory / entry.name for entry in entries if entry.is_regular]
 
 
 def _unit_families(unit: Path, listing: Listing, notices: TargetNotices) -> set[str]:
@@ -77,12 +81,10 @@ def _unit_families(unit: Path, listing: Listing, notices: TargetNotices) -> set[
     set()
     """
     found: set[str] = set()
-    records, output = unit / "fingerprint", unit / "out"
-    if _draws_entries(records, listing) and cargo_artefacts.holds_fingerprint_record(
-        records, notices=notices
-    ):
+    records = _drawn_files(unit / "fingerprint", listing)
+    if cargo_artefacts.holds_fingerprint_record(records, notices=notices):
         found.add(cargo_artefacts.FAMILY_FINGERPRINT)
-    if _draws_entries(output, listing) and cargo_artefacts.holds_rustc_output(output):
+    if cargo_artefacts.holds_rustc_output(_drawn_files(unit / "out", listing)):
         found.add(cargo_artefacts.FAMILY_RUSTC_OUTPUT)
     return found
 

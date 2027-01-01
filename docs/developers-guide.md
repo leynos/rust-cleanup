@@ -644,7 +644,7 @@ Tests script the ports instead of patching module attributes.
   `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
   helper. The fallback survey and the provenance store read through the same
   helper. `holds_fingerprint_record` and `holds_rustc_output` judge one
-  directory, and `unit_evidence.py` shares them with the survey.
+  directory's files, and `unit_evidence.py` shares them with the survey.
 - `cargo_units.py` says where Cargo's two build layouts put things. It judges
   names and kinds and opens no evidence file, though recognizing a holding
   directory may read that directory's marker. `profile_shape` returns a
@@ -664,7 +664,7 @@ Tests script the ports instead of patching module attributes.
   `profile_evidence` takes the shape from `cargo_units.py` and returns a
   `ProfileEvidence`: the families validated by content, and whether the shape
   was unrecognized. It draws a unit's `fingerprint` and `out` from the same
-  budget before their readers list them.
+  budget, and hands the files it found to the readers.
 - `fallback_survey.survey` gathers evidence, and `survey_shape` gathers only
   what a tree's shape decides, through `profile_shape`. `fallback.shape_reason`
   turns either observation into a token. The re-check before deletion
