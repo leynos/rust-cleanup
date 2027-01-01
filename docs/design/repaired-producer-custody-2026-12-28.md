@@ -59,5 +59,47 @@ version matrix, combined group mutation, many-agent scale, installed scheduled
 cleanup and deployment remain separate obligations. No production service,
 device or deployment pin changed.
 
+## Repeat at the current runtime, 1 January 2027
+
+The two checkout and two installed cases were run again and passed. This
+section is the record of that run; the JSON above describes 28 December only.
+
+- Source: `d7b067230fba1fd67980c474a5c17e628f6e9785`.
+- Runtime tree: `3c6f52837113eefd766e656a293bddeb69210d10`.
+- Wheel SHA256:
+  `549d684eb92c141b5535fa7309428273d2601d3f2194a706d479b9a5711ef78d`. Builds
+  are not byte-identical, so this digest names the file that was run.
+- Consumer: `728bef8d0c2648a118c0a705868d3c13ac73139a`, in place of `41cce933`,
+  as the plan's decision log records.
+- Paired witness: blob `18c033e7b1bf84dd725fcee95c2c684bbf8d3520`, unchanged.
+- Python 3.14.10 for the producer and installed commands, 3.15.2 for the
+  consumer; Linux `6.6.87.2` under WSL2 on x86_64, not the December kernel.
+
+The preserved helpers ran with only their paths and revision pins changed, in
+clones under `<qualification>`. Wrong-source and wrong-wheel controls each
+refused before any worker started.
+
+- **Checkout, both cases:** 14 observations passed the separate validator. The
+  original scope descriptor kept its device and inode (`23:975099` for normal
+  completion, `23:975260` for loss of both owners) from populated to empty. The
+  writer's pidfd reported exit. The fence refused, the cold control was removed
+  beside the unchanged protected output, and the target was later recovered.
+- **Installed wheel, both cases:** the installed launcher published 16 pending
+  links. The installed cleaner scanned two targets, deleted the cold control
+  and kept the other as custody-pending. After the writer exited and the scope
+  emptied, an exclusive acquisition succeeded and a second sweep deleted the
+  target. The loss case removed only its own links first.
+
+All four case trees and external runtimes were removed, no pending link
+remained, and each lane's six transient units were absent. The wheel stage is
+retained. Raw log SHA256: checkout
+`9ff6d5bb776dbf5edf0abd947bfde75425f65c30fd149d0360ea375cf40d7001`, installed
+`7e0021e1c61d7520af25a795980809c6bc45101e59d93933520ac154262886af`.
+
+An earlier attempt stopped at admission, before any worker: a long clone path
+made `uv` write a shell wrapper, which the harness does not accept. The clones
+were moved to a shorter path and the check was left as it was. Native Cargo,
+wider mixed versions, shared cache and detached writers remain unqualified.
+
 [adapter]:
   https://github.com/leynos/rust-cleanup/pull/125#issuecomment-8156010730

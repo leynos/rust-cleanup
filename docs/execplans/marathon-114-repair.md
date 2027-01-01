@@ -345,3 +345,14 @@ the companion trials at this head already use `728bef8d`. The lead of this work
 approved the change. Wherever this plan requires acceptance against `41cce933`
 for the current runtime, read `728bef8d`; receipts made at the earlier pin keep
 it.
+
+## Revision 5: answer the assessment at ad418580
+
+The assessment found no runtime defect and asked for four things. The checkout
+and installed-wheel cases were repeated for the current runtime and passed; the
+[repaired receipt](../design/repaired-producer-custody-2026-12-28.md)
+has a dated section. The strict-handoff property now checks the inheritable
+flags after each preparation, and failed against a planted fault that only the
+first call showed. The rejected-right close test now covers a failed first
+close as well as a failed second one. The eight ordered gates run on the final
+head, and their results are reported with the pull request.
