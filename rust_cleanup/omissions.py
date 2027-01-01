@@ -7,12 +7,12 @@ there; they sit here so the walk and what it reports stay readable apart.
 import dataclasses
 import stat
 import typing as typ
-from pathlib import Path
 
 from rust_cleanup import cargo_layout
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
+    from pathlib import Path
 
 # Cargo's conventional output directory name.
 TARGET_DIR = "target"
@@ -79,6 +79,7 @@ def linked_candidates(here: Path, dirs: cabc.Sequence[str]) -> LinkedCandidates:
 
     Examples
     --------
+    >>> from pathlib import Path
     >>> linked_candidates(Path("/nonexistent"), []).omissions
     ()
     """

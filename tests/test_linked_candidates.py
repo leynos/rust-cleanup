@@ -1,10 +1,12 @@
 """The query over linked subdirectories changes nothing and returns data."""
 
+import typing as typ
 from pathlib import Path
 
-import pytest
-
 from rust_cleanup.omissions import Omission, linked_candidates
+
+if typ.TYPE_CHECKING:
+    import pytest
 
 
 def test_the_query_returns_its_failures_and_leaves_its_input_alone(
