@@ -36,13 +36,16 @@ class ArtefactPolicy:
     stale_after_days: int = 2
 
     def __post_init__(self) -> None:
-        """Reject a limit that is not a positive whole number of days.
+        """Reject a switch that is not boolean, or a limit that is not whole days.
 
         Raises
         ------
         ValueError
-            If the limit is not a positive integer.
+            If the switch is not a boolean, or the limit not a positive integer.
         """
+        if type(self.enabled) is not bool:
+            msg = f"invalid artefact switch {self.enabled!r}; use true or false"
+            raise ValueError(msg)
         days = self.stale_after_days
         if type(days) is not int or days <= 0:
             msg = f"invalid artefact age {days!r}; use a positive number of whole days"

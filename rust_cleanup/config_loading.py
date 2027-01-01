@@ -229,6 +229,11 @@ def _watermark_error(config: CleanupConfig) -> str | None:
     -------
     str | None
         The first ordering error, or ``None`` for valid thresholds.
+
+    Examples
+    --------
+    >>> _watermark_error(DEFAULT_CONFIG) is None
+    True
     """
     if config.pressure.exit_percent >= config.pressure.enter_percent:
         return "pressure.exit_percent must be lower than pressure.enter_percent"

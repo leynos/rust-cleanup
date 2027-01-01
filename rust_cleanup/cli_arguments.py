@@ -291,6 +291,11 @@ def _switch_error(overrides: PolicyOverrides) -> str | None:
     -------
     str | None
         The usage error, or ``None`` when the switches are clear.
+
+    Examples
+    --------
+    >>> _switch_error(PolicyOverrides(artefacts=[True], no_artefacts=[True]))
+    '--artefacts and --no-artefacts cannot be used together'
     """
     switches = (overrides.artefacts, overrides.no_artefacts)
     if any(False in (given or ()) for given in switches):

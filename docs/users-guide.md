@@ -306,12 +306,15 @@ stop when the recovery threshold is crossed. Normal runs apply retention to all
 eligible targets. Only filesystems containing discovered output are assessed.
 
 Durations require a positive integer followed by `s`, `m`, `h`, or `d`;
-examples are `90s`, `10m`, `2h`, and `7d`. A day is 86,400 seconds. A duration
-whose number of seconds is too large for planning to convert, above about
-`1.8e308`, is refused as a configuration error, exit status 2. Percentages must
-be integers from 0 through 100. Recovery thresholds must be lower than their
-respective entry thresholds, and the critical entry threshold must exceed the
-pressure entry threshold. Activity at exactly the cutoff remains protected.
+examples are `90s`, `10m`, `2h`, and `7d`. A day is 86,400 seconds. In the TOML
+file, a mode's `stale_after` may also be a positive bare integer, in seconds;
+the command line needs the suffix, and the artefact age is always in days. A
+duration whose number of seconds is too large for planning to convert, above
+about `1.8e308`, is refused as a configuration error, exit status 2.
+Percentages must be integers from 0 through 100. Recovery thresholds must be
+lower than their respective entry thresholds, and the critical entry threshold
+must exceed the pressure entry threshold. Activity at exactly the cutoff
+remains protected.
 
 Command-line settings override TOML settings, which override defaults:
 

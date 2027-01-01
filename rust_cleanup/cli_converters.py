@@ -88,6 +88,12 @@ def _artefact_age(_target: object, tokens: cabc.Sequence[Token]) -> str:
     ------
     cyclopts.CoercionError
         If an earlier occurrence is not a positive whole number of days.
+
+    Examples
+    --------
+    >>> from cyclopts import Token
+    >>> _artefact_age(None, [Token(value="3d"), Token(value="7d")])
+    '7d'
     """
     for token in tokens[:-1]:
         try:

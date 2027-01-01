@@ -248,7 +248,7 @@ def _files(target: Path) -> set[str]:
 
 @pytest.mark.usefixtures("isolate_xdg")
 def test_this_release_removes_no_artefact_group_from_a_kept_target(
-    tmp_path: Path,
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """Old groups of both layouts survive; replace this when they are pruned.
 
@@ -270,8 +270,14 @@ def test_this_release_removes_no_artefact_group_from_a_kept_target(
         entry.startswith("debug/build/") and entry.count("/") == 3 for entry in selected
     ), "no per-unit group"
 
-    status = _sweep_quiet_disk(["--artefact-stale-after", "1d", _ON, str(tmp_path)])
+    options = ["--artefact-stale-after", "1d", _ON, "--verbose"]
+    status = _sweep_quiet_disk([*options, str(tmp_path)])
 
     assert status == 0, "the sweep failed"
+    # A sweep that never reached the corpus would leave every file too.
+    kept_line = "  Keeping (protected): "
+    printed = capsys.readouterr().out.splitlines()
+    reported = {line[len(kept_line) :] for line in printed if kept_line in line}
+    assert reported == {str(target) for target in kept}, "not every kept target seen"
     assert not control.exists(), "the sweep removed nothing, so proves nothing"
     assert {target: _files(target) for target in kept} == kept, "a file was removed"

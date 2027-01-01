@@ -190,6 +190,13 @@ def test_policy_cannot_hold_anything_but_positive_whole_days(days: object) -> No
         contracts.ArtefactPolicy(stale_after_days=typ.cast("int", days))
 
 
+@pytest.mark.parametrize("enabled", [0, 1, "false", None])
+def test_policy_switch_can_only_be_a_boolean(enabled: object) -> None:
+    """A value that only reads as on or off is unrepresentable."""
+    with pytest.raises(ValueError, match="true or false"):
+        contracts.ArtefactPolicy(enabled=typ.cast("bool", enabled))
+
+
 @pytest.mark.parametrize("case", _cases("age_cases"))
 def test_age_cases(case: dict) -> None:
     """Every worked age case agrees with the eligibility rule."""

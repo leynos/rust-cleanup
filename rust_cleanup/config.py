@@ -125,6 +125,11 @@ def bounded_seconds(seconds: int) -> int:
     ------
     ConfigError
         If the number cannot be converted to a float.
+
+    Examples
+    --------
+    >>> bounded_seconds(60)
+    60
     """
     try:
         float(seconds)

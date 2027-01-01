@@ -84,7 +84,7 @@ _WRONG_AGES = st.one_of(
 @example(age="7d\n")
 @given(age=_WRONG_AGES)
 def test_only_positive_whole_days_are_an_artefact_age(age: str) -> None:
-    """Any other spelling is refused from the file and from the command line."""
+    """Named invalid forms are refused from the file and the loader's override."""
     written = age.replace("\n", "\\n")
     with pytest.raises(ConfigError, match="stale_after"):
         _load(f'[cleanup.artefacts]\nstale_after = "{written}"\n')

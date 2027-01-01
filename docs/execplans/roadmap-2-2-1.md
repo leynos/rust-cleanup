@@ -106,13 +106,15 @@ Stop and report to the team lead when any of these is reached.
 *Table 1: Estimates and limits, in lines.*
 
 Net lines of this layer against that boundary, from `git diff --numstat`,
-additions minus deletions, without this plan (2026-12-31): production 393,
-tests 641, documentation 98, configuration 6, and 26 files counting this plan,
+additions minus deletions, without this plan (2027-01-01): production 445,
+tests 654, documentation 101, configuration 6, and 26 files counting this plan,
 or 27 with the scope note this branch adds to the 2.1.1 plan. Table 1 limits
 whole files. `rust_cleanup/cli.py` is at 311 lines, over its 290, of which this
-layer adds 2: the file grew on main beneath it. Every other file in the table
-with a numbered limit is within it, or within the 20% allowance on test lines
-recorded below.
+layer adds 2: the file grew on main beneath it.
+`rust_cleanup/artefact_config.py` is at 198 lines, over its 170: review asked
+for the examples that `AGENTS.md` requires of function documentation. Every
+other file in the table with a numbered limit is within it, or within the 20%
+allowance on test lines recorded below.
 
 The desk added one file during the work: `tests/test_cli_config_errors.py`, 30
 lines, for the over-long integer (see `Progress`).

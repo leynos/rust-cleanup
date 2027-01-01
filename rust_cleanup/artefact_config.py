@@ -45,6 +45,11 @@ def age_in_days(value: object, name: str) -> int:
     ------
     ConfigError
         If the value is not ``<number>d``, is zero, or is too large.
+
+    Examples
+    --------
+    >>> age_in_days("7d", "--artefact-stale-after")
+    7
     """
     if not isinstance(value, str) or _WHOLE_DAYS.fullmatch(value) is None:
         # Only text is echoed: a TOML integer may be too long to print.
@@ -75,6 +80,11 @@ def _file_policy(table_value: object) -> ArtefactPolicy:
     ------
     ConfigError
         If the table, a key, or a value is invalid.
+
+    Examples
+    --------
+    >>> _file_policy({"stale_after": "7d"}).stale_after_days
+    7
     """
     table = require_table(table_value, _TABLE)
     reject_unknown_keys(table, {"enabled", "stale_after"}, _TABLE)
@@ -100,6 +110,11 @@ def _switch(overrides: cabc.Mapping[str, object], name: str) -> bool:
     ------
     ConfigError
         If the value is neither ``None`` nor ``True``.
+
+    Examples
+    --------
+    >>> _switch({"artefacts": True}, "artefacts"), _switch({}, "artefacts")
+    (True, False)
     """
     value = overrides.get(name)
     if value is not None and value is not True:
@@ -120,6 +135,11 @@ def _switches(overrides: cabc.Mapping[str, object]) -> tuple[bool, bool]:
     ------
     ConfigError
         For invalid or conflicting switches.
+
+    Examples
+    --------
+    >>> _switches({"no_artefacts": True})
+    (False, True)
     """
     switched_on = _switch(overrides, "artefacts")
     switched_off = _switch(overrides, "no_artefacts")
@@ -156,6 +176,14 @@ def artefact_policy(
     ConfigError
         If the file's table or a command-line value is invalid, or both
         switches are given.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> file = {"artefacts": {"stale_after": "7d"}}
+    >>> given = {"no_artefacts": True}
+    >>> artefact_policy(file, given, Path("config.toml"))
+    ArtefactPolicy(enabled=False, stale_after_days=7)
     """
     switched_on, switched_off = _switches(overrides)
     try:
