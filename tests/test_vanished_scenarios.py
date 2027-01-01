@@ -24,9 +24,7 @@ def _sweep(
     tuple[int, dict[str, object]]
         The exit status and the completed discovery event.
     """
-    status = cli.main(
-        ["--verbose", *map(str, roots)], usage_getter=lambda _: 50.0
-    )
+    status = cli.main(["--verbose", *map(str, roots)], usage_getter=lambda _: 50.0)
     (finish,) = (
         record
         for record in recorded_lines(capsys.readouterr().err)
@@ -79,9 +77,7 @@ def lose_subdirectory(
     return _sweep(capsys, root)
 
 
-@pytest_bdd.when(
-    "the first root is removed during the sweep", target_fixture="swept"
-)
+@pytest_bdd.when("the first root is removed during the sweep", target_fixture="swept")
 def lose_root(
     tree: Tree,
     other: Path,
