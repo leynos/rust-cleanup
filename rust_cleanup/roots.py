@@ -8,6 +8,7 @@ uses lives in :mod:`rust_cleanup.scan_root_expressions`.
 """
 
 import dataclasses
+import functools
 import stat
 import typing as typ
 from pathlib import Path
@@ -103,6 +104,10 @@ def _resolve(path: Path) -> Path:
         of returning a path, so callers treat it as an uninspectable root.
     """  # ruff: ignore[extraneous-docstring-exception] - resolve raises it.
     return path.resolve(strict=False)
+
+
+# The home safety check needs the directory to exist.
+_RESOLVE_STRICTLY = functools.partial(Path.resolve, strict=True)
 
 
 def _unusable_reason(path: Path) -> SkipReason | None:
@@ -277,17 +282,6 @@ def _outermost(roots: cabc.Sequence[Path]) -> list[Path]:
     ]
 
 
-def _resolve_home(home: Path) -> Path:
-    """Resolve the home directory, for example through a linked ``/home``.
-
-    Returns
-    -------
-    Path
-        Its canonical name.
-    """
-    return home.resolve(strict=True)
-
-
 def _candidate_roots(
     explicit: cabc.Sequence[Path],
     configured: cabc.Sequence[Path] | None,
@@ -328,7 +322,7 @@ def select_scan_roots(
     explicit: cabc.Sequence[Path],
     configured: cabc.Sequence[Path] | None,
     home: Path | cabc.Callable[[], Path],
-    inspect_home: cabc.Callable[[Path], Path] = _resolve_home,
+    inspect_home: cabc.Callable[[Path], Path] = _RESOLVE_STRICTLY,
 ) -> RootSelection:
     """Choose the roots one sweep scans, applying documented precedence.
 

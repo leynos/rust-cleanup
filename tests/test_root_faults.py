@@ -18,28 +18,30 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
 
-def _redirect(root: Path, spare: Path) -> None:
-    """Move the root away and leave a link in its place."""
-    root.rename(spare / "moved")
-    root.symlink_to(spare / "moved", target_is_directory=True)
-
-
-def _loop(root: Path, spare: Path) -> None:
-    """Move the root away and leave a link to itself."""
-    root.rename(spare / "moved")
-    root.symlink_to(root)
-
-
-def _link_parent(root: Path, spare: Path) -> None:
-    """Move the root's parent away and leave a link in its place."""
-    parent = root.parent
-    parent.rename(spare / "moved")
-    parent.symlink_to(spare / "moved", target_is_directory=True)
-
-
 def _remove(root: Path, spare: Path) -> None:
     """Move the root away."""
     root.rename(spare / "moved")
+
+
+def _linked_away(path: Path, spare: Path, destination: Path) -> None:
+    """Move ``path`` away and leave a link to ``destination`` in its place."""
+    _remove(path, spare)
+    path.symlink_to(destination, target_is_directory=True)
+
+
+def _redirect(root: Path, spare: Path) -> None:
+    """Leave a link where the root was."""
+    _linked_away(root, spare, spare / "moved")
+
+
+def _loop(root: Path, spare: Path) -> None:
+    """Leave a link to itself where the root was."""
+    _linked_away(root, spare, root)
+
+
+def _link_parent(root: Path, spare: Path) -> None:
+    """Leave a link where the root's parent was."""
+    _linked_away(root.parent, spare, spare / "moved")
 
 
 def _refuse(root: Path, _: Path) -> None:
