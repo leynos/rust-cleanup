@@ -34,18 +34,25 @@ import typing as typ
 
 from rust_cleanup import cargo_layout
 from rust_cleanup.activity import ActivityInspection, inspect_activity, newest_mtime
-from rust_cleanup.candidates import apply_fallback, is_candidate, judge
+from rust_cleanup.candidates import (
+    apply_fallback,
+    is_candidate,
+    judge,
+    record_and_judge_again,
+)
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
 from rust_cleanup.fallback import FallbackChecker, fallback_check
 from rust_cleanup.holding import listed_outside_holdings, walk_outside_holdings
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.omissions import TARGET_DIR, Omission, linked_candidates
-from rust_cleanup.scan_errors import ScanErrors
+from rust_cleanup.scan_errors import REAL_PROBES, list_root
+from rust_cleanup.scan_tally import ScanTally
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.reclaim import MountCheck
+    from rust_cleanup.scan_errors import Probes
 
 SKIP_DIRS = frozenset({
     ".git",
@@ -229,7 +236,7 @@ class _Found:
         self,
         here: Path,
         contents: tuple[list[str], list[str]],
-        errors: ScanErrors,
+        errors: ScanTally,
     ) -> None:
         """Replace what the walk listed in ``here`` with what is there now.
 
@@ -254,7 +261,7 @@ def _judge_present(
     here: Path,
     contents: tuple[list[str], list[str]],
     checks: tuple[FallbackChecker | None, MountCheck],
-    walk: tuple[_Found, ScanErrors],
+    walk: tuple[_Found, ScanTally],
 ) -> tuple[str | None, bool, bool] | None:
     """Judge a candidate, dropping it if it has gone or cannot be judged.
 
@@ -277,11 +284,11 @@ def _judge_present(
                 found.relist(here, contents, errors)
             verdict = judge(here, contents, checks)
         except OSError as error:
-            if errors.judge_again(error, here, last=last):
+            if record_and_judge_again(error, here, errors, last=last):
                 continue
         else:
             # A judgement about a directory that may have gone is void.
-            if errors.confirm_present(here):
+            if not errors.count_if_gone(here):
                 return verdict
         break
     contents[0].clear()
@@ -293,6 +300,7 @@ def scan_target_dirs(
     fallback_check: FallbackChecker | None = None,
     *,
     mount_check: MountCheck = mount_reason,
+    probes: Probes = REAL_PROBES,
 ) -> DiscoveryScan:
     """Discover Cargo build-output directories and any inspection failures.
 
@@ -322,6 +330,8 @@ def scan_target_dirs(
         ``None`` to apply the base rule alone.
     mount_check : MountCheck, default=mount_reason
         Answers whether anything is mounted at or below an accepted directory.
+    probes : Probes, default=REAL_PROBES
+        Asks which directory the root is, and whether a path is still there.
 
     Returns
     -------
@@ -336,7 +346,7 @@ def scan_target_dirs(
         Only a complete scan's target list may drive deletion.
     """
     found = _Found()
-    errors = ScanErrors(root_path)
+    errors = ScanTally(list_root(root_path, probes.identify), probes)
 
     for here, dirs, files in walk_outside_holdings(
         root_path, errors.record, found.leftovers.append

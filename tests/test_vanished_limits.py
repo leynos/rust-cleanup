@@ -16,9 +16,15 @@ from hypothesis import strategies as st
 
 from rust_cleanup.cargo_layout import OMIT_SOURCE
 from rust_cleanup.discovery import scan_target_dirs
-from rust_cleanup.scan_errors import ScanErrors
+from rust_cleanup.scan_errors import REAL_PROBES, failure_of, list_root
 from tests.conftest import make_target
-from tests.test_vanished_faults import _ERRORS, _fail, _once_listed, _outcome
+from tests.test_vanished_faults import (
+    _ERRORS,
+    _fail,
+    _once_listed,
+    _outcome,
+    _restoring,
+)
 
 _CLASSES = {
     errno.ENOENT: "missing",
@@ -50,7 +56,7 @@ def test_only_a_confirmed_loss_below_the_same_root_is_vanished(
         root.mkdir()
         if present:
             path.mkdir()
-        errors = ScanErrors(root)
+        listed = list_root(root, REAL_PROBES.identify)
         if root_state != "same":
             root.rename(Path(scratch) / "away")
         if root_state == "replaced":
@@ -58,15 +64,14 @@ def test_only_a_confirmed_loss_below_the_same_root_is_vanished(
             if present:
                 path.mkdir()
 
-        errors.record(OSError(code, "injected", str(path)))
+        error = OSError(code, "injected", str(path))
+        failure = failure_of(error, listed, REAL_PROBES)
 
     # A path that went with its root is not found either.
     found = present and root_state != "gone"
     lost = code == errno.ENOENT and not found and root_state == "same"
-    expected = {} if lost else {_CLASSES[code]: 1}
-    assert (errors.vanished, dict(errors.causes)) == (int(lost), expected), (
-        f"misclassified: {code=} {present=} {root_state=}"
-    )
+    expected = None if lost else _CLASSES[code]
+    assert failure == expected, f"misclassified: {code=} {present=} {root_state=}"
 
 
 def test_a_root_away_between_the_two_checks_is_accepted_as_vanished(
@@ -82,23 +87,8 @@ def test_a_root_away_between_the_two_checks_is_accepted_as_vanished(
     missed = make_target(brief, "missed", 1.0)
     kept = make_target(root, "kept", 1.0)
     _once_listed(monkeypatch, brief, lambda: root.rename(away) and None)
-    real = ScanErrors._root_loss
-
-    def restoring(self: ScanErrors) -> str | None:
-        """Put the root back, then look at it as usual.
-
-        Returns
-        -------
-        str | None
-            What the real look answered.
-        """
-        if away.exists():
-            away.rename(root)
-        return real(self)
-
-    monkeypatch.setattr(ScanErrors, "_root_loss", restoring)
-
-    scan = scan_target_dirs(root)
+    # The second identification confirms the lost path; the root is back for it.
+    scan = scan_target_dirs(root, probes=_restoring(2, away, root))
 
     assert _outcome(scan) == ((kept,), 1, {}), "the interval is not detected"
     assert scan.complete, "the scan is taken as complete"

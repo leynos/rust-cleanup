@@ -13,7 +13,7 @@ import pytest
 
 from rust_cleanup import holding
 from rust_cleanup.discovery import scan_target_dirs
-from rust_cleanup.scan_errors import ScanErrors
+from rust_cleanup.scan_errors import REAL_PROBES, Probes
 from tests.conftest import make_target
 
 if typ.TYPE_CHECKING:
@@ -108,18 +108,89 @@ def _once_listed(
     monkeypatch.setattr(holding, "is_holding", acting)
 
 
-def _restore_before_close(
-    monkeypatch: pytest.MonkeyPatch, away: Path, root: Path
-) -> None:
-    """Put a root renamed to ``away`` back just before the walk is closed."""
-    real = ScanErrors.close
+def _from_call(
+    first: int,
+    action: cabc.Callable[[], None],
+    *,
+    times: int = 99,
+) -> Probes:
+    """Return probes whose root identity runs ``action`` from call ``first``.
 
-    def restoring(self: ScanErrors) -> None:
-        """Restore the root, then close as usual."""
-        away.rename(root)
-        real(self)
+    The walk identifies its root once as it starts, once for each lost path it
+    confirms, and once as it ends.
 
-    monkeypatch.setattr(ScanErrors, "close", restoring)
+    Returns
+    -------
+    Probes
+        The real probes, but for what ``action`` does or raises.
+    """
+    calls = [0]
+
+    def identify(root: Path) -> tuple[int, int]:
+        """Act, if this is one of the chosen calls, then answer truthfully.
+
+        Returns
+        -------
+        tuple[int, int]
+            What the real probe answered.
+        """
+        calls[0] += 1
+        if first <= calls[0] < first + times:
+            action()
+        return REAL_PROBES.identify(root)
+
+    return Probes(identify=identify)
+
+
+def _restoring(call: int, away: Path, root: Path) -> Probes:
+    """Return probes that put a root back for its ``call``-th identification.
+
+    Returns
+    -------
+    Probes
+        The real probes, after the rename.
+    """
+    return _from_call(call, lambda: away.rename(root) and None, times=1)
+
+
+def _raise(error: OSError, path: Path) -> None:
+    """Raise a copy of ``error`` naming ``path``.
+
+    Raises
+    ------
+    OSError
+        Always.
+    """  # ruff: ignore[extraneous-docstring-exception] - raised by type.
+    raise type(error)(error.errno, error.strerror, str(path))
+
+
+def _looks(path: Path, *answers: OSError | None, then: OSError | None = None) -> Probes:
+    """Return probes whose looks at ``path`` give ``answers`` and then ``then``.
+
+    ``None`` stands for the real answer.
+
+    Returns
+    -------
+    Probes
+        The real probes, but for those looks.
+    """
+    left = list(answers)
+
+    def look(asked: Path) -> object:
+        """Raise the next scripted error for ``path``.
+
+        Returns
+        -------
+        object
+            The real answer otherwise.
+        """
+        if asked == path:
+            error = left.pop(0) if left else then
+            if error is not None:
+                _raise(error, asked)
+        return REAL_PROBES.look(asked)
+
+    return Probes(look=look)
 
 
 def _outcome(scan: DiscoveryScan) -> tuple[tuple[Path, ...], int, dict[str, int]]:
@@ -134,36 +205,36 @@ def _outcome(scan: DiscoveryScan) -> tuple[tuple[Path, ...], int, dict[str, int]
 
 
 @pytest.mark.parametrize(("error", "cause"), _ERRORS)
-def test_a_root_whose_first_stat_fails_leaves_the_scan_incomplete(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    error: OSError,
-    cause: str,
+@pytest.mark.parametrize("asked", ["root-as-it-starts", "candidate-once-judged"])
+def test_a_question_that_cannot_be_answered_is_a_classed_failure(
+    tmp_path: Path, asked: str, error: OSError, cause: str
 ) -> None:
-    """The walk may succeed afterwards; the identity was never recorded."""
+    """A root never identified keeps its targets; a candidate is dropped.
+
+    A look that fails is not evidence that the candidate is still there.
+    """
     root = tmp_path / "root"
     target = make_target(root, "kept", 1.0)
-    _fail(monkeypatch, ("stat", root), error, times=1)
+    if asked == "root-as-it-starts":
+        probes = _from_call(1, lambda: _raise(error, root), times=1)
+        expected = (target,)
+    else:
+        probes, expected = _looks(target, then=error), ()
 
-    scan = scan_target_dirs(root)
+    scan = scan_target_dirs(root, probes=probes)
 
-    assert _outcome(scan) == ((target,), 0, {cause: 1}), "the error must be kept"
+    assert _outcome(scan) == (expected, 0, {cause: 1}), "the error must be kept"
 
 
 @pytest.mark.parametrize(("error", "cause"), _ERRORS)
 def test_a_closing_root_stat_that_fails_keeps_its_class(
-    tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    error: OSError,
-    cause: str,
+    tmp_path: Path, error: OSError, cause: str
 ) -> None:
     """A root that cannot be asked at the end is not reported as missing."""
     root = tmp_path / "root"
-    brief = root / "brief"
-    brief.mkdir(parents=True)
-    _once_listed(monkeypatch, brief, lambda: _fail(monkeypatch, ("stat", root), error))
+    (root / "brief").mkdir(parents=True)
 
-    scan = scan_target_dirs(root)
+    scan = scan_target_dirs(root, probes=_from_call(2, lambda: _raise(error, root)))
 
     assert scan.causes == {cause: 1}, "the closing error must keep its class"
 
@@ -171,24 +242,21 @@ def test_a_closing_root_stat_that_fails_keeps_its_class(
 @pytest.mark.parametrize("replaced", [False, True], ids=["removed", "replaced"])
 def test_a_root_lost_after_the_walk_is_caught_by_the_closing_check(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
     replaced: bool,  # ruff: ignore[boolean-annotated-positional-parameter] - parametrized
 ) -> None:
     """The walk met no error, so only the last look can notice."""
     root = tmp_path / "root"
     make_target(root, "kept", 1.0)
-    real = ScanErrors.close
 
-    def losing(self: ScanErrors) -> None:
-        """Move the root away, then close as usual."""
+    def losing() -> None:
+        """Move the root away."""
         root.rename(tmp_path / "away")
         if replaced:
             root.mkdir()
-        real(self)
 
-    monkeypatch.setattr(ScanErrors, "close", losing)
+    scan = scan_target_dirs(root, probes=_from_call(2, losing))
 
-    assert scan_target_dirs(root).causes == {"missing": 1}, "the loss must be seen"
+    assert scan.causes == {"missing": 1}, "the loss must be seen"
 
 
 def test_a_closing_root_failure_counts_beside_one_below_it(
@@ -200,14 +268,9 @@ def test_a_closing_root_failure_counts_beside_one_below_it(
     brief.mkdir(parents=True)
     error = _ERRORS[0][0]
 
-    def refusing() -> None:
-        """Refuse both the child's listing and the root's closing check."""
-        _fail(monkeypatch, ("stat", root), error)
-        _refuse_listing(monkeypatch, brief, error)
+    _once_listed(monkeypatch, brief, lambda: _refuse_listing(monkeypatch, brief, error))
 
-    _once_listed(monkeypatch, brief, refusing)
-
-    scan = scan_target_dirs(root)
+    scan = scan_target_dirs(root, probes=_from_call(2, lambda: _raise(error, root)))
 
     assert scan.causes == {"denied": 2}, "each failed inspection must count"
 
@@ -220,9 +283,10 @@ def test_a_root_lost_and_restored_during_the_walk_is_a_failure(
     brief = root / "brief"
     brief.mkdir(parents=True)
     _once_listed(monkeypatch, brief, lambda: root.rename(away) and None)
-    _restore_before_close(monkeypatch, away, root)
+    # The third identification is the closing one.
+    probes = _restoring(3, away, root)
 
-    scan = scan_target_dirs(root)
+    scan = scan_target_dirs(root, probes=probes)
 
     assert (scan.vanished, set(scan.causes)) == (0, {"missing"}), (
         "a skipped child must make the scan incomplete"
@@ -230,83 +294,46 @@ def test_a_root_lost_and_restored_during_the_walk_is_a_failure(
 
 
 def test_a_candidate_lost_with_its_root_is_not_counted_as_vanished(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
 ) -> None:
     """The same rule holds for the look that follows a judgement."""
     root, away = tmp_path / "root", tmp_path / "away"
     make_target(root, "kept", 1.0)
-    _restore_before_close(monkeypatch, away, root)
+    probes = _restoring(3, away, root)
 
-    scan = scan_target_dirs(root, mount_check=lambda _: root.rename(away) and None)
+    scan = scan_target_dirs(
+        root, mount_check=lambda _: root.rename(away) and None, probes=probes
+    )
 
     assert _outcome(scan) == ((), 0, {"missing": 1}), "the loss must be a failure"
 
 
-@pytest.mark.parametrize(("error", "cause"), _ERRORS)
-def test_a_judged_candidate_that_cannot_be_looked_at_is_dropped(
+@pytest.mark.parametrize(
+    "case",
+    [
+        # One not-found answer is not enough to call a candidate vanished.
+        (False, (FileNotFoundError(2, "gone"),), None, "missing"),
+        # The second look at a candidate that has gone must also be able to fail.
+        (True, (None,), _ERRORS[0][0], "denied"),
+    ],
+    ids=["found-again", "second-look-refused"],
+)
+def test_a_judged_candidate_that_is_not_confirmed_gone_is_a_failure(
     tmp_path: Path,
-    monkeypatch: pytest.MonkeyPatch,
-    error: OSError,
-    cause: str,
+    case: tuple[bool, tuple[OSError | None, ...], OSError | None, str],
 ) -> None:
-    """A look that fails is not evidence that the candidate is still there."""
+    """It is looked at again, and dropped as a failure."""
+    removed, answers, then, cause = case
     root = tmp_path / "root"
     target = make_target(root, "kept", 1.0)
-
-    scan = scan_target_dirs(
-        root, mount_check=lambda _: _fail(monkeypatch, ("lstat", target), error)
-    )
-
-    assert _outcome(scan) == ((), 0, {cause: 1}), "it must never be accepted"
-
-
-def test_a_judged_candidate_found_again_is_a_failure(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """One not-found answer is not enough to call a candidate vanished."""
-    root = tmp_path / "root"
-    target = make_target(root, "kept", 1.0)
-    gone = FileNotFoundError(2, "gone")
 
     scan = scan_target_dirs(
         root,
-        mount_check=lambda _: _fail(monkeypatch, ("lstat", target), gone, times=1),
+        mount_check=lambda _: shutil.rmtree(target) if removed else None,
+        probes=_looks(target, *answers, then=then),
     )
 
-    assert _outcome(scan) == ((), 0, {"missing": 1}), "it must be a failure"
-
-
-def test_a_judged_candidate_that_has_gone_is_looked_at_twice(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    """The second look must also be able to fail."""
-    root = tmp_path / "root"
-    target = make_target(root, "kept", 1.0)
-
-    def removing(_: Path) -> None:
-        """Remove the candidate and refuse the second look at it."""
-        shutil.rmtree(target)
-        real = Path.lstat
-
-        def second(self: Path) -> object:
-            """Answer the first look truthfully, then refuse.
-
-            Returns
-            -------
-            object
-                The real answer.
-            """
-            try:
-                return real(self)
-            finally:
-                if self == target:
-                    _fail(monkeypatch, ("lstat", target), _ERRORS[0][0])
-
-        monkeypatch.setattr(Path, "lstat", second)
-
-    scan = scan_target_dirs(root, mount_check=removing)
-
-    assert _outcome(scan) == ((), 0, {"denied": 1}), "the refusal must be kept"
+    assert _outcome(scan) == ((), 0, {cause: 1}), "the failure must be kept"
 
 
 @pytest.mark.parametrize(("error", "cause"), _ERRORS)

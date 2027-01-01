@@ -983,13 +983,34 @@ can still carry such an omission; a caller that needs to know about one inspects
 
 A path removed during the walk is neither: `vanished` counts it, and `complete`
 ignores it. Report a traversal or inspection `OSError` through
-`scan_errors.ScanErrors.record`, which decides between the two; do not catch
-`FileNotFoundError` and ignore it. A helper that inspects below the root takes
-that recorder, or lets the `OSError` propagate, so the class is not lost.
-`causes` holds one class per failure. One limit is not covered: `os.walk` reads
-an entry whose kind cannot be asked as a file, and where the filesystem
-supplies the type, only links can meet this. A target can be missed for one
-run; nothing extra is deleted.
+`scan_tally.ScanTally.record`, which has `scan_errors.failure_of` decide
+between the two; do not catch `FileNotFoundError` and ignore it. A helper that
+inspects below the root takes that recorder, or lets the `OSError` propagate,
+so the class is not lost. `causes` holds one class per failure. One limit is
+not covered: `os.walk` reads an entry whose kind cannot be asked as a file, and
+where the filesystem supplies the type, only links can meet this. A target can
+be missed for one run; nothing extra is deleted.
+
+The walk is divided between these modules:
+
+- `discovery.py` walks and reports. It does not judge a directory itself.
+- `candidates.py` owns the judgement of one candidate. `is_candidate` says
+  whether a directory is worth classifying, `apply_fallback` reconsiders a base
+  decline, and `judge` answers with the omission reason and the mount check.
+  `record_and_judge_again` records an error from a judgement, adding to the
+  walk's totals, and says whether to judge once more. A candidate lost during
+  judgement is dropped and not descended into.
+- `scan_errors.py` classifies traversal errors and decides whether a path has
+  vanished. It counts nothing and does no work when imported or constructed.
+  `list_root` is called as the walk starts and returns the `ListedRoot` that
+  `failure_of`, `vanish_failure` and `root_loss` compare against. The two
+  filesystem questions are the `Probes` that `scan_target_dirs` accepts; tests
+  replace them there rather than patching `Path` or `os`.
+- `scan_tally.py` keeps the totals of one walk in `ScanTally`: `record` for an
+  error, `count_if_gone` for a candidate just judged, and `close` for the last
+  look at the root.
+- `event_vocabulary.py` names the telemetry counters for each class, and
+  `cause_counts` maps a scan's totals to them.
 
 Keep that distinction when adding discovery code:
 

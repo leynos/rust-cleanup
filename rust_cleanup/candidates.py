@@ -5,16 +5,16 @@ whether one directory is build output, and why not when it is declined.
 """
 
 import typing as typ
+from pathlib import Path
 
 from rust_cleanup import cargo_layout, fallback
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
 from rust_cleanup.omissions import TARGET_DIR
 
 if typ.TYPE_CHECKING:
-    from pathlib import Path
-
     from rust_cleanup.fallback import FallbackChecker
     from rust_cleanup.reclaim import MountCheck
+    from rust_cleanup.scan_tally import ScanTally
 
 
 def is_candidate(name: str, files: list[str]) -> bool:
@@ -128,3 +128,43 @@ def judge(
     if reason is not None:
         return reason, by_base, False
     return mount_check(path), by_base, True
+
+
+def record_and_judge_again(
+    error: OSError, here: Path, tally: ScanTally, *, last: bool
+) -> bool:
+    """Record an error from judging ``here``, and say whether to retry.
+
+    A path lost inside a candidate says nothing about the candidate. While the
+    candidate is still there it is judged once more; if that loses a path too,
+    it is a failure, since what the candidate holds is unknown.
+
+    Parameters
+    ----------
+    error : OSError
+        What the judgement raised.
+    here : pathlib.Path
+        Candidate being judged.
+    tally : ScanTally
+        The walk's totals, which this adds to.
+    last : bool
+        Whether this was the second judgement.
+
+    Returns
+    -------
+    bool
+        Whether the caller should judge the candidate again.
+    """
+    lost_inside = (
+        isinstance(error, FileNotFoundError)
+        and bool(error.filename)
+        and here in Path(str(error.filename)).parents
+    )
+    if not lost_inside:
+        tally.record(error)
+    elif not tally.count_if_gone(here):
+        if not last:
+            tally.record(error)
+            return True
+        tally.count_missing()
+    return False

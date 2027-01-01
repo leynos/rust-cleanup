@@ -12,8 +12,8 @@ from pathlib import Path
 
 import yaml
 
+from rust_cleanup.event_vocabulary import SCAN_COUNTERS
 from rust_cleanup.observability import COUNTER_FIELDS
-from rust_cleanup.scan_errors import SCAN_COUNTERS
 from rust_cleanup.statsd_lines import METRIC_PREFIX
 
 if typ.TYPE_CHECKING:

@@ -4,7 +4,16 @@
 drops what falls outside them; the StatsD names are derived from them.
 """
 
-from rust_cleanup.scan_errors import SCAN_COUNTERS
+import typing as typ
+
+from rust_cleanup.scan_errors import CAUSES
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+
+# The counter each class of failed inspection is reported under.
+CAUSE_COUNTERS = {cause: f"failed_{cause}" for cause in CAUSES}
+SCAN_COUNTERS = frozenset({"vanished", *CAUSE_COUNTERS.values()})
 
 OPERATIONS = frozenset({
     "invocation",
@@ -80,3 +89,24 @@ TOKEN_FIELDS = frozenset({
     "error",
 })
 BOOLEAN_FIELDS = frozenset({"dry_run"})
+
+
+def cause_counts(causes: cabc.Mapping[str, int]) -> dict[str, int]:
+    """Return the telemetry counters for the classes of a scan's failures.
+
+    Parameters
+    ----------
+    causes : collections.abc.Mapping[str, int]
+        Failures counted by class.
+
+    Returns
+    -------
+    dict[str, int]
+        The same counts under each counter's name.
+
+    Examples
+    --------
+    >>> cause_counts({"denied": 2})
+    {'failed_denied': 2}
+    """
+    return {CAUSE_COUNTERS[cause]: count for cause, count in causes.items()}
