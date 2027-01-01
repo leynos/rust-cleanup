@@ -10,6 +10,7 @@ import socket
 from pathlib import Path
 
 import pytest
+from test_lease_workflow_support import BARRIER_TIMEOUT
 
 from rust_cleanup import custody_arm, lease_custody
 from rust_cleanup.custody_environment import KERNEL
@@ -94,7 +95,7 @@ def test_receive_consumes_one_packet_without_validating_rights() -> None:
     """Raw receipt preserves the first payload and leaves the second queued."""
     sender, receiver = socket.socketpair(type=socket.SOCK_SEQPACKET)
     with sender, receiver:
-        receiver.settimeout(5)
+        receiver.settimeout(BARRIER_TIMEOUT)
         socket.send_fds(sender, [b"bad"], [sender.fileno()])
         sender.sendall(b"next")
         packet, rights, flags = custody_arm._receive_arm(receiver)

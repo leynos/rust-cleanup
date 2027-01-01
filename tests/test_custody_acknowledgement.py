@@ -15,6 +15,7 @@ import typing as typ
 import pytest
 from fault_support import fail_with_os_error
 from test_lease_custody import _assert_released, _fixture_scope
+from test_lease_workflow_support import BARRIER_TIMEOUT
 
 from rust_cleanup import lease_custody
 from rust_cleanup.custody_environment import KERNEL
@@ -102,7 +103,7 @@ def test_arm_requires_a_durable_fence(
             events.write_bytes(b"populated 0\n")
 
     with peer, contextlib.ExitStack() as cleanup:
-        peer.settimeout(2)
+        peer.settimeout(BARRIER_TIMEOUT)
         _, lease = registry.acquire_shared(tree)
         assert lease is not None, "the producer must own the lock"
         with lease, control, events.open("rb") as stream:

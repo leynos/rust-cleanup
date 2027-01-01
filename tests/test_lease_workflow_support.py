@@ -158,7 +158,7 @@ def run_blocked_child(
     barrier: ChildBarrier,
     lease: Lease,
     *,
-    timeout: float = 15.0,
+    timeout: float = BARRIER_TIMEOUT,
 ) -> None:
     """Run a child that must block until ``lease`` is released, then finish.
 
@@ -175,7 +175,7 @@ def run_blocked_child(
         Files the child writes before and after its lease request.
     lease : Lease
         Held exclusive lease the child's shared acquisition waits on.
-    timeout : float, default=15.0
+    timeout : float, default=BARRIER_TIMEOUT
         Seconds to wait for the child after releasing the lease.
     """
     try:

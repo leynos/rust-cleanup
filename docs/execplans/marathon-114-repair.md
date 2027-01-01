@@ -364,4 +364,8 @@ qualified one. The branch was rebased onto `1100c337` with unchanged patches,
 and the two checkout and two installed cases passed again from source
 `08d14da9` (runtime tree `d95dc2cf`, wheel SHA256 `3a7fb347`…). The
 [repaired receipt](../design/repaired-producer-custody-2026-12-28.md) has the
-full values. Only documentation follows that source commit.
+full values. After that source commit only documentation and the hang guards in
+the custody tests change. The first full suite run on the rebased head failed
+because a 5-second wait for the fork-failure report expired on a slow disk; the
+waits of that kind now share the 20-second bound. The runtime, the wheel and
+the companion trial are unchanged.
