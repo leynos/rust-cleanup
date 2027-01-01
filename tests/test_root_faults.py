@@ -73,7 +73,7 @@ def _changed_mid_walk(
 
 
 @pytest.mark.parametrize(
-    ("change", "fault"),
+    "case",
     [
         (_redirect, RootFault.REDIRECTED),
         (_loop, RootFault.REDIRECTED),
@@ -88,10 +88,10 @@ def test_a_failed_root_is_named_with_its_reason(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
-    change: cabc.Callable[[Path, Path], None],
-    fault: RootFault,
+    case: tuple[cabc.Callable[[Path, Path], None], RootFault],
 ) -> None:
     """The warning names the root; the event counts the reason only."""
+    change, fault = case
     root, spare = tmp_path / "parent" / "root", tmp_path / "spare"
     (root / "brief").mkdir(parents=True)
     spare.mkdir()

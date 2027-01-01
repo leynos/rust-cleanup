@@ -64,7 +64,13 @@ class EventSink(typ.Protocol):
     """Destination for one bounded telemetry record."""
 
     def emit(self, record: cabc.Mapping[str, object]) -> None:
-        """Write one record already validated against the telemetry vocabulary."""
+        """Write one already-bounded record.
+
+        Parameters
+        ----------
+        record : cabc.Mapping[str, object]
+            Record already validated against the telemetry vocabulary.
+        """
 
 
 class EventPort(typ.Protocol):
@@ -141,7 +147,13 @@ class FanoutEventSink:
         return self._sinks
 
     def emit(self, record: cabc.Mapping[str, object]) -> None:
-        """Hand one bounded record to each sink in order."""
+        """Hand one bounded record to each sink in order.
+
+        Parameters
+        ----------
+        record : collections.abc.Mapping[str, object]
+            Record already validated against the telemetry vocabulary.
+        """
         for sink in self._sinks:
             sink.emit(record)
 

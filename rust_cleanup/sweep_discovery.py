@@ -7,7 +7,6 @@ sequencing decisions and reclamation rather than for walking directories or
 identifying mounts.
 """
 
-import collections
 import dataclasses
 import typing as typ
 
@@ -26,7 +25,6 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.filesystem import IdentityGetter
     from rust_cleanup.reclaim import MountCheck
-    from rust_cleanup.root_coverage import RootFault
     from rust_cleanup.root_walks import RootCheck
 
 # A discovered path whose canonical form leaves every effective root. Reported
@@ -81,52 +79,10 @@ def scan_roots(
         root_walks.checked_scan(root, fallback_check, mount_check, check)
         for root in roots
     ]
-    return _combined([
+    return root_walks.combined([
         (root, root_walks.check_name(root, scan, check) if scan.complete else scan)
         for root, scan in zip(roots, scans, strict=True)
     ])
-
-
-def _combined(
-    observed: cabc.Sequence[tuple[Path, discovery.DiscoveryScan]],
-) -> discovery.DiscoveryScan:
-    """Add up the checked walks of every root.
-
-    Returns
-    -------
-    discovery.DiscoveryScan
-        One result for all the roots.
-    """
-    targets: list[Path] = []
-    omissions: list[discovery.Omission] = []
-    base_accepted: set[Path] = set()
-    leftovers: list[Path] = []
-    causes: collections.Counter[str] = collections.Counter()
-    faults: list[tuple[Path, RootFault]] = []
-    vanished = scanned_roots = 0
-    for root, scan in observed:
-        targets.extend(scan.targets)
-        omissions.extend(scan.omissions)
-        vanished += scan.vanished
-        causes.update(scan.causes)
-        faults.extend(root_walks.walk_faults(root, scan))
-        # A holding root is reported without entering it or failing inspection.
-        if scan.complete and root not in scan.leftovers:
-            scanned_roots += 1
-        base_accepted |= scan.base_accepted
-        leftovers.extend(scan.leftovers)
-    return discovery.DiscoveryScan(
-        tuple(targets),
-        sum(scan.failures for _, scan in observed),
-        tuple(omissions),
-        frozenset(base_accepted),
-        tuple(leftovers),
-        vanished,
-        causes,
-        failed_roots=len(faults),
-        scanned_roots=scanned_roots,
-        root_faults=tuple(faults),
-    )
 
 
 def veto_exempt_targets(scan: discovery.DiscoveryScan) -> frozenset[Path]:

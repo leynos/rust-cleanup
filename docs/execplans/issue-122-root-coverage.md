@@ -568,7 +568,7 @@ qualification" replaced Podman with transient user units, and the timer witness
 below repeats the wheel. The same applies to the Podman statements under M2 and
 M3.
 
-### M6. Distinguish traversal from accepted observations
+## M6. Distinguish traversal from accepted observations
 
 At 7beb4687 all seven gates passed with 2,085 tests, 513 skips and six
 snapshots after correcting an extra blank line. Review 8221072693 identified a

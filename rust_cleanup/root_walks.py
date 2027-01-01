@@ -149,3 +149,50 @@ def walk_faults(
     if scan.complete:
         return ()
     return scan.root_faults or ((root, RootFault.WALK_FAILED),)
+
+
+def combined(
+    observed: cabc.Sequence[tuple[Path, discovery.DiscoveryScan]],
+) -> discovery.DiscoveryScan:
+    """Add up the checked walks of every root.
+
+    Parameters
+    ----------
+    observed : collections.abc.Sequence[tuple[pathlib.Path, DiscoveryScan]]
+        Each root with what its walk and name checks observed.
+
+    Returns
+    -------
+    discovery.DiscoveryScan
+        One result for all the roots.
+    """
+    targets: list[Path] = []
+    omissions: list[discovery.Omission] = []
+    base_accepted: set[Path] = set()
+    leftovers: list[Path] = []
+    causes: collections.Counter[str] = collections.Counter()
+    faults: list[tuple[Path, RootFault]] = []
+    vanished = scanned_roots = 0
+    for root, scan in observed:
+        targets.extend(scan.targets)
+        omissions.extend(scan.omissions)
+        vanished += scan.vanished
+        causes.update(scan.causes)
+        faults.extend(walk_faults(root, scan))
+        # A holding root is reported without entering it or failing inspection.
+        if scan.complete and root not in scan.leftovers:
+            scanned_roots += 1
+        base_accepted |= scan.base_accepted
+        leftovers.extend(scan.leftovers)
+    return discovery.DiscoveryScan(
+        tuple(targets),
+        sum(scan.failures for _, scan in observed),
+        tuple(omissions),
+        frozenset(base_accepted),
+        tuple(leftovers),
+        vanished,
+        causes,
+        failed_roots=len(faults),
+        scanned_roots=scanned_roots,
+        root_faults=tuple(faults),
+    )

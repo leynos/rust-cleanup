@@ -253,9 +253,8 @@ class _CleanupSweep:
         self.events.emit(
             "sweep", "start", dry_run=self.run.dry_run, correlation=self.correlation
         )
-        # Fallible I/O belongs to the run, not to constructing the sweep: the
-        # build snapshot, persisted state, and their adapters are established
-        # here so a constructor cannot fail with process or state reads.
+        # Fallible I/O belongs to the run: the build snapshot and persisted
+        # state are read here so a constructor cannot fail on either.
         self.detector = inspect_active_builds(self.run, self.trace)
         load_state(self.store, self.trace)
         scan = scan_every_root(
@@ -307,6 +306,13 @@ class _CleanupSweep:
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
             self._report_notices()
+        self._report_finish(outcome, span, unidentified=len(unresolved))
+        return outcome
+
+    def _report_finish(
+        self, outcome: CleanupOutcome, span: Span, *, unidentified: int
+    ) -> None:
+        """Record how a sweep that reached planning ended."""
         self.events.emit(
             "sweep",
             "finish",
@@ -315,13 +321,12 @@ class _CleanupSweep:
             duration_ms=span.close(),
             scanned=outcome.scanned,
             deleted=outcome.deleted,
-            filesystems=len(diagnostics),
-            unidentified=len(unresolved),
+            filesystems=len(outcome.filesystems),
+            unidentified=unidentified,
             omitted=outcome.omitted,
             roots=len(self.roots),
             correlation=self.correlation,
         )
-        return outcome
 
     def _report_notices(self) -> None:
         """Report what the fallback's reads and queries could not do."""

@@ -36,7 +36,7 @@ usage-error wording changed. Exit statuses are unchanged.
 With no positional roots or configured list, the command now looks under
 `~/.lody/repos`, `~/Projects`, `~/scratch`, `~/worktrees` and `~/work`. It
 skips absent defaults and reports their count. Before upgrading, preview the
-expanded fallback with the candidate's `rust-cleanup --dry-run`. Read both
+expanded fallback with the new version's `rust-cleanup --dry-run`. Read both
 `Scan roots` lines on standard error to compare selection and actual walks. To
 keep the earlier scope, set `roots = ["~/.lody/repos", "~/Projects"]` under
 `[scan]`. See [Choose scan roots](users-guide.md#choose-scan-roots).

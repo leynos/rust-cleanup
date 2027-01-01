@@ -1103,7 +1103,7 @@ per reason that occurred: `root_redirected`, `root_parent_linked`,
 `CleanupOutcome.root_faults` carry each failed root with its reason, and
 `render.render_root_walks` writes one warning for each. Only the warning names
 a path. These names belong to the record vocabulary described under
-[Metrics export](#metrics-export), so change `observability.py` and
+[Metrics export](#metrics-export), so change `event_vocabulary.py` and
 `tests/telemetry_vocabulary.py` together.
 
 Only discovery can establish whether a walk occurred. Count successful and
