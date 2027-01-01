@@ -709,6 +709,23 @@ alone, so keep it free of production functions and reason constants. Both
 properties fail if a class in their `FLOOR` is never reached. A changed floor,
 strategy or round limit means measuring again, as each module's docstring says.
 
+`tests/history_labels.py` classifies the same recorded observations for
+coverage reporting. It does not predict eligibility or recovery.
+`history_rules` retains the existing `FLOOR` and `classes` imports for its
+consumers. Keep expected decisions independent of both production predicates
+and observed labels. The local accounting helpers preserve attempt order and
+duplicate multiplicity; they are intended only for this model. The expected
+outcome intentionally repeats plain diagnostic fields rather than inheriting
+its production subject.
+
+The
+[bounded oracle comparison receipt](design/property-oracle-equivalence-2026-12-28.json)
+records original/refactored comparisons, malformed accounting controls and
+stateful label checks. These supplement the original assertions and coverage
+floors. They do not prove correctness over arbitrary histories or filesystem
+races. Configuration layer helpers and root coverage predicates remain local to
+their suites; they are not application configuration or selection ports.
+
 `tests/history_facts.py` holds their plain data. `Facts` is everything a port
 can be asked about one target, a `Script` is what one sweep is told (readings,
 interruptions and whether it is a dry run), and a `Record` is what the ports
