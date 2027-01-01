@@ -158,6 +158,28 @@ renewable marathon lease.
 - [x] Rerun full M1 gates and installed acceptance from a clean checkpoint.
       Record the full source commit, runtime tree, wheel digest and receipts.
 
+Entries below were added on 1 January 2027 from the milestone records in this
+plan. Commit names are those the records cite; later rebases renamed them.
+
+- [x] 2026-12-28. M2 kept selection authoritative. At `46933a6c` eight gates
+      passed with 2,053 tests and 542 skips; see the wheel receipt under
+      "M2 installed command receipt".
+- [x] 2026-12-30. M3 generated changes to the selected names. At `a152e079`
+      seven gates passed with 2,084 tests and 513 skips; see "M3 controls".
+- [x] 2026-12-30. M4 separated selected names from direct input. At `6a00f95e`
+      seven gates passed with 2,085 tests and 513 skips.
+- [x] 2026-12-30. M5 observed the directories entered. At `86e37240` seven
+      gates passed with 2,085 tests and 513 skips; see "M5 source evidence".
+- [x] 2026-12-31. M6 distinguished traversal from accepted observations. At
+      `7beb4687` seven gates passed with 2,085 tests and 513 skips; the parent
+      redirection control followed, see "M6 evidence".
+- [x] 2026-12-31. Qualified a wheel from transient user units; see
+      "Scheduled-service qualification".
+- [x] 2027-01-01. Review round: named each unwalked root with its reason,
+      separated enrolment from request resolution, and repeated the
+      qualification with timer-triggered sweeps at `3db99ea8`; see
+      "Timer witness, 1 January 2027".
+
 ## Surprises & discoveries
 
 Explicit duplicates were silently collapsed separately from configured ones.
@@ -346,10 +368,13 @@ Selection-time alias rejection alone cannot prevent it.
       Check the selected name immediately before and after each root walk.
       Treat an unresolvable or redirected name as an incomplete scan, with
       bounded failure counters. Do not rescan or substitute a different root.
-- [ ] Prove an earlier valid target survives a later failure. Prove an alias
+- [x] Prove an earlier valid target survives a later failure. Prove an alias
       resolved at selection still permits a valid canonical scan and a fresh
       operation after restoration. Check a parent substitution, a loop, and
       substitution at the end of discovery. Requalify installed root coverage.
+      Closed 1 January 2027: `tests/test_root_substitution.py` holds the
+      substitution, alias and restoration cases, `tests/test_root_faults.py`
+      the loop, and the timer witness below is the installed requalification.
 
 For selected canonical path R and any candidate P, only the original R can
 confer authority. If resolving R no longer gives R, discard that root's
@@ -533,9 +558,15 @@ identified an outdated persistence statement in the sweep and guide. Correct
 both. A mount omission receipt may precede abandonment. This cannot authorize
 target reclamation or a mode write.
 
-- [ ] Reconcile final hosted checks and review. Repeat the corrected wheel
-  and isolated Podman service witness before claiming service acceptance.
+- [ ] Reconcile final hosted checks and review on the published head.
+  Pending: the desk publishes the head and then requests its assessment.
   Preserve the limitation on changes restored inside a walk.
+
+1 January 2027: this item also asked for a repeated wheel and an isolated
+Podman service witness. The decision of 31 December under "Scheduled-service
+qualification" replaced Podman with transient user units, and the timer witness
+below repeats the wheel. The same applies to the Podman statements under M2 and
+M3.
 
 ### M6. Distinguish traversal from accepted observations
 
@@ -572,6 +603,9 @@ post-walk check also failed the yield-time control. The test additions came to
 about 100 lines, over the 75-line limit above, because of the parent case.
 CodeScene and hosted review are still outstanding.
 
+1 January 2027: the desk approves the test-size overrun recorded above as an
+exception to the 75-line tolerance.
+
 ## Scheduled-service qualification, 31 December 2026
 
 A docstring-only change to `sweep_enrolment.py` followed this run, so the
@@ -606,3 +640,26 @@ No walk failed. A marked target outside the roots, an unmarked `target`
 directory and an ordinary file under `scratch` survived every run. All twelve
 units reported `LoadState` `not-found` afterwards. This establishes root scope
 and removal in a transient unit, not any host's installed state.
+
+## Timer witness, 1 January 2027
+
+Source `3db99ea88869916598da3f353706d5daf37522aa` with runtime Git tree
+`332a567435e7b4cb2f75801923e3d0c80c83e9c9` built a wheel with SHA-256
+`3f61ca4e9a07dbc3f285c911a53b19a94438735cf71bfa2fea3f08d7a96c2618`. It was
+installed into a new environment and run under systemd 258 with every unit's
+`HOME` and XDG directory inside one new tree. Each real sweep,
+`rust-cleanup --verbose` under `/usr/bin/env -i`, was started by a timer made
+with `systemd-run --user --on-active=3s --timer-property=AccuracySec=100ms`.
+Each service recorded its `TRIGGER_UNIT`, which named that timer, and exited 0.
+The selection checks and dry runs before them ran with `--wait --collect`.
+
+| Declaration           | Origin    | Roots walked | Targets removed | Run          |
+| --------------------- | --------- | ------------ | --------------- | ------------ |
+| None, one root absent | `builtin` | 4            | 4               | `run_e40391` |
+| None                  | `builtin` | 5            | 5               | `run_53fec2` |
+| Two roots             | `config`  | 2            | 2               | `run_a7a1e1` |
+| `roots = []`          | `config`  | 0            | 0               | `run_f08607` |
+
+No walk failed, each dry run changed no file, and the controls survived. All
+services and timers reported `LoadState` `not-found` afterwards. No managed
+timer or installed service was touched.

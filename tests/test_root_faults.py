@@ -24,6 +24,12 @@ def _redirect(root: Path, spare: Path) -> None:
     root.symlink_to(spare / "moved", target_is_directory=True)
 
 
+def _loop(root: Path, spare: Path) -> None:
+    """Move the root away and leave a link to itself."""
+    root.rename(spare / "moved")
+    root.symlink_to(root)
+
+
 def _link_parent(root: Path, spare: Path) -> None:
     """Move the root's parent away and leave a link in its place."""
     parent = root.parent
@@ -70,11 +76,12 @@ def _changed_mid_walk(
     ("change", "fault"),
     [
         (_redirect, RootFault.REDIRECTED),
+        (_loop, RootFault.REDIRECTED),
         (_link_parent, RootFault.PARENT_LINKED),
         (_remove, RootFault.MISSING),
         (_refuse, RootFault.WALK_FAILED),
     ],
-    ids=["redirected", "parent-linked", "missing", "walk-failed"],
+    ids=["redirected", "loop", "parent-linked", "missing", "walk-failed"],
 )
 @pytest.mark.skipif(os.geteuid() == 0, reason="root may list any directory")
 def test_a_failed_root_is_named_with_its_reason(
