@@ -19,6 +19,7 @@ candidate.
 """
 
 import dataclasses
+import functools
 import os
 import stat
 import typing as typ
@@ -251,7 +252,7 @@ def survey(
         _walk(path, device, accumulator)
     matched = not accumulator.vetoed and _record_matched(path, records)
     evidence_units = len(accumulator.families) + int(matched)
-    query = git_ownership if ownership is None else ownership
+    query = ownership or functools.partial(git_ownership, unanswered=notices.git_failed)
 
     def ask() -> str | QueryFailed:
         """Ask Git, and note a failure to.

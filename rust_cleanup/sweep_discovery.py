@@ -321,6 +321,17 @@ def identify_in_roots(
     omission instead of an error: the roots, not the walk, define what may be
     deleted, and an operator needs to see that something was excluded.
 
+    Parameters
+    ----------
+    targets : collections.abc.Iterable[pathlib.Path]
+        Discovered targets.
+    roots : collections.abc.Sequence[pathlib.Path]
+        Effective scan roots.
+    identity_getter : IdentityGetter
+        Names the filesystem of a target.
+    warn : collections.abc.Callable[[str], None]
+        Told once when any target cannot be identified.
+
     Returns
     -------
     tuple[list[ResolvedTarget], list[UnresolvedTarget], list[Omission]]
@@ -329,9 +340,13 @@ def identify_in_roots(
 
     Examples
     --------
+    >>> from pathlib import Path
     >>> from rust_cleanup.filesystem import filesystem_identity
-    >>> identify_in_roots((), (), filesystem_identity, warn=print)
-    ([], [], [])
+    >>> found, unknown, escaped = identify_in_roots(
+    ...     [Path("/elsewhere")], [Path("/srv")], filesystem_identity, warn=print
+    ... )
+    >>> found, unknown, [omission.reason for omission in escaped]
+    ([], [], ['outside-root'])
     """
     kept, escaped = confine_targets(targets, roots)
     resolved, unresolved = resolve_targets(kept, identity_getter)

@@ -8,13 +8,22 @@ able to see that a record was renewed or left unread. Events carry counts and
 import errno
 import functools
 import os
+import subprocess  # ruff: ignore[suspicious-subprocess-import] - scripting Git's results.
 import typing as typ
 
 import pytest
+from cargo_fixture_support import write_incremental_session
 from hypothesis import example, given
 from hypothesis import strategies as st
 
-from rust_cleanup import bounded_reads, cargo_artefacts, fallback, observability
+from rust_cleanup import (
+    bounded_reads,
+    cargo_artefacts,
+    fallback,
+    fallback_survey,
+    git_evidence,
+    observability,
+)
 from rust_cleanup.fallback_git import QueryFailed, ask_git
 from rust_cleanup.read_notices import ReadNotices
 
@@ -228,3 +237,72 @@ def test_any_other_fault_is_raised() -> None:
     """A programming error is not taken for Git's silence."""
     with pytest.raises(KeyError):
         ask_git(typ.cast("Path", None), _raising(KeyError("x")))
+
+
+@pytest.mark.parametrize(
+    ("failure", "error"),
+    [("missing", "no_git"), ("timeout", "timeout"), ("unstartable", "eacces")],
+)
+def test_a_git_that_cannot_be_asked_is_reported(
+    failure: str, error: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The default adapter reads it as ``absent``, and says that it did."""
+
+    def run(*_arguments: object, **_options: object) -> typ.NoReturn:
+        """Fail as the drawn case does.
+
+        Raises
+        ------
+        subprocess.TimeoutExpired
+            For the timeout.
+        OSError
+            Otherwise.
+        """
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired("git", 1)
+        raise OSError(errno.EACCES, "refused")
+
+    found = None if failure == "missing" else "/usr/bin/git"
+    monkeypatch.setattr(git_evidence, "git_executable", lambda: found)
+    monkeypatch.setattr(git_evidence.subprocess, "run", run)
+    notices = ReadNotices()
+    for name in ("deps", "incremental"):
+        (tmp_path / "debug" / name).mkdir(parents=True)
+    (tmp_path / "debug" / "deps" / "a.d").write_text("a: src/lib.rs\n", "utf-8")
+    write_incremental_session(tmp_path / "debug")
+
+    seen = notices.for_target(tmp_path)
+    observation = fallback_survey.survey(tmp_path, notices=seen)
+
+    assert observation.git == "absent", "an unanswered query was an answer"
+    assert _reported(notices) == [_record("git_query", "failed", error, 1)], "events"
+
+
+@pytest.mark.parametrize("asked", ["check-ignore", "ls-files"])
+def test_a_question_git_refuses_is_reported_and_decides_as_before(
+    asked: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Inside a repository, a failing status leaves the question unanswered."""
+
+    def run(
+        arguments: list[str], **_options: object
+    ) -> subprocess.CompletedProcess[bytes]:
+        """Find the repository, ignore the path, and fail the drawn question.
+
+        Returns
+        -------
+        subprocess.CompletedProcess[bytes]
+            The scripted result.
+        """
+        if "rev-parse" in arguments:
+            return subprocess.CompletedProcess(arguments, 0, bytes(tmp_path) + b"\n")
+        return subprocess.CompletedProcess(arguments, 128 if asked in arguments else 0)
+
+    monkeypatch.setattr(git_evidence, "git_executable", lambda: "/usr/bin/git")
+    monkeypatch.setattr(git_evidence.subprocess, "run", run)
+    errors: list[str] = []
+
+    view = git_evidence.git_ownership(tmp_path, unanswered=errors.append)
+
+    expected = "absent" if asked == "check-ignore" else "owned"
+    assert (view, errors) == (expected, ["exit_status"]), "view and report"

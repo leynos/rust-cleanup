@@ -631,7 +631,8 @@ Tests script the ports instead of patching module attributes.
 - `GitOwnership` (`git_evidence.py`) is the port for the Git adapter. The
   adapter strips Git's repository-redirection variables, resolves `git`
   absolutely with `shutil.which`, and reports an absent Git, a failed query,
-  and a timeout alike as absent evidence.
+  and a timeout alike as absent evidence, and tells an `unanswered` callback
+  why a question got no answer.
 - `provenance_identity.py` reads the ext4 generation-bearing identity;
   `provenance.py` holds the record value and the revalidation rule;
   `provenance_store.py` is the atomic, owner-only store. `decline_reason` and

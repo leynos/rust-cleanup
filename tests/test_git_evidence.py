@@ -303,7 +303,12 @@ def test_a_failing_git_query_is_answered_conservatively(
     candidate = _candidate_with_output(repository)
     real = git_evidence._invoke
 
-    def scripted(arguments: list[str], *, directory: Path) -> object:
+    def scripted(
+        arguments: list[str],
+        *,
+        directory: Path,
+        unanswered: git_evidence.Unanswered = None,
+    ) -> object:
         """Fail the selected sub-query and delegate the rest.
 
         Returns
@@ -316,7 +321,7 @@ def test_a_failing_git_query_is_answered_conservatively(
             return subprocess.CompletedProcess(
                 args=["git"], returncode=128, stdout=b"", stderr=b"fatal"
             )
-        return real(arguments, directory=directory)
+        return real(arguments, directory=directory, unanswered=unanswered)
 
     monkeypatch.setattr(git_evidence, "_invoke", scripted)
 

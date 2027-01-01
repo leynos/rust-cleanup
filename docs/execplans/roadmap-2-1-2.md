@@ -469,8 +469,8 @@ Proposed, for approval.
   notice sink that 2.2.2 reuses, with the typed read result, the policy back in
   `fallback.py`, and bounded events. This replaces the earlier ruling that the
   report stays with 2.2.2. The desk accepted `EP-M2`'s and `EP-M3`'s overruns
-  of their limits. `EP-M2`: 488 production lines (130), 525 test lines (330),
-  62 documentation lines (30), 14 configuration lines (10), and 28 files
+  of their limits. `EP-M2`: 550 production lines (130), 620 test lines (330),
+  65 documentation lines (30), 14 configuration lines (10), and 31 files
   counting this plan (11). `EP-M3`, counted on the branch as it stood before
   this change: 985 production lines (700), 1,260 test lines (1,200), 64
   documentation lines (90), and 25 files (17). Date/Author: implementer.

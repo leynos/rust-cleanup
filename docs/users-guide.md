@@ -472,11 +472,12 @@ outcome `failed`, and warns with the unit's digest and the step that failed
 The fallback survey reads fingerprint records without renewing their access
 times, and asks Git about a candidate. At the end of a sweep, one event for
 each kind of failure says how often it happened: `evidence_read` with the
-outcome `refused` (the kernel would not leave the access time alone, so the
-record was read plainly) or `failed` (the record stayed unread), and
-`git_query` with the outcome `failed`. Each carries `count` and `error`, the
-lower-case `errno` or exception name, and no path. A sweep with nothing to
-report emits none.
+outcome `refused` (the kernel would not leave the access time alone, so a plain
+open was tried) or `failed` (the record stayed unread; after a refusal both are
+counted), and `git_query` with the outcome `failed` (Git could not be run,
+timed out, or failed a question about a repository it had found). Each carries
+`count` and `error`, the lower-case `errno` or exception name, and no path. A
+sweep with nothing to report emits none.
 
 A missing lock does not prove that output is idle. These checks reduce races;
 they cannot prevent a build starting or a directory changing after the last
