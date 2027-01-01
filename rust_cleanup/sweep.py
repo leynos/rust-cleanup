@@ -1,9 +1,8 @@
 """Compose and sequence one pressure-aware cleanup sweep.
 
-Candidates are discovered once, then decided per backing filesystem before
-reclamation. Pressure policy, planning queries and ordered deletion remain in
-``pressure``, ``planning`` and ``reclamation``. This library entry point wires
-missing adapters and returns ``CleanupOutcome`` for callers to render.
+Candidates are discovered once, then decided per backing filesystem. Pressure
+policy, planning and ordered deletion stay in ``pressure``, ``planning`` and
+``reclamation``; this entry point wires missing adapters for ``CleanupOutcome``.
 """
 
 import functools
@@ -88,7 +87,6 @@ def cleanup_scan_roots(
     ----------
     roots : collections.abc.Sequence[pathlib.Path]
         Scan roots, including stable aliases resolved once here.
-
     run : CleanupRun | None, default=None
         Sweep options and injected adapters. ``None`` uses a default run.
 
@@ -107,18 +105,23 @@ def cleanup_selected_roots(
 ) -> CleanupOutcome:
     """Sweep the names selection fixed, checking that each still leads to itself.
 
-    Each name is looked at before and after its walk, once every root has been
-    walked, and again under the lease. A redirect that a check sees fails the
-    sweep or keeps the target. One made and undone between two checks is not
-    detected.
+    Names are looked at before and after each walk, after all of them, and under
+    the lease. A redirect that a check sees fails the sweep or keeps the target;
+    one made and undone between two checks is not detected.
+
+    Parameters
+    ----------
+    roots : collections.abc.Sequence[pathlib.Path]
+        Canonical names fixed at selection; none is resolved again.
+    run : CleanupRun
+        Sweep options and injected adapters.
 
     Returns
     -------
     CleanupOutcome
         One aggregate result. For example, a redirected root fails discovery.
     """
-    sweep = _CleanupSweep(roots, run)
-    return sweep.execute()
+    return _CleanupSweep(roots, run).execute()
 
 
 class _CleanupSweep:
@@ -164,10 +167,7 @@ class _CleanupSweep:
         self._adopt_state_siblings(run)
 
     def _adopt_state_siblings(self, run: CleanupRun) -> None:
-        """Adopt the ports that live beside the persisted mode state.
-
-        The provenance store and receipt sink follow an injected state store.
-        """
+        """Adopt the ports that follow an injected state store."""
         state_directory = self.store.path.parent
         self.notices = ReadNotices()
         self.provenance = run.provenance or ProvenanceStore(
@@ -239,9 +239,8 @@ class _CleanupSweep:
     def execute(self) -> CleanupOutcome:
         """Discover all candidates and process each backing filesystem.
 
-        An incomplete scan prevents reclamation and mode saving. Mount
-        omission receipts can already have been recorded. They describe
-        excluded paths and grant no authority to reclaim them.
+        An incomplete scan prevents reclamation and mode saving. Mount omission
+        receipts may exist by then; they grant no authority to reclaim a path.
 
         Returns
         -------

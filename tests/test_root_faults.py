@@ -81,11 +81,15 @@ def _changed_mid_walk(
         (_loop, RootFault.REDIRECTED),
         (_link_parent, RootFault.PARENT_LINKED),
         (_remove, RootFault.MISSING),
-        (_refuse, RootFault.WALK_FAILED),
+        pytest.param(
+            (_refuse, RootFault.WALK_FAILED),
+            marks=pytest.mark.skipif(
+                os.geteuid() == 0, reason="root may list any directory"
+            ),
+        ),
     ],
     ids=["redirected", "loop", "parent-linked", "missing", "walk-failed"],
 )
-@pytest.mark.skipif(os.geteuid() == 0, reason="root may list any directory")
 def test_a_failed_root_is_named_with_its_reason(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

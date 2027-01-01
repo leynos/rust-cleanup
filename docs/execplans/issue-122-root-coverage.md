@@ -1,7 +1,8 @@
 # Show how much of the five-root fallback was scanned (#122)
 
-Status: Reopened for M2 after private controls demonstrated root redirection.
-Earlier installed acceptance applies only to M1.
+Status: M1 to M6 are implemented. Hosted checks and review on the published
+head are outstanding. The plan was reopened for M2 after private controls
+demonstrated root redirection, and M2 is closed.
 
 Branch: `issue-122-root-coverage`. No numbered roadmap task. This independent
 prerequisite for scheduled acceptance complements roadmap 5.1.2.
