@@ -474,6 +474,12 @@ Proposed, for approval.
   counting this plan (11). `EP-M3`, counted on the branch as it stood before
   this change: 985 production lines (700), 1,260 test lines (1,200), 64
   documentation lines (90), and 25 files (17). Date/Author: implementer.
+- (2027-01-01) The desk granted `EP-M2`'s size as counted above: 550 production
+  lines, 620 test lines, 65 documentation lines, 14 configuration lines, and 31
+  files. Reasons: the review's four rows, the splits that the 400-line limit
+  forced, and the docstrings that `AGENTS.md` requires. The layer is not to
+  grow further: a suggestion that is not a defect goes to a later milestone or
+  to 2.2.2 as a line here. Date/Author: desk; recorded by the implementer.
 
 ## Surprises & discoveries
 
