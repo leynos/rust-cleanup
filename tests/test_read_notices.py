@@ -354,3 +354,12 @@ def test_each_kind_of_notice_is_one_event_counting_every_one(
     assert events == expected, "one event for each kind, with its count"
     assert sum(typ.cast("int", e["count"]) for e in events) == len(drawn), "a total"
     assert not any("target-" in str(v) for e in events for v in e.values()), "a path"
+
+
+def test_a_refused_target_is_kept_by_name() -> None:
+    """The events hold no path; the preview takes the targets from here."""
+    notices = ReadNotices()
+    notices.for_target(Path("refused")).atime_refused()
+    notices.for_target(Path("unread")).open_failed(errno.EACCES)
+
+    assert notices.refused_targets == {Path("refused")}, "the targets kept"

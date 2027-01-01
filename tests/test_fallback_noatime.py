@@ -7,7 +7,6 @@ runner a mount that shows nothing is a failure, not a skip.
 """
 
 import errno
-import functools
 import os
 import time
 import typing as typ
@@ -23,12 +22,11 @@ from fallback_support import partial_target
 from git_repo_support import init_repository
 from hypothesis import example, given
 from hypothesis import strategies as st
-from notice_support import KeptEvents
+from notice_support import KeptEvents, inject_opener
 from sweep_support import inert_sweep
 
-from rust_cleanup import bounded_reads, cargo_artefacts, cli, fallback, fallback_survey
+from rust_cleanup import bounded_reads, cli, fallback
 from rust_cleanup.provenance_store import ProvenanceStore
-from rust_cleanup.read_notices import ReadNotices
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -168,45 +166,62 @@ def _opener_refusing(code: int, asked: list[bool]) -> cabc.Callable[..., int]:
 
 
 def _refuse(monkeypatch: pytest.MonkeyPatch, code: int, asked: list[bool]) -> None:
-    """Give the fingerprint reader a kernel that refuses the flag with ``code``."""
-    reader = functools.partial(
-        bounded_reads.read_record, opener=_opener_refusing(code, asked)
-    )
-    monkeypatch.setattr(cargo_artefacts, "read_record", reader)
+    """Give the record opener a kernel that refuses the flag with ``code``."""
+    inject_opener(monkeypatch, _opener_refusing(code, asked))
 
 
-def _checked(candidate: Path) -> tuple[str | None, set[Path]]:
-    """Ask the sweep's checker, and read which targets its sink kept.
+def _swept(
+    repository: Path, tmp_path: Path
+) -> tuple[list[Path], list[tuple[object, ...]]]:
+    """Run one sweep, and read what it deleted and what it said of its reads.
 
     Returns
     -------
-    tuple[str | None, set[Path]]
-        The decline token and the targets read in a way that renews them.
+    tuple[list[pathlib.Path], list[tuple[object, ...]]]
+        The targets deleted, and each ``evidence_read`` event's outcome, error,
+        and count.
     """
-    notices = ReadNotices()
-    check = fallback_survey.checker_for(None, notices=notices)
-    return check(candidate), notices.refused_targets
+    events = KeptEvents()
+    outcome = inert_sweep(repository, tmp_path, events=events)
+    deleted = [path for found in outcome.filesystems for path in found.deleted_paths]
+    return deleted, events.evidence_reads()
 
 
 @requires_git
 def test_a_read_without_renewal_notes_nothing(tmp_path: Path) -> None:
     """Where the flag is accepted there is nothing to report."""
-    _repository, candidate = _admitted(tmp_path)
+    repository, candidate = _admitted(tmp_path)
 
-    assert _checked(candidate) == (None, set()), "admitted and noted nothing"
+    assert _swept(repository, tmp_path) == ([candidate.resolve()], []), (
+        "admitted and reported nothing"
+    )
 
 
 @requires_git
 def test_a_refused_flag_is_read_normally_and_noted(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """``EPERM`` leaves the decision as it was, and names the target."""
-    _repository, candidate = _admitted(tmp_path)
+    """``EPERM`` gives a plain open, and the command admits the target."""
+    repository, candidate = _admitted(tmp_path)
     asked: list[bool] = []
     _refuse(monkeypatch, errno.EPERM, asked)
 
-    assert _checked(candidate) == (None, {candidate}), "admitted and noted"
-    assert True in asked, "no record was asked for without renewal"
+    status = cli.main(
+        [str(repository), "--dry-run", "--verbose"],
+        usage_getter=lambda _path: 1.0,
+        active_build_detector=InactiveBuilds(),
+    )
+    written = capsys.readouterr()
+    printed = written.out
+
+    assert status == 0, "dry run"
+    assert str(candidate.resolve()) in printed, printed
+    assert "Not a target" not in printed, "the fallback did not admit it"
+    event = '"operation": "evidence_read", "outcome": "refused"'
+    assert event in written.err, written.err
+    assert {True, False} <= set(asked), "no plain open followed the refusal"
 
 
 @requires_git
@@ -214,13 +229,14 @@ def test_another_error_is_not_retried(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Only ``EPERM`` means the flag was refused; the rest is no evidence."""
-    _repository, candidate = _admitted(tmp_path)
+    repository, candidate = _admitted(tmp_path)
     asked: list[bool] = []
     _refuse(monkeypatch, errno.EACCES, asked)
 
-    assert _checked(candidate) == (fallback.OMIT_FALLBACK_FAMILIES, set()), (
-        "the record was read some other way"
-    )
+    chosen, reads = _swept(repository, tmp_path)
+
+    assert (chosen, candidate.exists()) == ([], True), "admitted on no evidence"
+    assert [read[:2] for read in reads] == [("failed", "eacces")], "the events"
     assert asked, "nothing was refused"
     assert False not in asked, "the read was retried without the flag"
 
@@ -230,12 +246,15 @@ def test_another_error_leaves_the_other_evidence_to_admit(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """An unread record does not decline a target that has enough without it."""
-    _repository, candidate = _admitted(tmp_path)
+    repository, candidate = _admitted(tmp_path)
     write_incremental_session(candidate / "debug")
     asked: list[bool] = []
     _refuse(monkeypatch, errno.EACCES, asked)
 
-    assert _checked(candidate) == (None, set()), "not admitted on the rest"
+    chosen, reads = _swept(repository, tmp_path)
+
+    assert chosen == [candidate.resolve()], "not admitted on the rest"
+    assert [read[:2] for read in reads] == [("failed", "eacces")], "the events"
     assert asked, "nothing was refused"
 
 

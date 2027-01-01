@@ -3,9 +3,32 @@
 import os
 import typing as typ
 
+from rust_cleanup import bounded_reads
+
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
+
+    import pytest
+
+
+def inject_opener(
+    monkeypatch: pytest.MonkeyPatch, opener: cabc.Callable[[Path, int], int]
+) -> None:
+    """Have every record be opened with ``opener``, below the reader's rules."""
+    opening = bounded_reads.open_without_renewal
+
+    def opened(path: Path, _opener: object) -> tuple[int | OSError, bool]:
+        """Open by the real rule, through the scripted system call.
+
+        Returns
+        -------
+        tuple[int | OSError, bool]
+            As :func:`~rust_cleanup.bounded_reads.open_without_renewal` gives.
+        """
+        return opening(path, opener)
+
+    monkeypatch.setattr(bounded_reads, "open_without_renewal", opened)
 
 
 def scripted_opener(
