@@ -134,3 +134,11 @@ admits:
 
 The sweep records which targets the base classifier accepted at discovery. A
 path the record does not name is treated as fallback-admitted.
+
+## Addendum: 2027-01-01
+
+Cargo's per-unit build layout keeps each unit's fingerprint and output under
+`build/<package>/<hash>`, so the fallback reads both layouts (issue #158). The
+families, the minimum of two, and the vetoes are unchanged. Once a `build`
+holds a unit, anything in it that neither layout writes declines the candidate
+as `fallback-unrecognized-unit`.

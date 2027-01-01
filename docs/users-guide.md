@@ -223,8 +223,11 @@ records and rustc output sit under `build/<package>/<hash>/`, in the unit's
 Such a `build` directory must hold only package directories, each holding only
 unit directories, and each unit only `fingerprint`, `out` and `run`. Anything
 else declines the whole candidate. Directories the earlier layout left there,
-named `<package>-<hash>`, are accepted beside them. What `out` and `run` hold
-is not checked for layout, and nothing below a unit's or an earlier-layout
+named `<package>-<hash>`, are accepted beside them when each is empty or holds
+only what that layout writes: a build script's `out` directory, `output`,
+`root-output`, `stderr` and `invoked.timestamp`, or its compiled
+`build-script-`, `build_script_` or `metabuild` files. What `out` and `run`
+hold is not checked for layout, and nothing below a unit's or an earlier-layout
 directory's contents is read as per-unit output. Unit evidence is read only from
 `fingerprint` and `out`, and by content; `run` supplies none. The vetoes above
 still apply inside all three, so a `Cargo.toml` under `out` declines the

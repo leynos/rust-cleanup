@@ -11,7 +11,8 @@ this way: a ``build`` found there is whatever a build script made.
 
 ``build`` is judged only once it holds at least one ``<package>/<hash>``
 directory, so a tree in the earlier layout, whose ``build`` entries are named
-``<package>-<hash>``, is read as before. The contents of a unit's ``out`` and
+``<package>-<hash>``, is read as before. Beside a unit, such an entry may hold
+only what that layout puts there. The contents of a unit's ``out`` and
 ``run`` are whatever rustc and a build script wrote, and are not judged.
 """
 
@@ -39,6 +40,17 @@ UNIT_ENTRIES = frozenset({"fingerprint", "out", "run"})
 _UNIT = re.compile(r"[0-9a-f]{16}")
 # ``build/<package>-<hash>`` is the earlier layout's directory.
 _EARLIER = re.compile(r".+-[0-9a-f]{16}")
+# What Cargo puts in one, by its sources. A build script's run leaves ``out``
+# (compilation_files.rs, ``build_script_out_dir``), three records
+# (custom_build.rs, ``BuildScriptRunFiles``) and a timestamp (custom_build.rs,
+# ``set_invocation_time``).
+_RUN_DIRECTORY = "out"
+_RUN_FILES = frozenset({"output", "root-output", "stderr", "invoked.timestamp"})
+# Its compilation leaves files named from the target (compilation_files.rs,
+# ``build_script_dir``): ``build-script-<stem>``, where the stem is the script
+# file's, or ``metabuild-<package>`` (workspace/parser/targets.rs), and the same
+# with underscores for rustc's files. macOS debug symbols are a directory.
+_SCRIPT = re.compile(r"(?:build-script-|build_script_|metabuild[-_]).+")
 # At or below one build's own files, in either layout.
 _CONTENTS = re.compile(
     r"(?:\A|/)build/(?:[^/]+-[0-9a-f]{16}|[^/]+/[0-9a-f]{16})(?:/|\Z)"
@@ -95,17 +107,34 @@ class _Listing:
         return [entry for entry in found if not is_holding(directory / entry.name)]
 
 
+def _is_earlier_entry(entry: Entry) -> bool:
+    """Return whether the earlier layout puts ``entry`` in its directories.
+
+    Returns
+    -------
+    bool
+        ``True`` for a build script's run files and compiled files.
+    """
+    if entry.name == _RUN_DIRECTORY:
+        return entry.is_dir
+    if _SCRIPT.fullmatch(entry.name):
+        return not entry.is_dir or entry.name.endswith(".dSYM")
+    return not entry.is_dir and entry.name in _RUN_FILES
+
+
 def _units(build: Path, listing: _Listing) -> tuple[list[Path], bool]:
     """Find the unit directories of a ``build``, and any entry out of place.
 
     A directory holding a ``<hash>`` directory is a package's, whatever it is
-    called: a package name may itself end like an earlier-layout directory.
+    called: a package name may itself end like an earlier-layout directory. One
+    that holds none and is named like an earlier-layout directory may hold only
+    what that layout puts there.
 
     Returns
     -------
     tuple[list[pathlib.Path], bool]
-        The unit directories, and whether anything else sits where the per-unit
-        layout puts only package and unit directories.
+        The unit directories, and whether anything sits where neither layout
+        would put it.
     """
     units: list[Path] = []
     stray = False
@@ -122,6 +151,8 @@ def _units(build: Path, listing: _Listing) -> tuple[list[Path], bool]:
         if found or not _EARLIER.fullmatch(package.name):
             stray = stray or len(found) != len(children)
             units.extend(found)
+        else:
+            stray = stray or not all(map(_is_earlier_entry, children))
     return units, stray
 
 
