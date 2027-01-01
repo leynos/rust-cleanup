@@ -7,6 +7,7 @@ level artefacts gone.
 """
 
 import json
+import os
 import tempfile
 import typing as typ
 from pathlib import Path
@@ -20,7 +21,7 @@ from cargo_fixture_support import (
 )
 from ext4_support import requires_git
 from fallback_support import accepted, build_candidate, omission_reason
-from git_repo_support import init_repository
+from git_repo_support import init_repository, track
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
@@ -191,6 +192,79 @@ def test_unit_positions_are_read_for_their_content(
     found = omission_reason(repository, candidate)
 
     assert found == reason, "unvalidated content must not be evidence"
+
+
+_MISSING_KEYS = {"rustc": 1, "deps": []}
+
+
+@requires_git
+@pytest.mark.parametrize(
+    ("content", "reason"),
+    [
+        (json.dumps(FINGERPRINT_DOCUMENT), None),
+        (json.dumps(FINGERPRINT_DOCUMENT)[:-9], "fallback-insufficient-evidence"),
+        (json.dumps(_MISSING_KEYS), "fallback-insufficient-evidence"),
+        ("", "fallback-insufficient-evidence"),
+    ],
+    ids=["valid", "truncated", "missing-keys", "empty"],
+)
+def test_a_unit_fingerprint_counts_by_its_content(
+    tmp_path: Path, content: str, reason: str | None
+) -> None:
+    """Beside one other family, only a real record makes the second."""
+    repository = init_repository(tmp_path / "repo")
+    candidate = repository / "target"
+    unit = _unit(candidate / "debug")
+    _rmeta(unit)
+    (unit / "fingerprint").mkdir()
+    record = unit / "fingerprint" / "lib-demo.json"
+    record.write_text(content, encoding="utf-8")
+
+    assert omission_reason(repository, candidate) == reason, "judged by presence"
+
+
+def _link(repository: Path, unit: Path) -> None:
+    """Link out of the tree from a unit's output."""
+    (unit / "out" / "escape").symlink_to(repository.parent, target_is_directory=True)
+
+
+def _track(repository: Path, unit: Path) -> None:
+    """Commit one file of a unit's output."""
+    track(repository, str((unit / "out" / "libdemo.rmeta").relative_to(repository)))
+
+
+def _seal(_repository: Path, unit: Path) -> None:
+    """Make a unit's output unreadable."""
+    (unit / "out").chmod(0)
+
+
+@requires_git
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        (_link, "fallback-symlink"),
+        (_track, "fallback-tracked-descendant"),
+        pytest.param(
+            _seal,
+            "fallback-unreadable",
+            marks=pytest.mark.skipif(os.geteuid() == 0, reason="root reads all"),
+        ),
+    ],
+    ids=["symlink", "tracked", "unreadable"],
+)
+def test_the_shared_refusals_hold_inside_a_unit(
+    tmp_path: Path, change: cabc.Callable[[Path, Path], None], reason: str
+) -> None:
+    """What declines an earlier-layout tree declines a per-unit one."""
+    repository = init_repository(tmp_path / "repo")
+    candidate, unit = _partial(repository)
+    change(repository, unit)
+    try:
+        found = omission_reason(repository, candidate)
+    finally:
+        (unit / "out").chmod(0o700)
+
+    assert found == reason, "the refusal does not reach a unit's output"
 
 
 @requires_git
