@@ -677,3 +677,14 @@ vanished-directory handling, so the witness was run again the same day at
 four declarations removed 4, 5, 2 and 0 targets in runs `run_4132b3`,
 `run_5bd95c`, `run_857517` and `run_517111`. All four timers fired their
 services, and every unit reported `LoadState` `not-found` afterwards.
+
+### Repeated on the final base
+
+The branch was replayed onto the finished changes for #158 and #159, and gained
+the two vanished-directory scenarios. The witness was run again the same day at
+`7811ac8422862f61ae61c1393041e6413e0cccaf`, runtime Git tree
+`b7a927865ce6d7071a9ceef5d1b8be50f0a16861`, wheel SHA-256
+`c7909dea80a92c39c649705386cea62936ed17359c4c7db0f9f36620f06ebf5f`. The same
+four declarations removed 4, 5, 2 and 0 targets in runs `run_eb79e6`,
+`run_ee1796`, `run_9d8e5c` and `run_ca156d`. No walk failed, and every unit
+reported `LoadState` `not-found` afterwards.
