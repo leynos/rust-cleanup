@@ -255,3 +255,10 @@ comparison still describes these sources.
 The slice was then replayed onto #114 at 86f78d31, which sits on newer main.
 One conflict, in the repository layout, kept both additions. No source that the
 receipt digests changed in that replay.
+
+The slice was replayed once more, onto the squash of #114. Six of the receipt's
+seven source digests still match this branch. `tests/test_config_properties.py`
+does not, because main added day-unit and artefact-setting properties to it.
+This slice's change there is unchanged, and the body of `_assemble`, the
+function it compares in that file, is the one the comparison ran against apart
+from the line building its expected values, which now has a wider annotation.
