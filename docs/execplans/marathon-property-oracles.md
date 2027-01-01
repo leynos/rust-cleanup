@@ -20,7 +20,9 @@ successor must reconcile the generated inventory separately.
 - [x] Commit this planning checkpoint after documentation gates (`b0302a9b`).
 - [x] Challenge the bounded refactor and preserve independent oracle semantics.
 - [x] M1. Refactor and qualify all five affected test modules.
-- [ ] Reconcile the exact PR head, assessments, CI and formal review.
+- [x] Reconcile the exact PR head, assessments, CI and formal review state
+  (1 January 2027; see the final reconciliation).
+- [ ] Obtain formal approval of the final head.
 
 ## Evidence and bounded ownership
 
@@ -262,3 +264,26 @@ does not, because main added day-unit and artefact-setting properties to it.
 This slice's change there is unchanged, and the body of `_assemble`, the
 function it compares in that file, is the one the comparison ran against apart
 from the line building its expected values, which now has a wider annotation.
+
+The published comparison was then run again for that file alone, unchanged,
+against the same reference. The receipt records it under `later_runs`, apart
+from the earlier counts: 103 `_assemble` comparisons agreed, 45 of them on
+inputs with a day-unit duration, and a planted shadowing fault failed the
+comparison. It does not compare the artefact layers, which this slice did not
+refactor.
+
+## Final reconciliation, 1 January 2027
+
+At ad207248, on main at 45644c5e:
+
+- the local format, lint, type, audit, Markdown and diagram gates passed, and
+  the suite passed with 2,615 tests and 515 skips, with a 180-second limit on
+  each test because the host was heavily loaded;
+- the `lint-test` and `act-validation` checks passed;
+- assessment 8282304764 found no confirmed implementation defect, and asked for
+  the receipt to be rerun or limited and for this reconciliation;
+- the formal approval given at 4b0951a6 was dismissed by the later push, so
+  this head has none.
+
+These results belong to ad207248. The commit that records them changes only the
+receipt and this plan.

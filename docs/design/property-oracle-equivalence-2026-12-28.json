@@ -115,6 +115,48 @@
   "exitstatus": 0,
   "focused_tests_passed": 22,
   "harness_sha256": "1a26ecf5b1481ecb7d18704d82f0f2e6d92958755cc22110730362628d50fe15",
+  "later_runs": [
+    {
+      "base": "45644c5e73a1f29088fe4f59523c99bac0e0f692",
+      "branches": {
+        "config:cli": 168,
+        "config:cli-over-toml": 165,
+        "config:default": 216,
+        "config:toml": 172
+      },
+      "comparisons": {
+        "_assemble": 103
+      },
+      "current_revision": "ad207248b4a8a30e7ff1033e48c48e31e86d333f",
+      "date": "2027-01-01",
+      "day_counter": "A separate pytest plugin counted compared inputs whose value or shadowed value ends in d; the harness was unchanged.",
+      "exitstatus": 0,
+      "focused_tests_passed": 2,
+      "harness_sha256": "1a26ecf5b1481ecb7d18704d82f0f2e6d92958755cc22110730362628d50fe15",
+      "inputs_with_day_unit": 45,
+      "limits": [
+        "The artefact settings are composed by _enabled_layer, _age_layer and _combine, which this refactor did not change and this run did not compare.",
+        "The type-substitution controls were not rerun; the harness that holds the normalizer is unchanged.",
+        "The harness also made a few directed calls into history_rules; they are not counted here and qualify nothing further."
+      ],
+      "log_sha256": "33c95cc962d7d33a83648235168c77f114a25a4c0158b979a45443cf92d71ce3",
+      "negative_control": {
+        "change": "_file_tables writes the effective value in place of the shadowed one",
+        "log_sha256": "4c816a6b15021c203090d74e65f0cb3682dffbcb39273ca24f4152d2774be80d",
+        "result": "the _assemble comparison failed"
+      },
+      "python": "3.14.10",
+      "reference": "e66fd3910074bc60c924b91fbb99b1c890362c27",
+      "reference_sha256": {
+        "test_config_properties.py": "7a5e22278f3d9eb6558ed8f12bbc004a8070eeef512c77cd5d274dcd2a7255e0"
+      },
+      "report_sha256": "21f5907c8811f108a627b937caa416b2a85fbe1b983869bfdc36bcd38b615047",
+      "scope": "tests/test_config_properties.py only, comparing _assemble. The top-level counts and digests belong to the earlier run.",
+      "source_sha256": {
+        "tests/test_config_properties.py": "f38dbb14a88e5ae3586c628ce8811784fd6429404d1599445cfc19a39c8cbdcd"
+      }
+    }
+  ],
   "limits": [
     "Bounded comparison over the five existing suites and directed model records; no universal proof.",
     "Initial baseline ran on Python 3.15; final comparison and repository gates use Python 3.14.",
