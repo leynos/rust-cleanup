@@ -147,21 +147,23 @@ def test_scope_query_failure_closes_the_received_right(
             os.fstat(right)
 
 
+@pytest.mark.parametrize("failing", [0, 1], ids=["first-close", "second-close"])
 def test_close_failure_does_not_strand_the_remaining_right(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, failing: int
 ) -> None:
-    """Even a fault on the first close must leave no other rights behind."""
+    """A failed close, first or later, leaves no other right behind it."""
     with socket.socket() as control:
-        first = os.dup(control.fileno())
-        # Cleanup runs in reverse order. A negative descriptor cannot be reused.
-        second = -1
+        held = os.dup(control.fileno())
+        # Rights close in list order. A negative descriptor cannot be reused.
+        rights = [held]
+        rights.insert(failing, -1)
         monkeypatch.setattr(
-            custody_arm, "_receive_arm", lambda _: (b"arm", [first, second], 0)
+            custody_arm, "_receive_arm", lambda _: (b"arm", list(rights), 0)
         )
         with pytest.raises(OSError, match="Bad file descriptor"):
             custody_arm.receive_scope_or_close_rights(control)
         with pytest.raises(OSError, match="Bad file descriptor"):
-            os.fstat(first)
+            os.fstat(held)
 
 
 def test_real_receiver_closes_the_rejected_copy(tmp_path: Path) -> None:
