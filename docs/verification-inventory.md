@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 93 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 95 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -111,6 +111,8 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `lease_handoff_properties`: `partial_acquisition_unwinds_every_prior_lease_in_reverse_order`          | A busy unit returns its status and no leases, after releasing the prefix in reverse order                      | Unknown status; runs where every unit is acquired; a screen supplied; over eight units; real locks                        |
 | `lease_handoff_properties`: `strict_handoff_keeps_one_inheritable_descriptor_per_identity`            | One inheritable descriptor per locked file, unchanged when the leases are listed twice                         | Separate opens of one file; aliases split across leases; inheritable input; failing flag calls; legacy preparation        |
 | `fallback_per_unit`: `contents_of_out_never_change_an_earlier_tree_verdict`                           | With no unit at a profile's `build`, what `out` holds does not change the verdict                              | Over six segments; links, manifests and unit directories elsewhere                                                        |
+| `fallback_per_unit_properties`: `an_earlier_directory_fits_exactly_when_each_entry_does`              | Beside a unit, an earlier-layout directory is accepted exactly when Cargo would write its every entry          | Over six entries; names outside the lists; symbolic links, sockets; more than one such directory                          |
+| `fallback_per_unit_properties`: `one_foreign_file_declines_a_tree_unless_a_build_wrote_it`            | One file under `build` declines the tree unless it lies below an `out` or `run`                                | Over four folders deep; several files; manifests and links; a nested Cargo target                                         |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a
