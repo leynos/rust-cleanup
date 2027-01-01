@@ -4,6 +4,7 @@ Each test injects one fault into the checks behind the vanished count: the
 root's identity, the second look at a path, and the inspection of a link.
 """
 
+import os
 import shutil
 import typing as typ
 from pathlib import Path
@@ -57,6 +58,32 @@ def _fail(
         return real(self, *args, **kwargs)
 
     monkeypatch.setattr(Path, method, failing)
+
+
+def _refuse_listing(
+    monkeypatch: pytest.MonkeyPatch, path: Path, error: OSError
+) -> None:
+    """Make listing ``path`` raise ``error``, whoever runs the test."""
+    real = os.scandir
+
+    def refusing(asked: str) -> object:
+        """Raise for ``path`` and list anything else.
+
+        Returns
+        -------
+        object
+            The real listing.
+
+        Raises
+        ------
+        OSError
+            The injected error.
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by type.
+        if Path(asked) == path:
+            raise type(error)(error.errno, error.strerror, str(path))
+        return real(asked)
+
+    monkeypatch.setattr(os, "scandir", refusing)
 
 
 def _once_listed(
@@ -176,14 +203,11 @@ def test_a_closing_root_failure_counts_beside_one_below_it(
     def refusing() -> None:
         """Refuse both the child's listing and the root's closing check."""
         _fail(monkeypatch, ("stat", root), error)
-        brief.chmod(0)
+        _refuse_listing(monkeypatch, brief, error)
 
     _once_listed(monkeypatch, brief, refusing)
 
-    try:
-        scan = scan_target_dirs(root)
-    finally:
-        brief.chmod(0o755)
+    scan = scan_target_dirs(root)
 
     assert scan.causes == {"denied": 2}, "each failed inspection must count"
 

@@ -170,9 +170,9 @@ root is still the directory the walk began in. Losing or replacing a scan root
 during the walk still makes the scan incomplete, as does a root that cannot be
 checked at the start or the end. A directory that has just been accepted is
 looked at once more, and is dropped if that look fails for any reason. A
-directory that loses a path while it is being inspected, but is still there,
-is listed and inspected once more; losing one again makes the scan incomplete.
-A root that is moved away and put back between two of these checks, without the
+directory that loses a path while it is being inspected, but is still there, is
+listed and inspected once more; losing one again makes the scan incomplete. A
+root that is moved away and put back between two of these checks, without the
 walk meeting an error, is not detected.
 
 The checks are separate moments, and no order of them closes every interval. A
@@ -184,6 +184,9 @@ deleted, and the next sweep sees it.
 The `discovery` event's `vanished` field counts the removed paths. Its
 `failed_denied`, `failed_missing`, `failed_stale`, `failed_io`, and
 `failed_other` fields say what made a scan incomplete, without naming any path.
+The
+[migration note](v0-1-0-migration-guide.md#directories-removed-during-a-scan)
+says what changes on an upgrade.
 
 ### Mounted directories
 
