@@ -479,7 +479,11 @@ Proposed, for approval.
   files. Reasons: the review's four rows, the splits that the 400-line limit
   forced, and the docstrings that `AGENTS.md` requires. The layer is not to
   grow further: a suggestion that is not a defect goes to a later milestone or
-  to 2.2.2 as a line here. Date/Author: desk; recorded by the implementer.
+  to 2.2.2 as a line here. The desk then asked for a test of the check before
+  deletion, within the grant, which takes the test lines to 683. It shows that
+  a target whose record goes unread there is kept only where no provenance
+  record stands in for the fingerprint family, as discovery's rule has it.
+  Date/Author: desk; recorded by the implementer.
 
 ## Surprises & discoveries
 

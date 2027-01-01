@@ -25,6 +25,7 @@ from hypothesis import strategies as st
 from sweep_support import inert_sweep
 
 from rust_cleanup import bounded_reads, cargo_artefacts, cli, fallback, fallback_survey
+from rust_cleanup.provenance_store import ProvenanceStore
 from rust_cleanup.read_notices import ReadNotices
 
 if typ.TYPE_CHECKING:
@@ -306,3 +307,65 @@ def test_a_refused_flag_leaves_the_sweep_as_it_was(
     assert outcome.filesystems[0].deleted_paths == [candidate.resolve()], (
         "the target was not handled as before"
     )
+
+
+class _NoRecords(ProvenanceStore):
+    """A store that answers no record, as where one could not be written."""
+
+    def read(self, directory: Path) -> None:
+        """Answer nothing."""
+
+
+class _Recheck(typ.NamedTuple):
+    """How the record fails before deletion, and what that should leave."""
+
+    code: int
+    recorded: bool
+    kept: bool
+
+
+@requires_git
+@pytest.mark.parametrize(
+    "case",
+    [
+        _Recheck(errno.EACCES, recorded=False, kept=True),
+        _Recheck(errno.EACCES, recorded=True, kept=False),
+        _Recheck(errno.EPERM, recorded=False, kept=False),
+    ],
+    ids=["failed-no-record-kept", "failed-record-stands-in", "refused-is-deleted"],
+)
+def test_the_check_before_deletion_reads_the_record_again(
+    case: _Recheck, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A target left short of evidence by an unread record is not deleted.
+
+    The sweep records the targets it admits, and a matched record stands in for
+    one family, so only a target without one is short.
+    """
+    repository, candidate = _admitted(tmp_path)
+    failed: list[bool] = []
+    store = ProvenanceStore if case.recorded else _NoRecords
+
+    def active(_path: Path) -> float:
+        """Start the failure once discovery is over, and report old activity.
+
+        Returns
+        -------
+        float
+            A time long before the sweep's.
+        """
+        _refuse(monkeypatch, case.code, failed)
+        return 1.0
+
+    outcome = inert_sweep(
+        repository,
+        tmp_path,
+        activity_getter=active,
+        provenance=store(tmp_path / "records"),
+    )
+
+    assert outcome.scanned == 1, "discovery did not admit the target"
+    assert failed, "no record was read again"
+    assert candidate.exists() is case.kept, "the check before deletion decided wrongly"
+    deleted = [] if case.kept else [candidate.resolve()]
+    assert outcome.filesystems[0].deleted_paths == deleted, "the sweep's report"

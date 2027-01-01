@@ -252,7 +252,8 @@ def survey(
         _walk(path, device, accumulator)
     matched = not accumulator.vetoed and _record_matched(path, records)
     evidence_units = len(accumulator.families) + int(matched)
-    query = ownership or functools.partial(git_ownership, unanswered=notices.git_failed)
+    reporting = functools.partial(git_ownership, unanswered=notices.git_failed)
+    query = reporting if ownership is None else ownership
 
     def ask() -> str | QueryFailed:
         """Ask Git, and note a failure to.
