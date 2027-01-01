@@ -228,7 +228,9 @@ def test_a_query_that_fails_is_a_value_that_reads_as_absent(
     found = ask_git(typ.cast("Path", None), _raising(error))
 
     assert isinstance(found, QueryFailed), "the failure was not returned"
-    assert found.error.islower(), found.error
+    code = getattr(error, "errno", None)
+    named = errno.errorcode[code] if code else type(error).__name__
+    assert found.error == named.lower(), found.error
     view = fallback.git_view(lambda: found, vetoed=False, evidence_units=2)
     assert view == "absent", "a failure was read as an answer"
 
@@ -306,3 +308,32 @@ def test_a_question_git_refuses_is_reported_and_decides_as_before(
 
     expected = "absent" if asked == "check-ignore" else "owned"
     assert (view, errors) == (expected, ["exit_status"]), "view and report"
+
+
+@pytest.mark.parametrize("retry", [errno.ENOENT, errno.ENOTDIR, None])
+def test_a_refusal_is_kept_whatever_the_retry_finds(
+    retry: int | None, tmp_path: Path
+) -> None:
+    """The record can go, or stop being a file, between the two opens."""
+
+    def opener(_path: Path, flags: int) -> int:
+        """Refuse the flag, then fail as drawn or open a directory.
+
+        Returns
+        -------
+        int
+            A descriptor of the directory.
+
+        Raises
+        ------
+        OSError
+            For the flag, and for a drawn failure of the retry.
+        """
+        code = errno.EPERM if flags & os.O_NOATIME else retry
+        if code:
+            raise OSError(code, os.strerror(code))
+        return os.open(tmp_path, os.O_RDONLY)
+
+    found = bounded_reads.read_record(tmp_path / "record", 16, opener=opener)
+
+    assert found == bounded_reads.Evidence(b"", refused=True), found

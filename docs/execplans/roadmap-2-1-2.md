@@ -496,6 +496,11 @@ Proposed, for approval.
   of a sweep; test that an incomplete scan still publishes its notices; and
   test at `survey` that a vetoed or short candidate asks Git nothing.
   Date/Author: implementer.
+- (2027-01-01) Review found two ways to renew a record without a notice: a
+  record that goes between the refused open and the retry, and the structural
+  re-check, whose walk read records and discarded what it saw. The first now
+  keeps the refusal; the second reads names only, as its vetoes need no family.
+  Date/Author: implementer.
 
 ## Surprises & discoveries
 

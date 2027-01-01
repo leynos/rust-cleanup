@@ -822,9 +822,12 @@ tools.
   with crafted tables.
 - The fallback survey reads fingerprint records with
   `bounded_reads.read_record`, which returns `Evidence`, `Unreadable`, or
-  `None` for an absent file. `open_without_renewal` asks with `O_NOATIME` and
-  retries without it only on `EPERM`; either result says that the flag was
-  refused. `bounded_reads.read_prefix` and `opened_regular` open plainly.
+  `None` for an absent file. A refusal is never dropped: where the file goes,
+  or stops being regular, after the flag is refused, the result is an
+  `Evidence` with no bytes. The structural re-check reads names only, and no
+  record. `open_without_renewal` asks with `O_NOATIME` and retries without it
+  only on `EPERM`; either result says that the flag was refused.
+  `bounded_reads.read_prefix` and `opened_regular` open plainly.
   `tests/test_fallback_noatime.py` covers the reads, and fails rather than
   skips on a GitHub runner where access times do not move.
 - `rust_cleanup/read_notices.py` holds what those reads and the Git query could

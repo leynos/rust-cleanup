@@ -251,7 +251,9 @@ def read_record(
     Returns
     -------
     Evidence | Unreadable | None
-        The bytes, the failure, or ``None`` when there is no regular file.
+        The bytes, the failure, or ``None`` when there is no regular file. A
+        refusal is never dropped: if the file is gone, or is no longer regular,
+        once the flag has been refused, the result holds no bytes and says so.
 
     Examples
     --------
@@ -264,7 +266,7 @@ def read_record(
         return _unread(opened, refused=refused)
     try:
         if not stat.S_ISREG(os.fstat(opened).st_mode):
-            return None
+            return _absent(refused=refused)
         return Evidence(_read_at_most(opened, limit), refused)
     except OSError as error:
         return _unread(error, refused=refused)
@@ -272,16 +274,32 @@ def read_record(
         _close_quietly(opened)
 
 
-def _unread(error: OSError, *, refused: bool) -> Unreadable | None:
+def _absent(*, refused: bool) -> Evidence | None:
+    """Say that there is no record, without losing a refusal.
+
+    Returns
+    -------
+    Evidence | None
+        ``None``, or no bytes when the flag was refused.
+
+    Examples
+    --------
+    >>> _absent(refused=False) is None
+    True
+    """
+    return Evidence(b"", refused=True) if refused else None
+
+
+def _unread(error: OSError, *, refused: bool) -> Evidence | Unreadable | None:
     """Tell an absent entry from one that could not be read.
 
     Returns
     -------
-    Unreadable | None
-        ``None`` when there is no entry.
+    Evidence | Unreadable | None
+        As :func:`_absent` gives when there is no entry.
     """
     if error.errno in _ABSENT_CODES:
-        return None
+        return _absent(refused=refused)
     return Unreadable(error.errno or errno.EIO, refused)
 
 

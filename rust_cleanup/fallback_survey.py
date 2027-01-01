@@ -76,6 +76,8 @@ class _Survey:
     unreadable: bool = False
     families: set[str] = dataclasses.field(default_factory=set)
     entries: int = 0
+    # A walk for the vetoes alone reads names, and no record.
+    count_families: bool = True
     notices: TargetNotices = dataclasses.field(kw_only=True)
 
     @property
@@ -161,7 +163,8 @@ def _walk(root: Path, device: int, survey: _Survey) -> None:
         _record_names(names, survey)
         if survey.vetoed:
             return
-        _record_families(directory, names, survey)
+        if survey.count_families:
+            _record_families(directory, names, survey)
         below = child_directories(directory, entries, device, survey)
         if below is None:
             return
@@ -333,8 +336,8 @@ def structural_veto(path: Path) -> str | None:
     str | None
         The veto token, or ``None`` when no structural veto applies.
     """
-    # A veto is not age evidence, so nothing is reported from here.
-    accumulator = _Survey(notices=DISCARD)
+    # The vetoes need names only: no record is read, so nothing is renewed.
+    accumulator = _Survey(count_families=False, notices=DISCARD)
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:
         _walk(path, device, accumulator)
