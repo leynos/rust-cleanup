@@ -1,8 +1,9 @@
 # Show how much of the five-root fallback was scanned (#122)
 
 Status: M1 to M6 are implemented. Hosted checks passed on a published head, and
-the review of the final head is recorded on the pull request. The plan was reopened for M2 after private controls
-demonstrated root redirection, and M2 is closed.
+the review of the final head is recorded on the pull request. The plan was
+reopened for M2 after private controls demonstrated root redirection, and M2 is
+closed.
 
 Branch: `issue-122-root-coverage`. No numbered roadmap task. This independent
 prerequisite for scheduled acceptance complements roadmap 5.1.2.
@@ -611,12 +612,13 @@ post-walk check also failed the yield-time control. The test additions came to
 about 100 lines, over the 75-line limit above, because of the parent case.
 CodeScene and hosted review were still outstanding then.
 
-1 January 2027, CodeScene at `HEADSHA` against `main` at `1100c337`: `cs delta`
-reports no new issue and two fixed, the large `_CleanupSweep.execute` in
-`sweep.py` and the complex `_finish_one` in `leftovers.py`. `cs check` passed on
-all 37 changed Python files: 32 score 10.00, `test_verify_contracts_shipped.py`
-9.38, `discovery.py` 9.57, `cli_support.py` 9.59 and `leftovers.py` 9.84, and
-`telemetry_vocabulary.py` has no score. The CodeScene item is closed.
+1 January 2027, CodeScene at `dbcef525` against `main` at `1100c337`:
+`cs delta` reports no new issue and two fixed, the large
+`_CleanupSweep.execute` in `sweep.py` and the complex `_finish_one` in
+`leftovers.py`. `cs check` passed on all 37 changed Python files: 32 score
+10.00, `test_verify_contracts_shipped.py` 9.38, `discovery.py` 9.57,
+`cli_support.py` 9.59 and `leftovers.py` 9.84, and `telemetry_vocabulary.py`
+has no score. The CodeScene item is closed.
 
 1 January 2027: the desk approves the test-size overrun recorded above as an
 exception to the 75-line tolerance.
