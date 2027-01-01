@@ -44,7 +44,7 @@ def test_nested_offers_refused(offer: str) -> None:
 
 
 @hyp.given(st.text())
-def test_legacy_is_never_translated(raw: str) -> None:
+def test_a_legacy_list_alone_is_refused_only_in_strict_mode(raw: str) -> None:
     """No number list alone establishes the v1 custody agreement."""
     environment = {"RUST_CLEANUP_LEASE_FDS": raw}
     assert refuses_offer(custody_protocol.offer_kind(environment), strict=True), (

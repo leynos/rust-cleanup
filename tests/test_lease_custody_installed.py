@@ -73,6 +73,7 @@ def test_installed_console_callable_reaches_armed_custody(
             dependencies=LaunchDependencies(process=process, workload=workload),
         )
         assert status == 17, "registered entrypoint preserves workload status"
+        assert len(children) == 1, "one custodian, whose exit is checked below"
     finally:
         events.write_bytes(b"populated 0\n")
         for child in children:

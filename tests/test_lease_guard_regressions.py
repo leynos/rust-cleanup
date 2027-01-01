@@ -4,15 +4,23 @@ These regressions protect refusal and ownership checks before the wider
 custody lifecycle tests exercise successful handoff.
 """
 
+import dataclasses as dc
 import os
 import socket
 import typing as typ
 from unittest import mock
 
+from fault_support import fail_with_os_error
 from lease_support import held_shared_lease
 from test_lease_workflow_support import launcher_environment
 
-from rust_cleanup import lease_custody, lease_launch_execution, lease_launcher
+from rust_cleanup import (
+    lease_custody,
+    lease_launch_execution,
+    lease_launch_refusal,
+    lease_launcher,
+)
+from rust_cleanup.custody_process import PROCESS
 from rust_cleanup.lease_launch_dependencies import LaunchDependencies
 from rust_cleanup.lease_launch_state import Execution
 from rust_cleanup.lease_refusal import RefusalChannel
@@ -39,6 +47,11 @@ def test_strict_refusal_never_runs_the_unleased_fallback(
         side_effect=AssertionError("strict refusal must not launch work")
     )
     registry = LeaseRegistry(tmp_path / "registry")
+    # The fallback execs on its own, so the workload stub alone cannot see it.
+    unexpected_fallback = mock.Mock(
+        side_effect=AssertionError("strict refusal must not run unleased")
+    )
+    monkeypatch.setattr(lease_launch_refusal, "start_unleased", unexpected_fallback)
 
     status = lease_launcher.main(
         [
@@ -51,7 +64,14 @@ def test_strict_refusal_never_runs_the_unleased_fallback(
         ],
         lease_registry=registry,
         environment=launcher_environment(tmp_path, workspace),
-        dependencies=LaunchDependencies(workload=unexpected_start),
+        dependencies=LaunchDependencies(
+            workload=unexpected_start,
+            # Custody cannot start either, so a launch that passed preflight
+            # would reach the fallback and not a waiting custodian.
+            process=dc.replace(
+                PROCESS, socketpair=fail_with_os_error("no custody channel")
+            ),
+        ),
     )
 
     assert status == lease_launcher.EXIT_REFUSED, "strict refusal exits refused"
