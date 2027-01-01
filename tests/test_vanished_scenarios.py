@@ -73,7 +73,6 @@ def lose(
     lost: str,
     tree: Tree,
     request: pytest.FixtureRequest,
-    monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> tuple[int, dict[str, object]]:
     """Remove the named directory once the walk has listed the short-lived one.
@@ -89,7 +88,8 @@ def lose(
     roots = [root]
     if lost == "first root":
         roots.append(request.getfixturevalue("other").parents[1])
-    _remove_once_listed(monkeypatch, brief, root if lost == "first root" else brief)
+    doomed = root if lost == "first root" else brief
+    _remove_once_listed(request.getfixturevalue("monkeypatch"), brief, doomed)
     return _sweep(capsys, *roots)
 
 
