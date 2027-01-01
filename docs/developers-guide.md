@@ -987,13 +987,13 @@ can still carry such an omission; a caller that needs to know about one inspects
 
 A path removed during the walk is neither: `vanished` counts it, and `complete`
 ignores it. Report a traversal or inspection `OSError` through
-`scan_tally.ScanTally.record`, which has `scan_errors.failure_of` decide
-between the two; do not catch `FileNotFoundError` and ignore it. A helper that
-inspects below the root takes that recorder, or lets the `OSError` propagate,
-so the class is not lost. `causes` holds one class per failure. One limit is
-not covered: `os.walk` reads an entry whose kind cannot be asked as a file, and
-where the filesystem supplies the type, only links can meet this. A target can
-be missed for one run; nothing extra is deleted.
+`scan_tally.ScanTally.probe_and_record`, which has `scan_errors.failure_of`
+decide between the two; do not catch `FileNotFoundError` and ignore it. A
+helper that inspects below the root takes that recorder, or lets the `OSError`
+propagate, so the class is not lost. `causes` holds one class per failure. One
+limit is not covered: `os.walk` reads an entry whose kind cannot be asked as a
+file, and where the filesystem supplies the type, only links can meet this. A
+target can be missed for one run; nothing extra is deleted.
 
 The walk is divided between these modules:
 
@@ -1010,12 +1010,20 @@ The walk is divided between these modules:
   `failure_of`, `vanish_failure` and `root_loss` compare against. The two
   filesystem questions are the `Probes` that `scan_target_dirs` accepts; tests
   replace them there rather than patching `Path` or `os`.
-- `scan_tally.py` keeps the totals of one walk in `ScanTally`: `record` for an
-  error, `count_if_gone` for a candidate just judged, and `close` for the last
-  look at the root.
-- `omissions.linked_candidates(here, dirs, record)` reports links that name
-  build output. It passes each link it cannot inspect to `record`, which takes
-  the `OSError`, removes that name from `dirs`, and returns a list of omissions.
+- `scan_tally.py` keeps the totals of one walk in `ScanTally`:
+  `probe_and_record` for an error, `probe_and_count_if_gone` for a candidate
+  just judged, and `close` for the last look at the root. All three ask the
+  filesystem.
+- `omissions.linked_candidates(here, dirs)` is a query over the links among a
+  directory's subdirectories. It returns a `LinkedCandidates`: the omissions,
+  the errors met, and the names that could not be asked what they are. It leaves
+  `dirs` alone; the walk records the errors and prunes the names.
+- Only the walk loop in `scan_target_dirs` changes the walk's directory and file
+  lists. Judging a candidate returns the listing it judged for the loop to
+  adopt.
+- `cargo_layout.classify` takes the names the listing showed not to be
+  directories as `files`, and asks none of them about a profile, so a file lost
+  during judgement is not counted as a vanished directory.
 - `event_vocabulary.py` names the telemetry counters for each class, and
   `cause_counts` maps a scan's totals to them.
 

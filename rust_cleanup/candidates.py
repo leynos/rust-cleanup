@@ -88,7 +88,9 @@ def _decline(
     OSError
         If the layout cannot be established.
     """  # ruff: ignore[extraneous-docstring-exception] - classify raises it.
-    base = cargo_layout.classify(path, entries, marked=CACHEDIR_TAG in files)
+    base = cargo_layout.classify(
+        path, entries, marked=CACHEDIR_TAG in files, files=files
+    )
     if base is None:
         return None, True
     return apply_fallback(path, base, fallback_check), False
@@ -161,10 +163,10 @@ def record_and_judge_again(
         and here in Path(str(error.filename)).parents
     )
     if not lost_inside:
-        tally.record(error)
-    elif not tally.count_if_gone(here):
+        tally.probe_and_record(error)
+    elif not tally.probe_and_count_if_gone(here):
         if not last:
-            tally.record(error)
+            tally.probe_and_record(error)
             return True
         tally.count_missing()
     return False

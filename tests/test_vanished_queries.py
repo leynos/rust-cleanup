@@ -1,5 +1,6 @@
 """What a scan leaves on disk, and what it makes of metadata lost under it."""
 
+import contextlib
 import os
 import stat
 from pathlib import Path
@@ -103,3 +104,60 @@ def test_metadata_lost_after_its_listing_leaves_the_fallback_to_decide(
     assert [omission.reason for omission in scan.omissions] == (
         [] if evidence else ["fallback-insufficient-evidence"]
     ), "the fallback must have judged it"
+
+
+def _remove_once_listed_twice(
+    monkeypatch: pytest.MonkeyPatch, listed: Path, doomed: Path
+) -> None:
+    """Remove ``doomed`` after the second listing of ``listed``.
+
+    The judgement lists a directory below a candidate once for its artefacts
+    and once more for the profiles nested in it.
+    """
+    real = os.scandir
+    listings = []
+
+    def scanning(asked: str) -> object:
+        """List, and remove the file once the second listing is taken.
+
+        Returns
+        -------
+        object
+            The entries, as ``os.scandir`` would give them.
+        """
+        with real(asked) as entries:
+            found = list(entries)
+        if Path(asked) == listed:
+            listings.append(asked)
+            if len(listings) == 2:
+                doomed.unlink()
+        return contextlib.nullcontext(found)
+
+    monkeypatch.setattr(os, "scandir", scanning)
+
+
+@pytest.mark.parametrize("below", ["candidate", "profile"])
+def test_a_file_lost_before_its_profile_check_is_not_a_vanished_directory(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, below: str
+) -> None:
+    """Only directories vanish; a file the listing showed is not asked about."""
+    root = tmp_path / "root"
+    target = root / "target"
+    profile = target / "debug"
+    profile.mkdir(parents=True)
+    (target / CARGO_INFO).write_text("{}", encoding="utf-8")
+    lost = (target if below == "candidate" else profile) / "notes"
+    lost.write_text("x", encoding="utf-8")
+    if below == "candidate":
+        _once_listed(monkeypatch, profile, lost.unlink)
+    else:
+        _remove_once_listed_twice(monkeypatch, profile, lost)
+
+    scan = scan_target_dirs(root)
+
+    assert not lost.exists(), "the file must have gone during the scan"
+    assert (scan.complete, scan.vanished) == (True, 0), "no directory was lost"
+    assert scan.targets == (), "a lost file is never grounds to accept"
+    assert [omission.reason for omission in scan.omissions] == ["lookalike"], (
+        "the candidate must be judged as usual"
+    )

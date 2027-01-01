@@ -27,6 +27,7 @@ import typing as typ
 from rust_cleanup.holding import is_holding
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
 CARGO_INFO = ".rustc_info.json"
@@ -70,6 +71,27 @@ def _names(directory: Path) -> set[str]:
     """  # ruff: ignore[extraneous-docstring-exception] - scandir raises it.
     with os.scandir(directory) as entries:
         return {entry.name for entry in entries}
+
+
+def _listed(directory: Path) -> tuple[set[str], set[str]]:
+    """Return the entry names in ``directory``, and those naming directories.
+
+    The kinds come with the listing, so a file is never asked about again.
+
+    Returns
+    -------
+    tuple[set[str], set[str]]
+        Every direct child's name, and the names of the directories among them,
+        links not followed.
+
+    Raises
+    ------
+    OSError
+        If the directory cannot be read, or an entry's kind cannot be asked.
+    """  # ruff: ignore[extraneous-docstring-exception] - scandir raises it.
+    with os.scandir(directory) as entries:
+        kinds = {entry.name: entry.is_dir(follow_symlinks=False) for entry in entries}
+    return set(kinds), {name for name, is_dir in kinds.items() if is_dir}
 
 
 def _is_plain_directory(path: Path) -> bool:
@@ -131,13 +153,13 @@ def _holds_nested_profile_artefact(profile: Path) -> bool:
     OSError
         If ``profile`` or a child cannot be read.
     """  # ruff: ignore[extraneous-docstring-exception] - _names raises it.
-    names = _names(profile)
+    names, directories = _listed(profile)
     if not SOURCE_MARKERS.isdisjoint(names):
         return False
     return any(
         _is_plain_directory(profile / nested)
         and _holds_profile_artefact(profile / nested)
-        for nested in names
+        for nested in directories
     )
 
 
@@ -153,7 +175,8 @@ def has_profile_evidence(target: Path, entries: set[str]) -> bool:
     target : pathlib.Path
         Candidate build-output directory.
     entries : set[str]
-        Names of the directory's direct children, already read by the caller.
+        Names of the directory's direct children, already read by the caller,
+        less any its listing showed not to be directories.
 
     Returns
     -------
@@ -229,7 +252,11 @@ def holds_rustc_info(directory: Path) -> bool:
 
 
 def classify(
-    path: Path, entries: set[str] | None = None, *, marked: bool = False
+    path: Path,
+    entries: set[str] | None = None,
+    *,
+    marked: bool = False,
+    files: cabc.Collection[str] = (),
 ) -> str | None:
     """Classify a candidate directory as build output or as an omission.
 
@@ -251,6 +278,10 @@ def classify(
         the walk already returned.
     marked : bool, default=False
         Whether the caller found the cache marker directly inside ``path``.
+    files : collections.abc.Collection[str], default=()
+        Those of ``entries`` the caller's listing showed not to be directories.
+        None of them can be a profile, so none is asked about as one: a file
+        lost meanwhile is then not mistaken for a lost directory.
 
     Returns
     -------
@@ -271,10 +302,12 @@ def classify(
         return OMIT_SOURCE
     if marked:
         return None
-    return _unmarked_reason(path, entries)
+    return _unmarked_reason(path, entries, files)
 
 
-def _unmarked_reason(path: Path, entries: set[str]) -> str | None:
+def _unmarked_reason(
+    path: Path, entries: set[str], files: cabc.Collection[str]
+) -> str | None:
     """Classify a candidate that carries no cache marker.
 
     An unmarked candidate must hold ``.rustc_info.json`` as a regular file and
@@ -296,6 +329,6 @@ def _unmarked_reason(path: Path, entries: set[str]) -> str | None:
         return OMIT_UNMARKED
     if not stat.S_ISREG(info_mode):
         return OMIT_UNMARKED
-    if has_profile_evidence(path, entries):
+    if has_profile_evidence(path, entries.difference(files)):
         return None
     return OMIT_LOOKALIKE

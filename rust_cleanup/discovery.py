@@ -13,6 +13,10 @@ counted rather than swallowed, so a caller can refuse to act on a scan it knows
 to be incomplete. A path below the root that was removed while the scan ran is
 counted apart: see :mod:`rust_cleanup.scan_errors`.
 
+:func:`decline_reason` and :func:`is_cache_dir` stay here, beside the scan whose
+rule they re-apply: callers, the sweep's re-check before deletion among them,
+and the package's exports take them from this module.
+
 :func:`scan_target_dirs` is the only public query over the tree, and it always
 returns a :class:`DiscoveryScan`. There is deliberately no helper that hands
 back a bare target list: a list looks complete even when the scan that produced
@@ -232,15 +236,13 @@ class _Found:
             self.omissions.append(Omission(here, reason))
         return is_output
 
-    def relist(
-        self,
-        here: Path,
-        contents: tuple[list[str], list[str]],
-        errors: ScanTally,
-    ) -> None:
-        """Replace what the walk listed in ``here`` with what is there now.
+    def relist(self, here: Path, errors: ScanTally) -> tuple[list[str], list[str]]:
+        """List ``here`` again, keeping any holding directory met.
 
-        The lists are the walk's own, so what it descends into changes too.
+        Returns
+        -------
+        tuple[list[str], list[str]]
+            Its directory and file names as they are now.
 
         Raises
         ------
@@ -253,46 +255,45 @@ class _Found:
             if path not in self.leftovers:
                 self.leftovers.append(path)
 
-        dirs, files = contents
-        dirs[:], files[:] = listed_outside_holdings(here, errors.record, leftover)
+        return listed_outside_holdings(here, errors.probe_and_record, leftover)
 
 
 def _judge_present(
     here: Path,
-    contents: tuple[list[str], list[str]],
+    listed: tuple[list[str], list[str]],
     checks: tuple[FallbackChecker | None, MountCheck],
     walk: tuple[_Found, ScanTally],
-) -> tuple[str | None, bool, bool] | None:
+) -> tuple[tuple[str | None, bool, bool] | None, tuple[list[str], list[str]]]:
     """Judge a candidate, dropping it if it has gone or cannot be judged.
 
     A candidate that is still there after losing a path inside it is listed and
     judged once more, so that what it holds now is not passed over.
 
-    A dropped candidate is not descended into: nothing inside something that
-    could not be judged is offered on its own.
+    The walk's lists are not changed here: the listing judged is returned for
+    the walk to act on.
 
     Returns
     -------
-    tuple[str | None, bool, bool] | None
+    tuple[tuple[str | None, bool, bool] | None, tuple[list[str], list[str]]]
         What :func:`rust_cleanup.candidates.judge` answered, or ``None`` when
-        the failure or the loss has been recorded instead.
+        the failure or the loss has been recorded instead; and the directory
+        and file names last listed.
     """
     found, errors = walk
     for last in (False, True):
         try:
             if last:
-                found.relist(here, contents, errors)
-            verdict = judge(here, contents, checks)
+                listed = found.relist(here, errors)
+            verdict = judge(here, listed, checks)
         except OSError as error:
             if record_and_judge_again(error, here, errors, last=last):
                 continue
         else:
             # A judgement about a directory that may have gone is void.
-            if not errors.count_if_gone(here):
-                return verdict
+            if not errors.probe_and_count_if_gone(here):
+                return verdict, listed
         break
-    contents[0].clear()
-    return None
+    return None, listed
 
 
 def scan_target_dirs(
@@ -349,15 +350,27 @@ def scan_target_dirs(
     errors = ScanTally(list_root(root_path, probes.identify), probes)
 
     for here, dirs, files in walk_outside_holdings(
-        root_path, errors.record, found.leftovers.append
+        root_path, errors.probe_and_record, found.leftovers.append
     ):
         if here != root_path and is_candidate(here.name, files):
             checks = (fallback_check, mount_check)
-            verdict = _judge_present(here, (dirs, files), checks, (found, errors))
-            if verdict is not None and found.add(here, verdict):
+            verdict, listed = _judge_present(
+                here, (dirs, files), checks, (found, errors)
+            )
+            dirs[:], files[:] = listed
+            # A dropped candidate is not descended into: nothing inside
+            # something that could not be judged is offered on its own.
+            if verdict is None or found.add(here, verdict):
                 dirs.clear()
-        found.omissions.extend(linked_candidates(here, dirs, errors.record))
-        dirs[:] = [dirname for dirname in dirs if not should_skip_dir(dirname)]
+        linked = linked_candidates(here, dirs)
+        for error in linked.errors:
+            errors.probe_and_record(error)
+        found.omissions.extend(linked.omissions)
+        dirs[:] = [
+            dirname
+            for dirname in dirs
+            if dirname not in linked.unasked and not should_skip_dir(dirname)
+        ]
     errors.close()
     return DiscoveryScan(
         tuple(found.targets),

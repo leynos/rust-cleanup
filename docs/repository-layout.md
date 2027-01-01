@@ -12,6 +12,7 @@ of an option.
 - `discovery.py`, `cargo_layout.py`, and `sweep_discovery.py` identify
   disposable Cargo output and refuse source trees. `discovery.scan_target_dirs`
   is the only public tree query and always reports its failure count.
+  `omissions.py` reports the candidates declined, links among them.
   `candidates.py` judges one candidate directory. `scan_errors.py` classifies
   traversal errors into vanished paths and classed failures, and
   `scan_tally.py` totals them for one walk. See

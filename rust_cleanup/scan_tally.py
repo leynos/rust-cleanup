@@ -39,7 +39,7 @@ class ScanTally:
     --------
     >>> listed = scan_errors.ListedRoot(Path("/srv"), (1, 2))
     >>> tally = ScanTally(listed, scan_errors.REAL_PROBES)
-    >>> tally.record(PermissionError(13, "denied"))
+    >>> tally.probe_and_record(PermissionError(13, "denied"))
     >>> dict(tally.causes)
     {'denied': 1}
     """
@@ -59,7 +59,7 @@ class ScanTally:
         else:
             self.causes[cause] += 1
 
-    def record(self, error: OSError) -> None:
+    def probe_and_record(self, error: OSError) -> None:
         """Count one failed inspection as vanished or as a classed failure."""
         cause = scan_errors.failure_of(error, self.listed, self.probes)
         self._count(cause)
@@ -67,7 +67,7 @@ class ScanTally:
         if cause and on_root:
             self._root_counted = cause
 
-    def count_if_gone(self, path: Path) -> bool:
+    def probe_and_count_if_gone(self, path: Path) -> bool:
         """Count ``path``, just judged, unless a fresh look finds it.
 
         Parameters
