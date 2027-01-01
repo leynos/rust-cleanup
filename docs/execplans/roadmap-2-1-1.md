@@ -405,6 +405,11 @@ Conditions of the approval:
   example, and a superuser draws 12, because no directory is unreadable to one.
   Date/Author: 2026-12-31, lead.
 
+- D21 (2027-01-01). The layer landed with 25 files changed besides this plan,
+  against the 23 of D18. The two more are the users' guide and the v0.1.0
+  migration guide, which review asked for. Accepted. Date/Author: 2027-01-01,
+  lead.
+
 ## Surprises after `EP-M2`
 
 - (2026-12-26) One full `make test` run failed: a workload-baseline test hit the

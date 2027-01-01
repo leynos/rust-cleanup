@@ -21,7 +21,8 @@ old head was `cdbb613`. On 2026-12-27 the stack was replayed onto main; the
 boundary is now the head of the layer below, `roadmap-2-1-1`, and commit names
 below are those of before that replay. The layers below are landing on main one
 at a time, so the boundary of this layer is main's merge of 2.1.1 (pull request
-107); its commit is to be named here when it lands.
+107), `4954dcc2`. The branch was replayed onto `8081ba80`, which adds only pull
+request 162 above it, and sizes are measured from there.
 
 Roadmap item: `2.2.1` in `docs/roadmap.md`.
 
@@ -106,11 +107,12 @@ Stop and report to the team lead when any of these is reached.
 
 Net lines of this layer against that boundary, from `git diff --numstat`,
 additions minus deletions, without this plan (2026-12-31): production 393,
-tests 641, documentation 98, configuration 6, and 26 files counting this plan.
-Table 1 limits whole files. `rust_cleanup/cli.py` is at 311 lines, over its
-290, of which this layer adds 2: the file grew on main beneath it. Every other
-file in the table with a numbered limit is within it, or within the 20%
-allowance on test lines recorded below.
+tests 641, documentation 98, configuration 6, and 26 files counting this plan,
+or 27 with the scope note this branch adds to the 2.1.1 plan. Table 1 limits
+whole files. `rust_cleanup/cli.py` is at 311 lines, over its 290, of which this
+layer adds 2: the file grew on main beneath it. Every other file in the table
+with a numbered limit is within it, or within the 20% allowance on test lines
+recorded below.
 
 The desk added one file during the work: `tests/test_cli_config_errors.py`, 30
 lines, for the over-long integer (see `Progress`).
