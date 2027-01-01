@@ -273,7 +273,7 @@ def profile_evidence(
         Entries that reading its per-unit ``build`` may list.
     notices : TargetNotices | None
         As for :func:`~rust_cleanup.cargo_artefacts.profile_families`, or
-        ``None`` to judge the shape only and read no file.
+        ``None`` to judge the shape only and read no evidence file.
 
     Returns
     -------

@@ -132,8 +132,8 @@ def _record_evidence(directory: Path, names: set[str], survey: _Survey) -> None:
     """Add what a profile position supplies.
 
     A walk for the vetoes alone judges the shape of a per-unit ``build`` and
-    reads no file. A container that cannot be listed means part of the profile
-    was never seen. The candidate is declined as unreadable, not the whole scan
+    reads no evidence file. A container that cannot be listed means part of the
+    profile was never seen. The candidate is declined as unreadable, not the whole scan
     failed, because the fallback is optional evidence for one directory.
     """
     try:

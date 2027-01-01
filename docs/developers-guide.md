@@ -628,17 +628,17 @@ Tests script the ports instead of patching module attributes.
   `incremental`, or a per-unit `build`, read by `cargo_units.py`), and returns
   the observation. It calls `fallback_entries.py`, which reads the structural
   vetoes of the entries the walk meets. The re-check before deletion reads
-  names only, and judges the shape of a per-unit `build`, for a candidate that
-  the base rule now accepts. Any other candidate is surveyed again, which may
-  read its records. Its `child_directories` returns the child directories to
-  visit, leaving out holding directories. A symbolic link, an entry on another
-  device, or one that cannot be inspected records a veto and stops the
-  traversal, and it returns `None`. `checker_for(store, *, notices)` composes
-  it with a provenance store. `notices` is required there, as it is in `survey`,
-  `has_fingerprint_record` and `profile_families`, so that no caller drops a
-  report by leaving it out. Discovery applies the fallback only to the base
-  tokens in `cargo_layout.RECONSIDERABLE`, and never surveys a target the base
-  rule accepts.
+  names and holding markers, and judges the shape of a per-unit `build`, for a
+  candidate that the base rule now accepts. Any other candidate is surveyed
+  again, which may read its records. Its `child_directories` returns the child
+  directories to visit, leaving out holding directories. A symbolic link, an
+  entry on another device, or one that cannot be inspected records a veto and
+  stops the traversal, and it returns `None`. `checker_for(store, *, notices)`
+  composes it with a provenance store. `notices` is required there, as it is in
+  `survey`, `has_fingerprint_record` and `profile_families`, so that no caller
+  drops a report by leaving it out. Discovery applies the fallback only to the
+  base tokens in `cargo_layout.RECONSIDERABLE`, and never surveys a target the
+  base rule accepts.
 - `cargo_artefacts.py` validates the three artefact families by content, using
   `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
   helper. The fallback survey and the provenance store read through the same
@@ -648,15 +648,17 @@ Tests script the ports instead of patching module attributes.
   `profile_evidence` returns a `ProfileEvidence`: the families validated by
   content, and whether a per-unit `build` holds something unrecognized, which
   the fallback reports as `fallback-unrecognized-unit`. Passing `notices=None`
-  judges the shape only and reads no file. `judged_names` drops `build` from a
-  directory at or below one build's own files, so nothing there is read as a
-  unit. A `build` is judged only once a `<package>/<hash>` directory exists in
-  it; a `<package>-<hash>` directory beside one may then hold only what the
-  earlier layout writes. The contents of a unit's `out` and `run` are not
-  judged. The re-check before deletion passes `notices=None`, and so reads no
-  file, only for a candidate that the base rule now accepts. For any other it
-  runs the fallback again, which reads records as discovery does: with
-  `O_NOATIME` first, and plainly where that is refused.
+  judges the shape only: it reads no fingerprint record or output file, though
+  recognizing a holding directory may still read that directory's marker.
+  `judged_names` drops `build` from a directory at or below one build's own
+  files, so nothing there is read as a unit. A `build` is judged only once a
+  `<package>/<hash>` directory exists in it; a `<package>-<hash>` directory
+  beside one may then hold only what the earlier layout writes. The contents of
+  a unit's `out` and `run` are not judged. The re-check before deletion passes
+  `notices=None`, and so reads no evidence file, only for a candidate that the
+  base rule now accepts. For any other it runs the fallback again, which reads
+  records as discovery does: with `O_NOATIME` first, and plainly where that is
+  refused.
 - `GitOwnership` (`git_evidence.py`) is the port for the Git adapter. The
   adapter strips Git's repository-redirection variables, resolves `git`
   absolutely with `shutil.which`, and reports an absent Git, a failed query,
@@ -854,12 +856,12 @@ tools.
   `None` for an absent file. A refusal is never dropped: where the file goes,
   or stops being regular, after the flag is refused, the result is an
   `Evidence` with no bytes. The structural re-check, of a candidate the base
-  rule now accepts, reads names only, and no record. `open_without_renewal`
-  asks with `O_NOATIME` and retries without it only on `EPERM`; either result
-  says that the flag was refused. `bounded_reads.read_prefix` and
-  `opened_regular` open plainly. `tests/test_fallback_noatime.py` covers the
-  reads, and fails rather than skips on a GitHub runner where access times do
-  not move.
+  rule now accepts, reads names, and holding markers, but no record.
+  `open_without_renewal` asks with `O_NOATIME` and retries without it only on
+  `EPERM`; either result says that the flag was refused.
+  `bounded_reads.read_prefix` and `opened_regular` open plainly.
+  `tests/test_fallback_noatime.py` covers the reads, and fails rather than
+  skips on a GitHub runner where access times do not move.
 - `rust_cleanup/read_notices.py` holds what those reads and the Git query could
   not do. The sweep owns one `ReadNotices`, `fallback_survey.checker_for` takes
   it, and each survey reports to its own candidate's view. A survey that
