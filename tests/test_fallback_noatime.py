@@ -17,7 +17,8 @@ from pathlib import Path
 import mount_entry
 import pytest
 from cargo_fixture_support import write_incremental_session
-from ext4_support import requires_git
+from conftest import InactiveBuilds
+from ext4_support import ext4_or_skip, requires_git
 from fallback_support import partial_target
 from git_repo_support import init_repository
 from hypothesis import example, given
@@ -104,7 +105,12 @@ def test_a_dry_run_and_a_recheck_leave_access_times(
     _require_moving_times(tmp_path)
     before = _records(candidate)
 
-    assert cli.main([str(repository), "--dry-run", "--verbose"]) == 0, "dry run"
+    status = cli.main(
+        [str(repository), "--dry-run", "--verbose"],
+        usage_getter=lambda _path: 1.0,
+        active_build_detector=InactiveBuilds(),
+    )
+    assert status == 0, "dry run"
     printed = capsys.readouterr().out
     vetoed = fallback.veto_token(candidate)
 
@@ -328,6 +334,9 @@ def test_the_check_before_deletion_reads_the_record_again(
     one family, so only a target without one is short.
     """
     repository, candidate = _admitted(tmp_path)
+    if case.recorded:
+        # Only here must a record match, which needs the ext4 identity.
+        ext4_or_skip(candidate)
     failed: list[bool] = []
     store = ProvenanceStore if case.recorded else _NoRecords
 

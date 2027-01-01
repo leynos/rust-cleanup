@@ -487,6 +487,11 @@ Tests script the ports instead of patching module attributes.
   would still accept the directory, and whether the live path is still the
   planned directory inside an effective root. `evidence.py` and
   `FilesystemScopeResolver` (`sweep_discovery.py`) implement the latter two.
+- Target identification happens in `sweep_discovery.identify_in_roots`, which
+  the sweep calls after a complete scan; the sweep holds no resolving step of
+  its own. A target outside every effective root comes back as an omission, one
+  that cannot be identified comes back with its reason, and `warn` is called
+  once if any cannot. The function writes nothing; enrolment follows it.
 - Target inventory (`activity.py`). Planning and the deletion pass share one
   implementation of the walk, `inventory_target`, but not one traversal: with
   the default getter, planning walks each target once, and the check just
@@ -622,8 +627,11 @@ Tests script the ports instead of patching module attributes.
   profiles by shape (a directory holding `.fingerprint`, `deps`, or
   `incremental`), and returns the observation. It calls `fallback_entries.py`,
   which reads the structural vetoes of the entries the walk meets, including
-  for the re-check before deletion, which reads names only.
-  `checker_for(store, *, notices)` composes it with a provenance store.
+  for the re-check before deletion, which reads names only. Its
+  `child_directories` returns the child directories to visit, leaving out
+  holding directories. A symbolic link, an entry on another device, or one that
+  cannot be inspected records a veto and stops the traversal, and it returns
+  `None`. `checker_for(store, *, notices)` composes it with a provenance store.
   `notices` is required there, as it is in `survey`, `has_fingerprint_record`
   and `profile_families`, so that no caller drops a report by leaving it out.
   Discovery applies the fallback only to the base tokens in
@@ -840,10 +848,14 @@ tools.
   it, and each survey reports to its own candidate's view. A survey that
   gathers no age evidence reports to `DISCARD`. At the end of a sweep,
   `publish` emits `evidence_read` and `git_query` events with counts and error
-  names, never paths. `refused_targets` is kept for the preview of roadmap task
-  2.2.2, which is to use the same sink. `tests/test_read_notices.py` covers it.
+  names, never paths. `read_notices.error_name` turns an `errno` into its
+  lower-case symbolic name, or `unknown`. `refused_targets` is kept for the
+  preview of roadmap task 2.2.2, which is to use the same sink.
+  `tests/test_read_notices.py` covers it.
 - `rust_cleanup/fallback_git.py` is the survey's Git adapter: `ask_git` returns
   the answer, or `QueryFailed` for an `OSError` or `RuntimeError`.
+  `QueryFailed.error` is the `errno` name that `error_name` gives, or the
+  exception's lower-case type name where there is no `errno`.
   `fallback.git_view` decides whether to ask and reads the answer.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
