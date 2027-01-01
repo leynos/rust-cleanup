@@ -19,30 +19,32 @@ candidate.
 """
 
 import dataclasses
+import functools
 import os
 import stat
 import typing as typ
 
 from rust_cleanup import cargo_artefacts
-from rust_cleanup.bounded_reads import Entry, scan_entries
+from rust_cleanup.bounded_reads import scan_entries
 from rust_cleanup.fallback import (
-    GIT_ABSENT,
     GIT_IGNORED,
-    GIT_OWNED,
     FallbackObservation,
     decline,
-    needs_git,
+    git_view,
     veto_reason,
 )
+from rust_cleanup.fallback_entries import child_directories
+from rust_cleanup.fallback_git import QueryFailed, ask_git
 from rust_cleanup.git_evidence import GitOwnership, git_ownership
-from rust_cleanup.holding import is_holding
 from rust_cleanup.provenance import revalidate
+from rust_cleanup.read_notices import DISCARD
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.discovery import FallbackChecker
     from rust_cleanup.provenance_store import ProvenanceStore
+    from rust_cleanup.read_notices import ReadNotices, TargetNotices
 
 # A partially cleaned target is still a build directory. A tree this large is
 # declined rather than surveyed, which bounds the work one candidate can cost.
@@ -74,6 +76,9 @@ class _Survey:
     unreadable: bool = False
     families: set[str] = dataclasses.field(default_factory=set)
     entries: int = 0
+    # A walk for the vetoes alone reads names, and no record.
+    count_families: bool = True
+    notices: TargetNotices = dataclasses.field(kw_only=True)
 
     @property
     def vetoed(self) -> bool:
@@ -116,28 +121,11 @@ def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
     if PROFILE_CONTAINERS.isdisjoint(names):
         return
     try:
-        survey.families.update(cargo_artefacts.profile_families(directory))
+        survey.families.update(
+            cargo_artefacts.profile_families(directory, notices=survey.notices)
+        )
     except OSError:
         survey.unreadable = True
-
-
-def _entry_device(child: Path, device: int, survey: _Survey) -> bool:
-    """Compare one entry's device with the candidate's, recording a failure.
-
-    A bind mount can make even a regular file live on another device, so every
-    entry is checked rather than only directories. An entry that cannot be
-    inspected is an unreadable tree, not evidence of a foreign device.
-
-    Returns
-    -------
-    bool
-        Whether the entry is on a device different from ``device``.
-    """
-    try:
-        return os.lstat(child).st_dev != device
-    except OSError:
-        survey.unreadable = True
-        return False
 
 
 def _walk(root: Path, device: int, survey: _Survey) -> None:
@@ -175,73 +163,12 @@ def _walk(root: Path, device: int, survey: _Survey) -> None:
         _record_names(names, survey)
         if survey.vetoed:
             return
-        _record_families(directory, names, survey)
-        below = _child_directories(directory, entries, device, survey)
+        if survey.count_families:
+            _record_families(directory, names, survey)
+        below = child_directories(directory, entries, device, survey)
         if below is None:
             return
         pending.extend(below)
-
-
-def _child_directories(
-    directory: Path, entries: tuple[Entry, ...], device: int, survey: _Survey
-) -> list[Path] | None:
-    """Return the plain child directories to survey next.
-
-    A symbolic link or a cross-device directory sets the matching veto and
-    stops the walk, because the candidate is already declined.
-
-    Returns
-    -------
-    list[pathlib.Path] | None
-        The child directories to visit, or ``None`` when a veto ended the walk.
-    """
-    below: list[Path] = []
-    for entry in entries:
-        if entry.is_symlink:
-            survey.has_symlink = True
-            return None
-        child = directory / entry.name
-        if _entry_device(child, device, survey):
-            survey.has_cross_device = True
-            return None
-        if survey.unreadable:
-            return None
-        try:
-            if entry.is_dir and not is_holding(child):
-                below.append(child)
-        except OSError:
-            survey.unreadable = True
-            return None
-    return below
-
-
-def _git_view_at(
-    path: Path,
-    survey: _Survey,
-    evidence_units: int,
-    query: GitOwnership,
-) -> str:
-    """Return Git's view only when it could change the verdict.
-
-    ``decline`` reads the Git answer only after the veto and evidence-count
-    checks pass, so querying Git for a vetoed or under-evidenced candidate is
-    wasted work. Worse, the query runs ``git`` inside a candidate that may hold
-    a nested repository, which can execute a repository-configured program. The
-    gate is :func:`fallback.needs_git`, the same predicate ``decline`` uses, so
-    the two cannot diverge.
-
-    Returns
-    -------
-    str
-        Git's view when it can affect the verdict, otherwise ``absent``.
-    """
-    if not needs_git(vetoed=survey.vetoed, evidence_units=evidence_units):
-        return GIT_ABSENT
-    try:
-        answer = query(path)
-    except OSError, RuntimeError:
-        return GIT_ABSENT
-    return answer if answer in {GIT_IGNORED, GIT_OWNED} else GIT_ABSENT
 
 
 def _device_of(path: Path, survey: _Survey) -> int:
@@ -294,8 +221,15 @@ def survey(
     *,
     ownership: GitOwnership | None = None,
     records: ProvenanceStore | None = None,
+    notices: TargetNotices,
 ) -> FallbackObservation:
     """Gather every fact the fallback decision needs about ``path``.
+
+    Fingerprint records are opened with ``O_NOATIME``, so that reading them
+    does not renew their access times, though a filesystem can accept the flag
+    and ignore it. Where the flag is refused (``EPERM``), a plain open is tried,
+    which can renew them; that open or the read can still fail. ``notices`` is
+    told of the refusal.
 
     Parameters
     ----------
@@ -306,6 +240,8 @@ def survey(
     records : ProvenanceStore | None, default=None
         Provenance store consulted for a revalidated record, or ``None`` when
         no record may supplement the live evidence.
+    notices : TargetNotices
+        Told of records and Git queries that gave less than asked.
 
     Returns
     -------
@@ -315,19 +251,34 @@ def survey(
 
     Examples
     --------
-    >>> observation = survey(Path("/nonexistent/candidate"))
+    >>> observation = survey(Path("/nonexistent/candidate"), notices=DISCARD)
     >>> observation.git
     'absent'
     """
-    accumulator = _Survey()
+    accumulator = _Survey(notices=notices)
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:
         _walk(path, device, accumulator)
     matched = not accumulator.vetoed and _record_matched(path, records)
     evidence_units = len(accumulator.families) + int(matched)
-    query = git_ownership if ownership is None else ownership
+    reporting = functools.partial(git_ownership, unanswered=notices.git_failed)
+    query = reporting if ownership is None else ownership
+
+    def ask() -> str | QueryFailed:
+        """Ask Git, and note a failure to.
+
+        Returns
+        -------
+        str | QueryFailed
+            What :func:`~rust_cleanup.fallback_git.ask_git` gives.
+        """
+        answer = ask_git(path, query)
+        if isinstance(answer, QueryFailed):
+            notices.git_failed(answer.error)
+        return answer
+
     return FallbackObservation(
-        git=_git_view_at(path, accumulator, evidence_units, query),
+        git=git_view(ask, vetoed=accumulator.vetoed, evidence_units=evidence_units),
         has_source_marker=accumulator.has_source_marker,
         has_repository=accumulator.has_repository,
         has_symlink=accumulator.has_symlink,
@@ -338,7 +289,11 @@ def survey(
     )
 
 
-def checker_for(store: ProvenanceStore | None) -> FallbackChecker:
+def checker_for(
+    store: ProvenanceStore | None,
+    *,
+    notices: ReadNotices,
+) -> FallbackChecker:
     """Return a fallback checker that consults ``store`` for a record.
 
     The returned callable has the :class:`rust_cleanup.discovery.FallbackChecker`
@@ -349,6 +304,8 @@ def checker_for(store: ProvenanceStore | None) -> FallbackChecker:
     store : ProvenanceStore | None
         Store consulted for a revalidated record, or ``None`` to apply the
         live-evidence rule alone.
+    notices : ReadNotices
+        Where each candidate's survey reports what it could not do.
 
     Returns
     -------
@@ -364,7 +321,8 @@ def checker_for(store: ProvenanceStore | None) -> FallbackChecker:
         str | None
             ``None`` when accepted, otherwise the decline token.
         """
-        return decline(survey(path, records=store))
+        seen = notices.for_target(path)
+        return decline(survey(path, records=store, notices=seen))
 
     return check
 
@@ -384,7 +342,8 @@ def structural_veto(path: Path) -> str | None:
     str | None
         The veto token, or ``None`` when no structural veto applies.
     """
-    accumulator = _Survey()
+    # The vetoes need names only: no record is read, so nothing is renewed.
+    accumulator = _Survey(count_families=False, notices=DISCARD)
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:
         _walk(path, device, accumulator)

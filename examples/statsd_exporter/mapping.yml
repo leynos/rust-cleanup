@@ -175,3 +175,8 @@ mappings:
     help: "Build inspections before a deletion that could not be completed."
     honor_labels: true
     labels: *labels
+  - match: "rust_cleanup.*.count"
+    name: "rust_cleanup_${1}_count_total"
+    help: "Fingerprint reads or Git queries that gave less than asked."
+    honor_labels: true
+    labels: *labels

@@ -9,6 +9,7 @@ fallback rule with a real store, so the record's whole lifecycle is exercised
 rather than a stubbed one.
 """
 
+import functools
 import shutil
 import typing as typ
 from unittest import mock
@@ -24,15 +25,18 @@ from provenance_support import enroled_store
 from provenance_support import store_in as _store
 from sweep_support import inert_sweep
 
-from rust_cleanup import provenance_store
+from rust_cleanup import fallback_survey, provenance_store
 from rust_cleanup.cli import main
-from rust_cleanup.fallback_survey import checker_for, survey
 from rust_cleanup.provenance import RECORD_IDENTITY_CHANGED, record_for, revalidate
 from rust_cleanup.provenance_store import ProvenanceStore
+from rust_cleanup.read_notices import DISCARD, ReadNotices
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
+
+checker_for = functools.partial(fallback_survey.checker_for, notices=ReadNotices())
+survey = functools.partial(fallback_survey.survey, notices=DISCARD)
 
 
 def _isolated_state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> ProvenanceStore:

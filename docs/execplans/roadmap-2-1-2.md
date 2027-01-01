@@ -5,7 +5,8 @@ This ExecPlan (execution plan) is a living document. The sections `Constraints`,
 `Outcomes & retrospective`, `Conformance basis`, and `Verification plan` must
 be kept up to date as work proceeds.
 
-Status: IN PROGRESS (`EP-M1` complete on this layer; `EP-M2` to `EP-M4` follow)
+Status: IN PROGRESS (`EP-M1` and `EP-M2` complete on this layer; `EP-M3` and
+`EP-M4` follow)
 
 Branch: `roadmap-2-1-2`, made from `255c763` (the head of the 2.1.1 layer). The
 branch has since been replayed above the final 2.2.1 (`39eed7b`), which is the
@@ -15,7 +16,8 @@ On 2026-12-27 the stack was replayed onto main. The boundary of each layer is
 now the head of the layer below it (`roadmap-2-2-1` for the first), and commit
 names in this plan are those of before that replay. The layers below are
 landing on main one at a time, so the boundary of `EP-M1` is main's merge of
-2.2.1 (pull request 108), `eacb4cce`.
+2.2.1 (pull request 108), `eacb4cce`. The boundary of `EP-M2` is main's merge of
+`EP-M1` (pull request 109), `7b19ff04`.
 
 Roadmap item: `2.1.2` in `docs/roadmap.md`.
 
@@ -33,10 +35,15 @@ file access times (`atime`), which some mounts do not record.
 
 After this task the library can say, for one target, which groups it holds,
 when each was last used, and why each thing it will not touch is kept. It
-deletes nothing and the command's behaviour does not change, with one
-exception: admitting a partially cleaned target no longer renews the access
-times of its fingerprint files. A maintainer sees it work by running
-`make test`, where the library reproduces the selections recorded in
+deletes nothing. The command's behaviour changes in two respects. It reports,
+as bounded events without paths, the records it could not read without renewing
+or at all, and the Git queries that got no answer. And admitting a partially
+cleaned target no longer renews the access times of its fingerprint files, and
+a record that fails to open with any other error than `EPERM` now supplies no
+evidence. The times can still change where the kernel refuses `O_NOATIME`,
+where a filesystem ignores it, and where a plain read reaches the file through
+another name. A maintainer sees it work by running `make test`, where the
+library reproduces the selections recorded in
 `docs/design/upstream-corpus.json`.
 
 Cargo has two layouts, and both are in scope. The *legacy* layout keeps
@@ -49,11 +56,15 @@ second today. A *profile* is `<target>/<name>` or `<target>/<triple>/<name>`.
 ## Constraints
 
 - Nothing in this task deletes, renames, truncates, or writes inside a target.
-- Whole-target decisions, reports, and counts are unchanged.
+- Whole-target decisions, reports, and counts are unchanged, except where an
+  open error other than `EPERM` takes away a record's evidence, and for the
+  notice events that a sweep now adds.
 - The grouping reads names and metadata only. It opens no file content. The
-  fallback survey does: its fingerprint-record parser is to open with
-  `O_NOATIME` (`EP-M2`). Its reads of rustc output and incremental files stay
-  plain until 1.2.3; they date no group.
+  fallback survey does: its fingerprint-record parser opens with `O_NOATIME`.
+  Its reads of rustc output, incremental files, and the holding marker stay
+  plain; 1.2.3 is to stop those of output and incremental files. They date no
+  group, but an output that shares an inode with a fingerprint file still
+  renews that file's time. `EP-M4` keeps such a group (`shared-fingerprint`).
 - One planning traversal per target: groups come from the entries the 2.1.1
   walk hands to a collector. No second walk.
 - A set of entries with any call that has no status is partial: it yields no
@@ -123,18 +134,28 @@ that treats `disabled` or `unavailable` as usable fails a test.
 
 ### `EP-M2` The fallback survey reads without renewing access times
 
-`rust_cleanup/bounded_reads.py` opens with `O_NOATIME` when asked, and on
-`EPERM` opens normally and says so. `cargo_artefacts.has_fingerprint_record`
-asks, and the survey passes "a normal read was needed" to the checker that was
-built for the sweep, which records the target's path. `EP-M4` reads that set.
-To stay within the module limit, `_git_view_at` moves from `fallback_survey.py`
-to `fallback.py`.
+`rust_cleanup/bounded_reads.py` reads a fingerprint record with `O_NOATIME`,
+and on `EPERM` opens normally and says so. Any other error leaves the record
+unread, so it gives no evidence: the target is admitted only on its other
+evidence, although a plain open might have found enough. The result is a typed
+value, so an unread record is not taken for an absent one.
 
-Acceptance: a dry run over a fallback-admitted target leaves every fingerprint
-access time unchanged, on a mount where a plain read moves them (the test skips
-otherwise, and the control shows the plain read does); with `os.open` made to
-refuse the flag, the target is recorded. Roadmap 1.2.3 stays open until the
-mount witness confirms it.
+The sweep owns one notice sink (`rust_cleanup/read_notices.py`) and reports
+refused reads, unread records, and failed Git queries as bounded events with
+counts and error names. 2.2.2's preview uses the same sink to report
+`atime-evidence-read-refused` for each target (see the Decision log).
+
+To stay within the module limit, the Git query moves from `fallback_survey.py`
+to `fallback_git.py`, the entry checks to `fallback_entries.py`, target
+identification from `sweep.py` to `sweep_discovery.py`, and the telemetry
+vocabulary from `observability.py` to `event_vocabulary.py`.
+
+Acceptance: a dry run over a fallback-admitted target leaves unchanged the
+access time of every record read as fingerprint evidence (an output sharing a
+record's inode is the known exception), on a mount where a plain read moves
+them (the test skips otherwise, and the control shows the plain read does);
+with the opener made to refuse the flag, the sink keeps the target. Roadmap
+1.2.3 stays open until the mount witness confirms it.
 
 ### `EP-M3` Profiles, groups, and their listings
 
@@ -351,19 +372,23 @@ Proposed, for approval.
   for removal. So the grouping reproduces the recorded selections, and the A3
   rules are preservation marks applied afterwards. The corpus is unchanged.
 - P3. "A normal read was needed" travels from the survey to the inventory
-  through the checker the sweep builds. The alternative, probing each
-  fingerprint with `O_NOATIME` at grouping time, needs no threading but opens
-  files the design says grouping does not open.
+  through the checker's callback: `EP-M2` supplies it, `EP-M4` the `renewed`
+  input that withholds the groups, and 2.2.2 the sweep's record joining them.
+  The alternative, probing each fingerprint with `O_NOATIME` at grouping time,
+  needs no threading but opens files the design says grouping does not open.
 - P4. `Member.relative_path` becomes a string, for the memory bound. The type
   is unused by the command, so no compatibility layer.
 - (2026-12-26) P1, P2, P3, and P5 approved; P4 approved on condition that the
   plan says where a relative path is checked. Conditions on `EP-M1` and
   `EP-M2`: CI fails if the `INV-noatime` test skipped there, and its control
   runs in the same test; fall back only on `EPERM`; a filesystem that ignores
-  the flag makes times newer, which keeps the group, and no detection is
-  claimed; the classifier answers `unavailable` for every failure and closes
-  its descriptor on every path; `EP-M2` leaves the fallback's whole-target
-  result unchanged.
+  the flag is not detected (corrected: a read there can set a time to the
+  moment of the read, which is newer for a past time and older for a future
+  one; an age rule that reads a future time as age zero keeps the group for
+  ever, and the read ends that, so the group ages out from then); the
+  classifier answers `unavailable` for every failure and closes its descriptor
+  on every path; `EP-M2` leaves the fallback's whole-target result unchanged,
+  except where another open error now takes away a record's evidence.
 - (2026-12-26) `EP-M1` limits widened to 240 production lines, 3 of
   configuration, and 12 files; `EP-M2` to 10 of configuration. `EP-M1`'s
   classifier must share the strict byte parser of `mount_table` rather than
@@ -420,6 +445,73 @@ Proposed, for approval.
   excluded), and 4 configuration lines, and 21 files counting this plan, from
   `git diff --numstat`. Review asked for the split, the injected sources, the
   examples, and the controls. Date/Author: desk; recorded by the implementer.
+- (2026-12-26) Review of `EP-M2` (`rc-110-execplan-1`), ruled at the desk.
+  `EP-M2` supplies the refusal callback and its tests; `EP-M4` the collector's
+  `renewed` input, which withholds the groups; 2.2.2 the sweep's record that
+  joins them, since its `PreviewPlanner` is the first to assemble an inventory.
+  A set that nothing reads would be dead code. Only `EPERM` is retried. The
+  claim of unchanged times is for the fingerprint-record parser alone.
+- (2026-12-26) The classifier's answer means something only on the file system
+  types the profile guard accepts. A FUSE or network mount answers access times
+  in a program or on a server, not by the flags read here, but the guard
+  refuses every such type, so nothing is removed there. Overlay needed its own
+  rule because the guard accepts it. Until 2.2.2's preview is joined to the
+  guard, it may announce a group on such a mount that the guard would refuse.
+- (2026-12-26) Second review of `EP-M2` (`rc-110-execplan-2`): an open error
+  other than `EPERM` was said to decline the target; it only takes the record's
+  evidence away, and a case with other evidence present now shows it.
+  `git_view` moved out of the value-only `fallback.py` into `fallback_git.py`.
+  The desk granted up to 30 production lines and 3 files over `EP-M2`'s limits.
+- (2026-12-26) Third review of `EP-M2` (`rc-110-execplan-3`): no acceptance
+  failure, and three pre-merge rows. The silent defaults for the renewal notice
+  are gone, the retry is a named open strategy, and a property covers the errno
+  rule. The report of renewals stays with 2.2.2, as ruled. 2.2.2 also takes the
+  report of evidence lost to another open error, which its preview does not
+  have yet. The desk granted `EP-M2` 18 files.
+- (2027-01-01) Review of `EP-M2` rejected leaving the report of renewed and
+  unread records to 2.2.2. The desk ruled that it moves here, through one
+  notice sink that 2.2.2 reuses, with the typed read result, the policy back in
+  `fallback.py`, and bounded events. This replaces the earlier ruling that the
+  report stays with 2.2.2. The desk accepted `EP-M2`'s and `EP-M3`'s overruns
+  of their limits. `EP-M2`: 550 production lines (130), 620 test lines (330),
+  65 documentation lines (30), 14 configuration lines (10), and 31 files
+  counting this plan (11). `EP-M3`, counted on the branch as it stood before
+  this change: 985 production lines (700), 1,260 test lines (1,200), 64
+  documentation lines (90), and 25 files (17). Date/Author: implementer.
+- (2027-01-01) The desk granted `EP-M2`'s size as counted above: 550 production
+  lines, 620 test lines, 65 documentation lines, 14 configuration lines, and 31
+  files. Reasons: the review's four rows, the splits that the 400-line limit
+  forced, and the docstrings that `AGENTS.md` requires. The layer is not to
+  grow further: a suggestion that is not a defect goes to a later milestone or
+  to 2.2.2 as a line here. The desk then asked for a test of the check before
+  deletion, within the grant, which takes the test lines to 683. It shows that
+  a target whose record goes unread there is kept only where no provenance
+  record stands in for the fingerprint family, as discovery's rule has it. The
+  desk also asked for the default Git query to be chosen by an `is None` test,
+  which takes production to 551 lines. Date/Author: desk; recorded by the
+  implementer.
+- (2027-01-01) A last local review of `EP-M2` suggested a thing that is not a
+  defect, left to 2.2.2 while this layer's production code may not grow: bound
+  or defer `ReadNotices.refused_targets`, which holds one path for each refused
+  target of a sweep. Date/Author: implementer.
+- (2027-01-01) Review found two ways to renew a record without a notice: a
+  record that goes between the refused open and the retry, and the structural
+  re-check, whose walk read records and discarded what it saw. The first now
+  keeps the refusal; the second reads names only, as its vetoes need no family.
+  Date/Author: implementer.
+- (2027-01-01) The desk lifted the freeze on tests and documents, not on
+  production code, for what review still found: tests of an incomplete scan's
+  notices, of when `survey` asks Git, of `fallback_check`, and a property that
+  an unread record decides as an absent one. Date/Author: desk; recorded by the
+  implementer.
+- (2027-01-01) The desk accepted 572 production, 753 test, 68 documentation and
+  14 configuration lines and 32 files on 1 January 2027, before this round, and
+  allowed the round's tests and documentation beyond that. It also asked for
+  two duplication exceptions that matched nothing to go. Totals counted at
+  commit `4027325a` against main `45644c5e` without the ExecPlans: 578
+  production, 1,089 test, 76 documentation and 8 configuration lines, and 34
+  files. The production lines above the grant are docstrings. Date/Author:
+  desk; recorded by the implementer.
 
 ## Surprises & discoveries
 
@@ -436,13 +528,20 @@ Proposed, for approval.
 - [x] (2026-12-26) `EP-M1` and `EP-M2` approved.
 - [x] (2026-12-26) `EP-M1`: implemented, repaired after review, and gated
   locally; the image witnesses run only in hosted CI, on the pull request.
-- [ ] `EP-M2`.
+- [x] (2026-12-26) `EP-M2`: implemented and gated locally (2,274 passed, 513
+  skipped), and the real-Cargo dry-run witness passed on a `relatime` mount.
 - [ ] `EP-M3`.
 - [ ] `EP-M4`, roadmap checkbox.
 - [x] (2026-12-27) Replayed onto main with the stack. The inventory holds
   main's three properties. Final gate run: `make fmt`, `check-fmt`, `lint`,
   `typecheck`, `markdownlint`, `nixie`, `audit` and `test` all pass, the tests
   on four workers (`PYTEST_XDIST_WORKERS=4`): 2,300 passed, 513 skipped.
+- [x] (2026-12-27) Replayed onto main with the stack. The inventory holds
+  main's three properties. Final gate run: `make fmt`, `check-fmt`, `lint`,
+  `typecheck`, `markdownlint`, `nixie`, `audit` pass. `test`, on four workers
+  (`PYTEST_XDIST_WORKERS=4`): 2,302 passed, 513 skipped, and 4 real sweeps
+  ended with status 3 on a host whose disk was over the pressure threshold;
+  their files pass with `--basetemp` on tmpfs.
 - [x] (2026-12-27) No test held the mount ID in the classifier's cache key.
   One now classes two directories alike but for that ID; with the ID dropped
   from the key, it alone of the classifier's tests fails.
@@ -454,6 +553,22 @@ Proposed, for approval.
   witnesses. Those skips provide no native qualification.
 
 ## Outcomes & retrospective
+
+`EP-M2`: `INV-noatime` failed first with a moved access time. It takes no
+`requires_git` marker and fails, not skips, when `GITHUB_ACTIONS` is set and a
+plain read moves no time, so it needs no configuration. The real-Cargo witness
+in `tests/test_atime_evidence.py` asserted the old renewal for a fallback
+target; it now requires every fingerprint file's time to stay. On a GitHub
+runner the witness names the filesystem it ran on in the warnings summary;
+record it here from the pull request's run (locally: ext4, `relatime`). Four
+planted faults each fail a test. A later planted fault, `ELOOP` retried like
+`EPERM`, fails the errno property. Net lines from
+`git diff --numstat origin/roadmap-2-1-2-m1...HEAD` (then from `ef6c67e`),
+after three reviews and without this plan: production 122, tests 273,
+documentation 38; 19 files with it. The 19 are over the first limit, because
+the required notice reaches `sweep.py` and four test modules. On 2026-12-27 the
+desk granted `EP-M2` 40 documentation lines and 19 files. Locally 2,274 tests
+passed and 513 were skipped.
 
 `EP-M1`, locally: the crafted cases failed on import before the module existed.
 Five planted faults each fail a test (a `disabled` or an `unavailable` mount
@@ -524,7 +639,8 @@ backslash, or a 21-digit ID always gives `unavailable`.
 - `INV-partial` (M3): one call without status anywhere gives no group.
 - `INV-preserved` (M4): each row of the table, as examples; a relaxation of the
   `disabled` or `unavailable` rule fails.
-- `INV-noatime` (M2): admission leaves fingerprint access times unchanged.
+- `INV-noatime` (M2): admission leaves unchanged the access times of the
+  records it reads as fingerprint evidence.
 - `INV-no-mutation` (M4): grouping under an audit hook raises no
   `os.remove`, `os.rmdir`, `os.rename`, `os.truncate`, or write-mode `open`.
 - `INV-memory` (M4): as under "Memory", over several targets.

@@ -217,6 +217,15 @@ magic, or a dep-info `.d` file whose target line names a `.rs` source.
 `incremental` is a rustc incremental cache with the `RSIC` magic in
 `dep-graph.bin` or `query-cache.bin`.
 
+Checking a fingerprint record does not make it look recently used: a sweep or a
+dry run opens it so that its access time stays as it was. Where the kernel
+refuses that, because another user owns the file, the record is read normally
+and its access time can change. A filesystem that ignores the request behaves
+the same. Reading the other two families can still change access times. Whole
+targets are not aged by access time, so none of this changes when one is
+removed. A record that cannot be opened for any other reason gives no evidence.
+Structured events count both cases, without naming the target.
+
 A revalidated provenance record may replace one missing family, so one live
 family plus a fresh record is enough; see
 [record verified output](#record-verified-output). Every other safeguard still
@@ -459,6 +468,16 @@ an operator can tell which tree a lock is for. When that file cannot be
 written, the sweep carries on, emits a `sidecar_publication` event with the
 outcome `failed`, and warns with the unit's digest and the step that failed
 (`create`, `write`, `sync` or `replace`).
+
+The fallback survey reads fingerprint records without renewing their access
+times, and asks Git about a candidate. At the end of a sweep, one event for
+each kind of failure says how often it happened: `evidence_read` with the
+outcome `refused` (the kernel would not leave the access time alone, so a plain
+open was tried) or `failed` (the record stayed unread; after a refusal both are
+counted), and `git_query` with the outcome `failed` (Git could not be run,
+timed out, or failed a question about a repository it had found). Each carries
+`count` and `error`, the lower-case `errno` or exception name, and no path. A
+sweep with nothing to report emits none.
 
 A missing lock does not prove that output is idle. These checks reduce races;
 they cannot prevent a build starting or a directory changing after the last

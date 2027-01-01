@@ -6,6 +6,7 @@ contracts exercise those branches with scripted readers, so the conservative
 behaviour is pinned without constructing a fragile filesystem.
 """
 
+import functools
 import typing as typ
 
 import pytest
@@ -14,12 +15,15 @@ from fault_doubles import raises_oserror, raises_runtime_error
 
 from rust_cleanup import fallback_survey
 from rust_cleanup.fallback import GIT_ABSENT, GIT_IGNORED, GIT_OWNED
-from rust_cleanup.fallback_survey import MAX_ENTRIES, survey
+from rust_cleanup.fallback_survey import MAX_ENTRIES
+from rust_cleanup.read_notices import DISCARD
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.provenance_store import ProvenanceStore
+
+survey = functools.partial(fallback_survey.survey, notices=DISCARD)
 
 
 def _broken_scan(_directory: Path, limit: int | None = None) -> tuple[object, ...]:

@@ -25,7 +25,6 @@ from rust_cleanup.diagnostics import (
 from rust_cleanup.evidence import DeclineReasonChecker
 from rust_cleanup.filesystem import (
     DirectoryDeleter,
-    ResolvedTarget,
     filesystem_identity,
     path_identity,
     usage_percent,
@@ -40,6 +39,7 @@ from rust_cleanup.observability import (
 from rust_cleanup.planning import Planner
 from rust_cleanup.plans import filesystem_sort_key
 from rust_cleanup.provenance_store import PROVENANCE_DIR_NAME, ProvenanceStore
+from rust_cleanup.read_notices import ReadNotices
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.removal import delete_directory, delete_leftover
@@ -132,9 +132,7 @@ class _CleanupSweep:
         unset = delete_leftover if run.delete_directory is None else None
         given = run.delete_leftover
         self.delete_leftover = unset if given is None else given
-        # The default checker consults the provenance store, so a verified
-        # record can substitute for exactly one missing artefact family. The
-        # store is adopted once the state store is known, so defer wiring.
+        # The default checker reads the provenance store, which is known later.
         self.fallback_checker: FallbackChecker | None = run.fallback
         self.mount_check = run.mount_check or mount_reason
 
@@ -151,15 +149,17 @@ class _CleanupSweep:
     def _adopt_state_siblings(self, run: CleanupRun) -> None:
         """Adopt the ports that live beside the persisted mode state.
 
-        The provenance store and receipt sink sit in the state directory, so
-        they follow an injected state store, not the environment default.
+        The provenance store and receipt sink follow an injected state store.
         """
         state_directory = self.store.path.parent
+        self.notices = ReadNotices()
         self.provenance = run.provenance or ProvenanceStore(
             state_directory / PROVENANCE_DIR_NAME
         )
         if self.fallback_checker is None:
-            self.fallback_checker = fallback_survey.checker_for(self.provenance)
+            self.fallback_checker = fallback_survey.checker_for(
+                self.provenance, notices=self.notices
+            )
         self.enrolment = Enrolment(
             provenance=self.provenance,
             admission=self.fallback_checker,
@@ -249,10 +249,13 @@ class _CleanupSweep:
         record_mount_receipts(self.receipts, scan.omissions, sweep_id=self.correlation)
         if not scan.complete:
             close_receipts(self.receipts, owned=self._owns_receipts)
+            self._report_notices()
             return abandon_sweep(self.roots, scan, self.trace, span)
         exempt = sweep_discovery.veto_exempt_targets(scan)
         self._build_ports(self.run, exempt)
-        targets, unresolved, escaped = self._resolve_targets(scan.targets)
+        targets, unresolved, escaped = sweep_discovery.identify_in_roots(
+            scan.targets, self.roots, self.identity_getter, warn=self.warn
+        )
         # Record each verified target before planning. This writes provenance
         # records, so it is an explicit step in the command sequence rather than
         # a side effect hidden inside resolution.
@@ -284,6 +287,7 @@ class _CleanupSweep:
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
+            self._report_notices()
         self.events.emit(
             "sweep",
             "finish",
@@ -300,34 +304,11 @@ class _CleanupSweep:
         )
         return outcome
 
-    def _resolve_targets(
-        self, targets: cabc.Iterable[Path]
-    ) -> tuple[
-        list[ResolvedTarget],
-        list[sweep_discovery.UnresolvedTarget],
-        list[discovery.Omission],
-    ]:
-        """Identify each in-root target, preserving the ones that fail.
-
-        This step reads and writes nothing: the enrolment that records verified
-        output runs in :meth:`execute` after resolution. A target that resolves
-        outside every effective root is returned as an
-        omission instead of an error: the roots, not the walk, define what may
-        be deleted, and an operator needs to see that something was excluded.
-
-        Returns
-        -------
-        tuple[list[ResolvedTarget], list[UnresolvedTarget], list[Omission]]
-            The identified targets, the preserved targets with their reasons,
-            and any target that escaped the effective roots.
-        """
-        kept, escaped = sweep_discovery.confine_targets(targets, self.roots)
-        resolved, unresolved = sweep_discovery.resolve_targets(
-            kept, self.identity_getter
+    def _report_notices(self) -> None:
+        """Report what the fallback's reads and queries could not do."""
+        self.notices.publish(
+            self.events, correlation=self.correlation, dry_run=self.run.dry_run
         )
-        if unresolved:
-            self.warn("Warning: preserving a target; cannot identify its filesystem")
-        return resolved, list(unresolved), escaped
 
     def _process_filesystem(
         self, identity: FilesystemIdentity, candidates: list[TargetCandidate]

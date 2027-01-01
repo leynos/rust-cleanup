@@ -6,20 +6,32 @@ run. They are separate from the sink's own contracts because the arrangement
 is the sweep, not the adapter.
 """
 
+import errno
 import socket
 import typing as typ
 from unittest import mock
 
+import pytest
+from cargo_fixture_support import write_incremental_session
 from conftest import (
     InactiveBuilds,
     RecordingSink,
     build_run,
     synthetic_identity,
 )
+from ext4_support import requires_git
+from fallback_support import partial_target
+from git_repo_support import init_repository
 from metrics_support import RecordingSender, arrange_stale_target
+from notice_support import inject_opener, scripted_opener
+from sweep_support import inert_sweep
 
 from rust_cleanup import cleanup_scan_roots
-from rust_cleanup.metrics import StatsdEndpoint, StatsdEventSink
+from rust_cleanup.metrics import (
+    StatsdEndpoint,
+    StatsdEventSink,
+    configured_event_sink,
+)
 from rust_cleanup.observability import OPERATIONS, EventEmitter, FanoutEventSink
 from rust_cleanup.state import StateStore
 from rust_cleanup.statsd_transport import UdpSender
@@ -27,7 +39,6 @@ from rust_cleanup.statsd_transport import UdpSender
 if typ.TYPE_CHECKING:
     from pathlib import Path
 
-    import pytest
     from conftest import RunOptions
 
     from rust_cleanup.filesystem import DirectoryDeleter
@@ -187,3 +198,40 @@ def test_a_failed_resolution_is_not_retried_for_later_lines(
         if record.name == "rust_cleanup.metrics" and record.levelname == "WARNING"
     ]
     assert len(warnings) == 1, "the sink did not warn exactly once for the batch"
+
+
+@requires_git
+@pytest.mark.parametrize(
+    ("code", "outcome"),
+    [(errno.EPERM, "refused"), (errno.EACCES, "failed")],
+    ids=["refused", "unread"],
+)
+def test_a_sweep_exports_what_it_could_not_read_or_ask(
+    code: int, outcome: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The real sinks carry each series with its count, and no path."""
+    repository = init_repository(tmp_path / "repo")
+    write_incremental_session(partial_target(repository) / "debug")
+    # Git finds the repository and then cannot answer for it.
+    (repository / ".git" / "index").write_bytes(b"not an index")
+    inject_opener(monkeypatch, scripted_opener(code))
+    captured = RecordingSender()
+    sink = configured_event_sink(
+        {"RUST_CLEANUP_STATSD_ENDPOINT": "127.0.0.1"},
+        resolve=lambda _endpoint: captured,
+    )
+
+    inert_sweep(repository, tmp_path, events=EventEmitter(sink=sink))
+
+    exported = [
+        line
+        for line in captured.lines
+        if line.startswith(("rust_cleanup.evidence_read.", "rust_cleanup.git_query."))
+    ]
+    tags = "mode:unset,dry_run:false"
+    assert exported == [
+        f"rust_cleanup.{operation}.{series}:1|c|#outcome:{result},{tags}"
+        for operation, result in (("evidence_read", outcome), ("git_query", "failed"))
+        for series in ("span", "count")
+    ], "the exported series"
+    assert str(tmp_path) not in "\n".join(captured.lines), "a path was exported"

@@ -29,6 +29,10 @@ import typing as typ
 from pathlib import Path
 
 from rust_cleanup.fallback import GIT_ABSENT, GIT_IGNORED, GIT_OWNED
+from rust_cleanup.read_notices import error_name
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
 
 # Git is queried, never modified, so it needs no interactive input and no index
 # refresh. A short timeout keeps an unreachable hook or a network filesystem
@@ -177,8 +181,18 @@ def git_executable() -> str | None:
     return str(Path(found).resolve())
 
 
+# Told why Git gave no answer, as a stable lower-case name.
+type Unanswered = cabc.Callable[[str], object] | None
+
+
+def _report(unanswered: Unanswered, error: str) -> None:
+    """Pass the reason to a caller that asked for it."""
+    if unanswered is not None:
+        unanswered(error)
+
+
 def _invoke(
-    arguments: list[str], *, directory: Path
+    arguments: list[str], *, directory: Path, unanswered: Unanswered = None
 ) -> subprocess.CompletedProcess[bytes] | None:
     """Run one Git query, or report that Git could not be asked.
 
@@ -188,6 +202,8 @@ def _invoke(
         Git sub-arguments, without the leading ``git``.
     directory : pathlib.Path
         Working directory for the query.
+    unanswered : Unanswered, default=None
+        Told why, when Git could not be asked.
 
     Returns
     -------
@@ -198,6 +214,7 @@ def _invoke(
     """
     executable = git_executable()
     if executable is None:
+        _report(unanswered, "no_git")
         return None
     try:
         return subprocess.run(  # ruff: ignore[subprocess-without-shell-equals-true] - fixed absolute argv.
@@ -209,11 +226,18 @@ def _invoke(
             timeout=_TIMEOUT_SECONDS,
             check=False,
         )
-    except OSError, subprocess.SubprocessError:
-        return None
+    except subprocess.TimeoutExpired:
+        _report(unanswered, "timeout")
+    except OSError as error:
+        _report(unanswered, error_name(error.errno))
+    except subprocess.SubprocessError as error:
+        _report(unanswered, type(error).__name__.lower())
+    return None
 
 
-def _run(arguments: list[str], *, directory: Path, limit: int) -> bytes | None:
+def _run(
+    arguments: list[str], *, directory: Path, limit: int, unanswered: Unanswered
+) -> bytes | None:
     """Run one Git query and return its standard output.
 
     Parameters
@@ -224,6 +248,9 @@ def _run(arguments: list[str], *, directory: Path, limit: int) -> bytes | None:
         Working directory for the query.
     limit : int
         Maximum bytes of standard output retained.
+    unanswered : Unanswered
+        As for :func:`_invoke`. A failing status is not reported here: outside
+        a repository that is Git's answer.
 
     Returns
     -------
@@ -232,13 +259,13 @@ def _run(arguments: list[str], *, directory: Path, limit: int) -> bytes | None:
         absence, and timeout are all reported the same way, because each means
         the question was not answered.
     """
-    completed = _invoke(arguments, directory=directory)
+    completed = _invoke(arguments, directory=directory, unanswered=unanswered)
     if completed is None or completed.returncode != 0:
         return None
     return completed.stdout[:limit]
 
 
-def _is_ignored(repository: Path, path: Path) -> bool | None:
+def _is_ignored(repository: Path, path: Path, unanswered: Unanswered) -> bool | None:
     """Report whether ``repository`` ignores ``path``.
 
     Returns
@@ -251,7 +278,9 @@ def _is_ignored(repository: Path, path: Path) -> bool | None:
         ownership.
     """
     completed = _invoke(
-        ["check-ignore", "--quiet", "--", str(path)], directory=repository
+        ["check-ignore", "--quiet", "--", str(path)],
+        directory=repository,
+        unanswered=unanswered,
     )
     if completed is None:
         return None
@@ -259,10 +288,13 @@ def _is_ignored(repository: Path, path: Path) -> bool | None:
         return True
     if completed.returncode == 1:
         return False
+    _report(unanswered, "exit_status")
     return None
 
 
-def _has_tracked_descendant(repository: Path, path: Path) -> bool:
+def _has_tracked_descendant(
+    repository: Path, path: Path, unanswered: Unanswered
+) -> bool:
     """Report whether ``repository`` tracks any file beneath ``path``.
 
     Returns
@@ -276,13 +308,17 @@ def _has_tracked_descendant(repository: Path, path: Path) -> bool:
     completed = _invoke(
         ["--literal-pathspecs", "ls-files", "-z", "--", str(path)],
         directory=repository,
+        unanswered=unanswered,
     )
-    if completed is None or completed.returncode != 0:
+    if completed is None:
+        return True
+    if completed.returncode != 0:
+        _report(unanswered, "exit_status")
         return True
     return bool(completed.stdout)
 
 
-def git_ownership(path: Path) -> str:
+def git_ownership(path: Path, *, unanswered: Unanswered = None) -> str:
     """Return Git's view of one candidate directory.
 
     A candidate is :data:`rust_cleanup.fallback.GIT_IGNORED` only when a
@@ -292,6 +328,9 @@ def git_ownership(path: Path) -> str:
     ----------
     path : pathlib.Path
         Directory considered for reclamation.
+    unanswered : Unanswered, default=None
+        Told why, when a question got no answer. The view is the same with or
+        without it.
 
     Returns
     -------
@@ -309,20 +348,20 @@ def git_ownership(path: Path) -> str:
         candidate = path.resolve(strict=False)
     except OSError, RuntimeError:
         return GIT_ABSENT
-    repository = repository_root(candidate)
+    repository = repository_root(candidate, unanswered=unanswered)
     if repository is None:
         return GIT_ABSENT
-    ignored = _is_ignored(repository, candidate)
+    ignored = _is_ignored(repository, candidate, unanswered)
     if ignored is None:
         return GIT_ABSENT
     if not ignored:
         return GIT_OWNED
-    if _has_tracked_descendant(repository, candidate):
+    if _has_tracked_descendant(repository, candidate, unanswered):
         return GIT_OWNED
     return GIT_IGNORED
 
 
-def repository_root(path: Path) -> Path | None:
+def repository_root(path: Path, *, unanswered: Unanswered = None) -> Path | None:
     """Return the working-tree root of the repository enclosing ``path``.
 
     A linked worktree reports its own root, not the main checkout's, because
@@ -333,6 +372,8 @@ def repository_root(path: Path) -> Path | None:
     ----------
     path : pathlib.Path
         Directory inside a repository.
+    unanswered : Unanswered, default=None
+        Told why, when Git could not be asked.
 
     Returns
     -------
@@ -344,7 +385,12 @@ def repository_root(path: Path) -> Path | None:
     >>> repository_root(Path("/nonexistent/candidate")) is None
     True
     """
-    output = _run(["rev-parse", "--show-toplevel"], directory=path, limit=1 << 16)
+    output = _run(
+        ["rev-parse", "--show-toplevel"],
+        directory=path,
+        limit=1 << 16,
+        unanswered=unanswered,
+    )
     if not output:
         return None
     # Git terminates the path with one newline; strip only that, so a worktree

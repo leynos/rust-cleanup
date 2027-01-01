@@ -26,9 +26,12 @@ import dataclasses
 import typing as typ
 
 from rust_cleanup.cargo_artefacts import MINIMUM_FAMILIES
+from rust_cleanup.read_notices import DISCARD
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
+
 
 # Fixed omission tokens. They are part of the operator-facing contract and of
 # the local receipts, so they are stable and never carry a path.
@@ -211,6 +214,38 @@ def needs_git(*, vetoed: bool, evidence_units: int) -> bool:
     return not vetoed and evidence_units >= MINIMUM_FAMILIES
 
 
+def git_view(
+    ask: cabc.Callable[[], object], *, vetoed: bool, evidence_units: int
+) -> str:
+    """Take Git's view, asking only if the answer could change the verdict.
+
+    The query can run a nested repository's program.
+
+    Parameters
+    ----------
+    ask : collections.abc.Callable[[], object]
+        Puts the question.
+    vetoed : bool
+        Whether a veto already declines the candidate.
+    evidence_units : int
+        The validated families and matched records found.
+
+    Returns
+    -------
+    str
+        ``ignored`` or ``owned`` as Git answered; otherwise ``absent``, which
+        covers a question not put and one that failed.
+
+    Examples
+    --------
+    >>> git_view(lambda: "ignored", vetoed=True, evidence_units=2)
+    'absent'
+    """
+    asked = needs_git(vetoed=vetoed, evidence_units=evidence_units)
+    answer = ask() if asked else GIT_ABSENT
+    return str(answer) if answer in {GIT_IGNORED, GIT_OWNED} else GIT_ABSENT
+
+
 def decline(observation: FallbackObservation) -> str | None:
     """Return the fixed reason the fallback declines a candidate, or ``None``.
 
@@ -331,7 +366,8 @@ def fallback_check(path: Path) -> str | None:
     """
     from rust_cleanup import fallback_survey  # deferred: this module stays value-only.
 
-    return decline(fallback_survey.survey(path))
+    # This record-free default belongs to no sweep, so it reports nothing.
+    return decline(fallback_survey.survey(path, notices=DISCARD))
 
 
 def veto_token(path: Path) -> str | None:

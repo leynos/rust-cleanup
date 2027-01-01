@@ -121,6 +121,18 @@ def test_every_counter_field_and_the_two_derived_series_are_mapped() -> None:
     )
 
 
+def test_every_counter_series_is_named_as_a_total() -> None:
+    """Dropping the suffix would rename a Prometheus counter."""
+    misnamed = [
+        _name(rule)
+        for rule in _rules()
+        if _matched_segment(rule) in COUNTER_FIELDS - {"duration_ms"}
+        and _name(rule) != f"rust_cleanup_${{1}}_{_matched_segment(rule)}_total"
+    ]
+
+    assert not misnamed, f"misnamed counters: {misnamed}"
+
+
 def test_every_rule_carries_the_same_label_set() -> None:
     """No metric family can be split by a rule with a different label set."""
     label_sets = [tuple(sorted(_labels(rule))) for rule in _rules()]

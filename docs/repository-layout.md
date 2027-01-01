@@ -13,10 +13,11 @@ of an option.
   disposable Cargo output and refuse source trees. `discovery.scan_target_dirs`
   is the only public tree query and always reports its failure count. See
   [Discovery queries must expose failure](developers-guide.md#discovery-queries-must-expose-failure).
-- `fallback.py`, `fallback_survey.py`, `cargo_artefacts.py`,
-  `bounded_reads.py`, and `git_evidence.py` recognize partially cleaned output
-  from independent evidence: Git ownership, content-validated Cargo artefact
-  families, and a tree-shape veto.
+- `fallback.py`, `fallback_survey.py`, `fallback_entries.py`, `read_notices.py`,
+  `fallback_git.py`, `cargo_artefacts.py`, `bounded_reads.py`, and
+  `git_evidence.py` recognize partially cleaned output from independent
+  evidence: Git ownership, content-validated Cargo artefact families, and a
+  tree-shape veto.
 - `provenance.py`, `provenance_store.py`, and `provenance_identity.py` record
   positively verified output directories and revalidate their identity before a
   record is used.
@@ -57,12 +58,13 @@ of an option.
   groups. The group records are not used yet.
 - `receipts.py` writes bounded local decision receipts, `render.py` owns human
   rendering, and `trust_output.py` implements `--trust-output`.
-- `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
-  lifecycle telemetry. `metrics.py` composes the optional StatsD sink over the
-  same port and applies its warn-once policy, `statsd_lines.py` derives its
-  series from the record vocabulary, `statsd_endpoint.py` parses the deployment
-  setting into an unset, malformed, or usable outcome, and
-  `statsd_transport.py` resolves the endpoint and sends the datagrams.
+- `observability.py`, `event_vocabulary.py`, `sweep_telemetry.py`, and
+  `timing.py` report bounded lifecycle telemetry. `metrics.py` composes the
+  optional StatsD sink over the same port and applies its warn-once policy,
+  `statsd_lines.py` derives its series from the record vocabulary,
+  `statsd_endpoint.py` parses the deployment setting into an unset, malformed,
+  or usable outcome, and `statsd_transport.py` resolves the endpoint and sends
+  the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
 existing repository automation tests and the independent sweep model.

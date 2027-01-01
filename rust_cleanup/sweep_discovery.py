@@ -305,3 +305,51 @@ def resolve_targets(
         seen.add(found.path)
         resolved.append(found)
     return resolved, tuple(unresolved)
+
+
+def identify_in_roots(
+    targets: cabc.Iterable[Path],
+    roots: cabc.Sequence[Path],
+    identity_getter: IdentityGetter,
+    *,
+    warn: cabc.Callable[[str], None],
+) -> tuple[list[ResolvedTarget], list[UnresolvedTarget], list[discovery.Omission]]:
+    """Identify each in-root target, preserving the ones that fail.
+
+    This step writes nothing: the sweep enrols verified output after it. A
+    target that resolves outside every effective root is returned as an
+    omission instead of an error: the roots, not the walk, define what may be
+    deleted, and an operator needs to see that something was excluded.
+
+    Parameters
+    ----------
+    targets : collections.abc.Iterable[pathlib.Path]
+        Discovered targets.
+    roots : collections.abc.Sequence[pathlib.Path]
+        Effective scan roots.
+    identity_getter : IdentityGetter
+        Names the filesystem of a target.
+    warn : collections.abc.Callable[[str], None]
+        Told once when any target cannot be identified.
+
+    Returns
+    -------
+    tuple[list[ResolvedTarget], list[UnresolvedTarget], list[Omission]]
+        The identified targets, the preserved targets with their reasons, and
+        any target that escaped the effective roots.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> from rust_cleanup.filesystem import filesystem_identity
+    >>> found, unknown, escaped = identify_in_roots(
+    ...     [Path("/elsewhere")], [Path("/srv")], filesystem_identity, warn=print
+    ... )
+    >>> found, unknown, [omission.reason for omission in escaped]
+    ([], [], ['outside-root'])
+    """
+    kept, escaped = confine_targets(targets, roots)
+    resolved, unresolved = resolve_targets(kept, identity_getter)
+    if unresolved:
+        warn("Warning: preserving a target; cannot identify its filesystem")
+    return resolved, list(unresolved), escaped

@@ -15,6 +15,15 @@ from rust_cleanup.diagnostics import (
     PROTECT_LEASE_HELD,
     PROTECT_LEASE_UNKNOWN,
 )
+from rust_cleanup.event_vocabulary import (
+    BOOLEAN_FIELDS,
+    COUNTER_FIELDS,
+    LIFECYCLES,
+    MODES,
+    OPERATIONS,
+    OUTCOMES,
+    TOKEN_FIELDS,
+)
 from rust_cleanup.render import LineFormatter
 
 if typ.TYPE_CHECKING:
@@ -27,75 +36,6 @@ _LIVE_LOGGER_NAME = "rust_cleanup"
 _EVENT_LOGGER = logging.getLogger(f"{_LIVE_LOGGER_NAME}.events")
 _DIAGNOSTICS_LOGGER = logging.getLogger(f"{_LIVE_LOGGER_NAME}.diagnostics")
 
-OPERATIONS = frozenset({
-    "invocation",
-    "sweep",
-    "discovery",
-    "lock",
-    "state_load",
-    "state_save",
-    "active_build_inspection",
-    "filesystem_decision",
-    "deletion",
-    "recovery_watermark",
-    "unresolved_pressure",
-    "sidecar_publication",
-})
-LIFECYCLES = frozenset({"start", "finish"})
-MODES = frozenset({"normal", "pressure", "critical"})
-OUTCOMES = frozenset({
-    "completed",
-    "failed",
-    "acquired",
-    "contended",
-    "loaded",
-    "absent",
-    "malformed",
-    "saved",
-    "clean",
-    "uncertain",
-    "complete",
-    "incomplete",
-    "reached",
-    "not_reached",
-    "skipped",
-    "unresolved",
-})
-# How many candidates each fixed protection reason kept.
-_PROTECTION_COUNTERS = frozenset({
-    "protected_active_build",
-    "protected_changed",
-    "protected_lease_held",
-    "protected_lease_custody_pending",
-    "protected_lease_unknown",
-    "protected_path_replaced",
-})
-COUNTER_FIELDS = _PROTECTION_COUNTERS | frozenset({
-    "duration_ms",
-    "scanned",
-    "protected",
-    "eligible",
-    "deleted",
-    "failed",
-    "holdings",
-    "filesystems",
-    "unknown_activity",
-    "unidentified",
-    "omitted",
-    "roots",
-    "uncertain_inspections",
-    "retried_processes",
-    "retry_rounds",
-    "unsettled_processes",
-})
-TOKEN_FIELDS = frozenset({
-    "operation",
-    "lifecycle",
-    "outcome",
-    "correlation",
-    "mode",
-})
-BOOLEAN_FIELDS = frozenset({"dry_run"})
 FIELDS = COUNTER_FIELDS | TOKEN_FIELDS | BOOLEAN_FIELDS
 _TOKEN = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
 _MAX_COUNTER = 10**12

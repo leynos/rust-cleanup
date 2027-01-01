@@ -487,6 +487,11 @@ Tests script the ports instead of patching module attributes.
   would still accept the directory, and whether the live path is still the
   planned directory inside an effective root. `evidence.py` and
   `FilesystemScopeResolver` (`sweep_discovery.py`) implement the latter two.
+- Target identification happens in `sweep_discovery.identify_in_roots`, which
+  the sweep calls after a complete scan; the sweep holds no resolving step of
+  its own. A target outside every effective root comes back as an omission, one
+  that cannot be identified comes back with its reason, and `warn` is called
+  once if any cannot. The function writes nothing; enrolment follows it.
 - Target inventory (`activity.py`). Planning and the deletion pass share one
   implementation of the walk, `inventory_target`, but not one traversal: with
   the default getter, planning walks each target once, and the check just
@@ -618,11 +623,20 @@ Tests script the ports instead of patching module attributes.
   partially cleaned output. `fallback.py` holds the pure decision over
   `FallbackObservation` and the fixed tokens; `fallback_check` is the default
   survey-and-decide callable. `fallback_survey.py` performs the single bounded
-  walk (`MAX_ENTRIES`), finds profiles by shape (a directory holding
-  `.fingerprint`, `deps`, or `incremental`), and returns the observation;
-  `checker_for(store)` composes it with a provenance store. Discovery applies
-  the fallback only to the base tokens in `cargo_layout.RECONSIDERABLE`, and
-  never surveys a target the base rule accepts.
+  walk (`MAX_ENTRIES`), takes Git's view through `fallback.git_view`, finds
+  profiles by shape (a directory holding `.fingerprint`, `deps`, or
+  `incremental`), and returns the observation. It calls `fallback_entries.py`,
+  which reads the structural vetoes of the entries the walk meets, including
+  for the re-check before deletion, which reads names only. Its
+  `child_directories` returns the child directories to visit, leaving out
+  holding directories. A symbolic link, an entry on another device, or one that
+  cannot be inspected records a veto and stops the traversal, and it returns
+  `None`. `checker_for(store, *, notices)` composes it with a provenance store.
+  `notices` is required there, as it is in `survey`, `has_fingerprint_record`
+  and `profile_families`, so that no caller drops a report by leaving it out.
+  Discovery applies the fallback only to the base tokens in
+  `cargo_layout.RECONSIDERABLE`, and never surveys a target the base rule
+  accepts.
 - `cargo_artefacts.py` validates the three artefact families by content, using
   `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
   helper. The fallback survey and the provenance store read through the same
@@ -630,7 +644,8 @@ Tests script the ports instead of patching module attributes.
 - `GitOwnership` (`git_evidence.py`) is the port for the Git adapter. The
   adapter strips Git's repository-redirection variables, resolves `git`
   absolutely with `shutil.which`, and reports an absent Git, a failed query,
-  and a timeout alike as absent evidence.
+  and a timeout alike as absent evidence, and tells an `unanswered` callback
+  why a question got no answer.
 - `provenance_identity.py` reads the ext4 generation-bearing identity;
   `provenance.py` holds the record value and the revalidation rule;
   `provenance_store.py` is the atomic, owner-only store. `decline_reason` and
@@ -818,6 +833,30 @@ tools.
   `unavailable` rather than raising. It reads through a `MountSources`, so
   tests script that instead of patching. `tests/test_atime_mounts.py` covers it
   with crafted tables.
+- The fallback survey reads fingerprint records with
+  `bounded_reads.read_record`, which returns `Evidence`, `Unreadable`, or
+  `None` for an absent file. A refusal is never dropped: where the file goes,
+  or stops being regular, after the flag is refused, the result is an
+  `Evidence` with no bytes. The structural re-check reads names only, and no
+  record. `open_without_renewal` asks with `O_NOATIME` and retries without it
+  only on `EPERM`; either result says that the flag was refused.
+  `bounded_reads.read_prefix` and `opened_regular` open plainly.
+  `tests/test_fallback_noatime.py` covers the reads, and fails rather than
+  skips on a GitHub runner where access times do not move.
+- `rust_cleanup/read_notices.py` holds what those reads and the Git query could
+  not do. The sweep owns one `ReadNotices`, `fallback_survey.checker_for` takes
+  it, and each survey reports to its own candidate's view. A survey that
+  gathers no age evidence reports to `DISCARD`. At the end of a sweep,
+  `publish` emits `evidence_read` and `git_query` events with counts and error
+  names, never paths. `read_notices.error_name` turns an `errno` into its
+  lower-case symbolic name, or `unknown`. `refused_targets` is kept for the
+  preview of roadmap task 2.2.2, which is to use the same sink.
+  `tests/test_read_notices.py` covers it.
+- `rust_cleanup/fallback_git.py` is the survey's Git adapter: `ask_git` returns
+  the answer, or `QueryFailed` for an `OSError` or `RuntimeError`.
+  `QueryFailed.error` is the `errno` name that `error_name` gives, or the
+  exception's lower-case type name where there is no `errno`.
+  `fallback.git_view` decides whether to ask and reads the answer.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
@@ -853,12 +892,13 @@ The StatsD export is an outbound adapter, decided in
 [ADR 003](adr-003-statsd-metrics-export.md). Keep the following boundaries when
 changing it:
 
-- The record vocabulary in `observability.py` is the contract, not the
-  exporter. Never add a field to a record so it can be exported; derive the
-  series from a field that already exists, as `statsd_lines.py` does. The same
-  rule covers labels: `outcome`, `mode`, and `dry_run` are exported because
-  they are already validated vocabularies, and a path, a mount point, or a
-  correlation token must never become one.
+- The record vocabulary is the contract, not the exporter. Its fixed sets are in
+  `event_vocabulary.py`, and `observability.py` validates every record against
+  them. Never add a field to a record so it can be exported; derive the series
+  from a field that already exists, as `statsd_lines.py` does. The same rule
+  covers labels: `outcome`, `mode`, and `dry_run` are exported because they are
+  already validated vocabularies, and a path, a mount point, or a correlation
+  token must never become one.
 - Change `tests/telemetry_vocabulary.py` together with that vocabulary. It is
   the copy that the property tests draw from and compare with, written out so
   that a mistake in production cannot also change what they expect.

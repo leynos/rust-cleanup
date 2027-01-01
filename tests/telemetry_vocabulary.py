@@ -9,14 +9,15 @@ its vocabulary from the code under test.
 OPERATIONS = frozenset(
     "invocation sweep discovery lock state_load state_save deletion "
     "active_build_inspection filesystem_decision recovery_watermark "
-    "unresolved_pressure sidecar_publication".split()
+    "unresolved_pressure sidecar_publication evidence_read git_query".split()
 )
 LIFECYCLES = frozenset({"start", "finish"})
 MODES = frozenset({"normal", "pressure", "critical"})
 # ruff: ignore[split-static-string] - a word list reads better here.
 OUTCOMES = frozenset(
     "completed failed acquired contended loaded absent malformed saved clean "
-    "uncertain complete incomplete reached not_reached skipped unresolved".split()
+    "uncertain complete incomplete reached not_reached skipped unresolved "
+    "refused".split()
 )
 # ruff: ignore[split-static-string] - a word list reads better here.
 COUNTER_FIELDS = frozenset(
@@ -25,9 +26,9 @@ COUNTER_FIELDS = frozenset(
     "uncertain_inspections retried_processes unsettled_processes "
     "protected_active_build protected_changed protected_lease_held "
     "protected_lease_unknown protected_lease_custody_pending "
-    "protected_path_replaced".split()
+    "protected_path_replaced count".split()
 )
 # ruff: ignore[split-static-string] - a word list reads better here.
-TOKEN_FIELDS = frozenset("operation lifecycle outcome correlation mode".split())
+TOKEN_FIELDS = frozenset("operation lifecycle outcome correlation mode error".split())
 BOOLEAN_FIELDS = frozenset({"dry_run"})
 FIELDS = COUNTER_FIELDS | TOKEN_FIELDS | BOOLEAN_FIELDS

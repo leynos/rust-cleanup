@@ -111,8 +111,8 @@ which must be preserved. See design-doc.md §§11.2, 11.6–11.7.
     with `O_NOATIME`.
   - See
     [design §11.7](design-doc.md#117-access-time-and-resource-limits).
-  - Success: the dry-run witness, which today requires an access time to advance
-    for a fallback-admitted target, requires every one to stay, or that target's
+  - Success: the dry-run witness passes on real Cargo output: for a
+    fallback-admitted target every access time stays, or that target's
     access-time evidence is reported unavailable.
   - Candidate approach: open the fallback's evidence with `O_NOATIME`, and on
     `EPERM`, which the kernel gives for another user's file, open it without and
@@ -224,8 +224,11 @@ planner. See design-doc.md §11.4.
     Orphans, links, cross-device members, empty
     fingerprints, and unsupported atime/layout evidence remain unselected. A
     sweep that admits a target through the partial-output fallback, reading with
-    `O_NOATIME`, leaves every fingerprint access time unchanged, or reports
-    that target's access-time evidence as unavailable. The production access-time
+    `O_NOATIME`, leaves unchanged the access time of every record it reads as
+    fingerprint evidence, or reports that target's access-time evidence as
+    unavailable. The sweep reports refused
+    and unread records, and failed Git queries, as bounded events without paths.
+    The production access-time
     classifier of design §11.7 passes the crafted `mountinfo` cases and the
     mount-image witnesses that the test one passes, which is then deleted, and
     preserves partial candidates on `disabled` and `unavailable` mounts; a test
@@ -257,6 +260,10 @@ implementation gate explicit. See design-doc.md §§11.3, 11.5, 11.8.
   - Requires 2.1.2 and 2.2.1.
   - See
     [design §§11.5 and 11.8](design-doc.md#115-disjoint-planning-and-common-recovery).
+  - The events for refused and unread fingerprint records are delivered by
+    2.1.2; the preview reuses its notice sink to name the affected targets.
+  - Known limit until the guard of 3.1.1 is connected: the preview may announce
+    a group on a file system type that the guard would refuse.
   - Success: a recent target can show old groups; a whole-target plan contains
     no descendants. Preview writes no payload or mode state, passes stable
     rendering snapshots, and cannot silently request an unavailable mutating

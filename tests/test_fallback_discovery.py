@@ -23,6 +23,7 @@ from git_repo_support import init_repository, linked_worktree, skip_inside_repos
 
 from rust_cleanup.discovery import fallback_check, scan_target_dirs
 from rust_cleanup.fallback_survey import survey
+from rust_cleanup.read_notices import DISCARD
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -238,7 +239,7 @@ def test_the_survey_reports_every_family_it_found(tmp_path: Path) -> None:
         repository, "fingerprint", "metadata", "incremental", "dep-info"
     )
 
-    observation = survey(candidate)
+    observation = survey(candidate, notices=DISCARD)
 
     assert observation.families == {"fingerprint", "rustc-output", "incremental"}, (
         f"the survey reported the wrong families: {sorted(observation.families)}"
