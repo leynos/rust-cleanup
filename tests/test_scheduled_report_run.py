@@ -46,13 +46,16 @@ RECORDER = {
 }
 
 
-def _act(root: Path, event: str, jobs: cabc.Mapping[str, typ.Any]) -> tuple[Path, str]:
+def _act(
+    root: Path, event: str, jobs: cabc.Mapping[str, typ.Any], *, status: int
+) -> tuple[Path, str]:
     """Run *jobs* for *event* with the recorder in place of the shared action.
 
     Returns
     -------
     tuple[pathlib.Path, str]
-        The directory that the jobs write to, and the log for a message.
+        The directory that the jobs write to, and the log for a message. ``act``
+        must exit with *status*, which is 1 when a job is planned to fail.
     """
     act = shutil.which("act")
     assert act is not None, "RUN_ACT_VALIDATION=1 requires act on PATH"
@@ -82,7 +85,9 @@ def _act(root: Path, event: str, jobs: cabc.Mapping[str, typ.Any]) -> tuple[Path
         env={"PATH": os.environ["PATH"], "HOME": str(root / "home")},
         timeout=60,
     )
-    return record, done.stdout + done.stderr
+    log = done.stdout + done.stderr
+    assert done.returncode == status, log[-2000:]
+    return record, log
 
 
 def _planned(result: str) -> dict[str, typ.Any]:
@@ -91,12 +96,14 @@ def _planned(result: str) -> dict[str, typ.Any]:
     Returns
     -------
     dict[str, Any]
-        A job that succeeds, fails or is skipped.
+        A job that is skipped, or leaves a file with its own name and then
+        succeeds or fails.
     """
+    end = "false" if result == "failure" else "true"
     return {
         "runs-on": "ubuntu-latest",
         "if": "false" if result == "skipped" else "true",
-        "steps": [{"run": "exit 1" if result == "failure" else "true"}],
+        "steps": [{"run": f'touch "$RECORD/$GITHUB_JOB"; {end}'}],
     }
 
 
@@ -118,13 +125,16 @@ def test_the_job_reports_only_a_failed_schedule(
     results = dict.fromkeys(report["needs"], "success") | {report["needs"][-1]: last}
     jobs = {job: _planned(result) for job, result in results.items()}
 
-    record, log = _act(tmp_path, event, {**jobs, "report-failure": report})
+    jobs["report-failure"] = report
+    record, log = _act(tmp_path, event, jobs, status=int(last == "failure"))
 
-    written = record / "inputs.json"
+    # An error in act fails the run too, and would otherwise read as no report.
+    expected = {job for job, result in results.items() if result != "skipped"}
     is_reported = (event, last) == ("schedule", "failure")
-    assert written.exists() == is_reported, log
+    expected |= {"inputs.json"} if is_reported else set()
+    assert {path.name for path in record.iterdir()} == expected, log
     if is_reported:
-        inputs = json.loads(written.read_text(encoding="utf-8"))
+        inputs = json.loads((record / "inputs.json").read_text(encoding="utf-8"))
         seen = {
             job: need["result"] for job, need in json.loads(inputs["needs"]).items()
         }
@@ -168,7 +178,7 @@ def test_the_condition_holds_for_exactly_the_failed_results(
     }
 
     probes = {case: _probe(condition, *values) for case, values in cases.items()}
-    record, log = _act(tmp_path, "push", probes)
+    record, log = _act(tmp_path, "push", probes, status=0)
 
     ran = {path.name for path in record.iterdir()}
     assert ran == {
