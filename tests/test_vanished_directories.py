@@ -81,7 +81,9 @@ def test_a_root_removed_during_the_walk_makes_the_scan_incomplete(
     scan = scan_target_dirs(root)
 
     assert not scan.complete, "losing the root must make the scan incomplete"
-    assert scan.causes == {"missing": 1}, "the loss must be one missing-path failure"
+    assert (scan.vanished, set(scan.causes)) == (0, {"missing"}), (
+        "the loss must be a missing-path failure, with nothing counted as vanished"
+    )
 
 
 def test_a_root_replaced_during_the_walk_makes_the_scan_incomplete(
@@ -136,10 +138,10 @@ def test_a_candidate_removed_during_inspection_is_never_accepted(
     assert scan.complete, "and must not make the scan incomplete"
 
 
-def test_nothing_inside_a_candidate_dropped_as_vanished_is_offered(
+def test_nothing_inside_a_candidate_that_keeps_losing_paths_is_offered(
     tmp_path: Path,
 ) -> None:
-    """A path lost inside a candidate drops it and everything below it."""
+    """A second loss inside it drops the candidate and fails the scan."""
     root, _, target = _tree(tmp_path)
     make_target(target, "nested", 1.0)
 
@@ -155,7 +157,43 @@ def test_nothing_inside_a_candidate_dropped_as_vanished_is_offered(
 
     scan = scan_target_dirs(root, mount_check=losing)
 
-    assert (scan.targets, scan.vanished) == ((), 1), "nothing inside may be offered"
+    assert (scan.targets, scan.causes) == ((), {"missing": 1}), (
+        "nothing inside may be offered, and the scan must be incomplete"
+    )
+
+
+def test_a_candidate_that_loses_one_path_is_judged_again(tmp_path: Path) -> None:
+    """The loss is counted and the candidate is still offered."""
+    root, _, target = _tree(tmp_path)
+    judged: list[Path] = []
+
+    def losing_once(directory: Path) -> str | None:
+        """Report a path inside as gone, then answer that something is mounted.
+
+        Returns
+        -------
+        str | None
+            The second judgement's reason to omit the candidate.
+
+        Raises
+        ------
+        FileNotFoundError
+            On the first call.
+        """
+        judged.append(directory)
+        if len(judged) == 1:
+            raise FileNotFoundError(2, "gone", str(directory / "gone"))
+        return "mounted"
+
+    scan = scan_target_dirs(root, mount_check=losing_once)
+
+    assert judged == [target, target], "the candidate must be judged again"
+    assert (scan.targets, scan.vanished, scan.complete) == ((), 1, True), (
+        "the second judgement must decide"
+    )
+    assert [omission.reason for omission in scan.omissions] == ["mounted"], (
+        "its reason to omit must be kept"
+    )
 
 
 @pytest.mark.parametrize(
@@ -263,6 +301,21 @@ def test_failures_of_one_class_are_counted_across_directories_and_roots(
     scan = scan_roots(roots)
 
     assert (scan.failures, scan.causes) == (3, {"denied": 3}), "each must count"
+
+
+def test_vanished_paths_are_added_up_across_roots(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """One directory removed below each of two roots counts as two."""
+    roots = (tmp_path / "one", tmp_path / "two")
+    briefs = tuple(root / "brief" for root in roots)
+    for brief in briefs:
+        brief.mkdir(parents=True)
+        _remove_once_listed(monkeypatch, brief, brief)
+
+    scan = scan_roots(roots)
+
+    assert (scan.vanished, scan.complete) == (2, True), "each root must count"
 
 
 @pytest.mark.parametrize("vanishing", [True, False], ids=["vanished", "unreadable"])

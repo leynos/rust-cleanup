@@ -165,8 +165,15 @@ exits 1. The fallback's own evidence is the exception: if that cannot be read,
 only its candidate is declined, as `fallback-unreadable`, and the sweep
 continues. A directory that was removed while the walk ran holds nothing to
 delete or protect. It is dropped, and the sweep continues. It counts as removed
-only when the error says it does not exist and a second check agrees. Losing or
-replacing a scan root during the walk still makes the scan incomplete.
+only when the error says it does not exist, a second check agrees, and the scan
+root is still the directory the walk began in. Losing or replacing a scan root
+during the walk still makes the scan incomplete, as does a root that cannot be
+checked at the start or the end. A directory that has just been accepted is
+looked at once more, and is dropped if that look fails for any reason. A
+directory that loses a path while it is being inspected, but is still there, is
+inspected once more; losing one again makes the scan incomplete. A root that is
+moved away and put back between two of these checks, without the walk meeting
+an error, is not detected.
 
 The `discovery` event's `vanished` field counts the removed paths. Its
 `failed_denied`, `failed_missing`, `failed_stale`, `failed_io`, and

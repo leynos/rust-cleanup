@@ -13,6 +13,7 @@ from pathlib import Path
 import yaml
 
 from rust_cleanup.observability import COUNTER_FIELDS
+from rust_cleanup.scan_errors import SCAN_COUNTERS
 from rust_cleanup.statsd_lines import METRIC_PREFIX
 
 if typ.TYPE_CHECKING:
@@ -161,6 +162,15 @@ def test_every_rule_names_a_unique_prometheus_series() -> None:
     assert all("${1}" in name for name in names), (
         f"a mapping does not interpolate the operation name: {names}"
     )
+
+
+def test_each_scan_counter_is_exported_under_its_own_name() -> None:
+    """A misspelt suffix would expose a series that nobody queries."""
+    names = {_matched_segment(rule): _name(rule) for rule in _rules()}
+
+    assert {field: names[field] for field in SCAN_COUNTERS} == {
+        field: f"rust_cleanup_${{1}}_{field}_total" for field in SCAN_COUNTERS
+    }, "a scan counter's series does not carry its field's name"
 
 
 def test_the_timer_rule_names_the_converted_unit() -> None:

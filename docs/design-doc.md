@@ -116,9 +116,17 @@ assessment.[^sweep]
 
 A path below a root that was removed while the walk ran does not make the scan
 incomplete, because it holds nothing to delete or protect. It must raise
-`FileNotFoundError` and still be absent on a fresh `lstat`; the root itself
-must still be the directory that was there when the walk began. A candidate
-judged and then found absent is dropped.
+`FileNotFoundError` and still be absent on a fresh `lstat`, after which the
+root must still be the directory that was there when the walk began. A
+candidate is offered only if a fresh `lstat` finds it after it was judged; one
+found absent is confirmed by the same rule before it counts as vanished, and
+any other answer is a failure. A candidate that loses a path inside it during
+judgement while remaining itself is judged once more, and a second loss is a
+failure, so a complete scan never passes over the rest of it. A root that
+cannot be examined at the start or the end of the walk leaves the scan
+incomplete, with the class of that error. The checks are moments, not a lock: a
+root moved away and restored between them, or replaced by a directory given the
+same inode number, can go unseen.
 
 ## 4. Configuration, roots, and discovery
 

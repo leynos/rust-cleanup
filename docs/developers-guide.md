@@ -984,7 +984,9 @@ can still carry such an omission; a caller that needs to know about one inspects
 A path removed during the walk is neither: `vanished` counts it, and `complete`
 ignores it. Report a traversal or inspection `OSError` through
 `scan_errors.ScanErrors.record`, which decides between the two; do not catch
-`FileNotFoundError` and ignore it. `causes` holds one class per failure.
+`FileNotFoundError` and ignore it. A helper that inspects below the root takes
+that recorder, or lets the `OSError` propagate, so the class is not lost.
+`causes` holds one class per failure.
 
 Keep that distinction when adding discovery code:
 

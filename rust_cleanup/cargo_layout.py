@@ -203,7 +203,7 @@ def is_profile_tree(path: Path) -> bool | None:
         return None
 
 
-def holds_rustc_info(directory: Path) -> bool | None:
+def holds_rustc_info(directory: Path) -> bool:
     """Report whether a directory holds ``.rustc_info.json``.
 
     The explicit stat keeps a permission failure distinguishable from an
@@ -212,16 +212,18 @@ def holds_rustc_info(directory: Path) -> bool | None:
 
     Returns
     -------
-    bool | None
-        Whether the file is present, or ``None`` when that could not be
-        established.
-    """
+    bool
+        Whether the file is present.
+
+    Raises
+    ------
+    OSError
+        If that cannot be established.
+    """  # ruff: ignore[extraneous-docstring-exception] - stat raises it.
     try:
         return stat.S_ISREG((directory / CARGO_INFO).stat().st_mode)
     except FileNotFoundError, NotADirectoryError:
         return False
-    except OSError:
-        return None
 
 
 def classify(

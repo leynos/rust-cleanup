@@ -232,7 +232,10 @@ def _judge_present(
     checks: tuple[FallbackChecker | None, MountCheck],
     errors: ScanErrors,
 ) -> tuple[str | None, bool, bool] | None:
-    """Judge a candidate, dropping it if it, or a path inside it, has gone.
+    """Judge a candidate, dropping it if it has gone or cannot be judged.
+
+    A candidate that is still there after losing a path inside it is judged
+    once more, so that what else it holds is not passed over.
 
     A dropped candidate is not descended into: nothing inside something that
     could not be judged is offered on its own.
@@ -243,14 +246,17 @@ def _judge_present(
         What :func:`rust_cleanup.candidates.judge` answered, or ``None`` when
         the failure or the loss has been recorded instead.
     """
-    try:
-        verdict = judge(here, contents, checks)
-    except OSError as error:
-        errors.record(error)
-    else:
-        # A judgement about a directory that has since gone is void.
-        if not errors.gone(here):
-            return verdict
+    for last in (False, True):
+        try:
+            verdict = judge(here, contents, checks)
+        except OSError as error:
+            if errors.judge_again(error, here, last=last):
+                continue
+        else:
+            # A judgement about a directory that may have gone is void.
+            if errors.confirm_present(here):
+                return verdict
+        break
     contents[0].clear()
     return None
 
@@ -313,9 +319,7 @@ def scan_target_dirs(
             verdict = _judge_present(here, (dirs, files), checks, errors)
             if verdict is not None and found.add(here, verdict):
                 dirs.clear()
-        linked, linked_failures = linked_candidates(here, dirs)
-        found.omissions.extend(linked)
-        errors.unclassed(linked_failures)
+        found.omissions.extend(linked_candidates(here, dirs, errors.record))
         dirs[:] = [dirname for dirname in dirs if not should_skip_dir(dirname)]
     errors.close()
     return DiscoveryScan(
