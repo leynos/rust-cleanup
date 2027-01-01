@@ -225,9 +225,11 @@ def survey(
 ) -> FallbackObservation:
     """Gather every fact the fallback decision needs about ``path``.
 
-    Fingerprint records are read without renewing their access times. Where the
-    kernel refuses that (``EPERM``), the read is a plain one, which can renew
-    them; ``notices`` is told.
+    Fingerprint records are opened with ``O_NOATIME``, so that reading them
+    does not renew their access times, though a filesystem can accept the flag
+    and ignore it. Where the flag is refused (``EPERM``), a plain open is tried,
+    which can renew them; that open or the read can still fail. ``notices`` is
+    told of the refusal.
 
     Parameters
     ----------

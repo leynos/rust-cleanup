@@ -200,6 +200,24 @@ def _surround(candidate: Path, veto: str | None) -> None:
             (candidate / "escape").symlink_to(candidate.parent)
 
 
+def test_a_read_record_admits_what_an_unread_or_absent_one_does_not(
+    tmp_path: Path,
+) -> None:
+    """The baseline for the property: the fingerprint evidence does count."""
+    case = _Case(frozenset({"metadata"}), veto=None, git="ignored", recorded=False)
+    candidate = build_candidate(tmp_path, "fingerprint", *case.others)
+    read = _decided(candidate, case)
+    with pytest.MonkeyPatch.context() as patch:
+        _fail_reads(patch, errno.EACCES)
+        unread = _decided(candidate, case)
+    (record,) = candidate.glob("debug/.fingerprint/*/*.json")
+    record.unlink()
+    absent = _decided(candidate, case)
+
+    short = "fallback-insufficient-evidence"
+    assert (read, unread, absent) == (None, short, short), "the record did not count"
+
+
 @settings(max_examples=60)
 @given(case=_CASES, failure=_FAILURES)
 def test_an_unread_record_decides_as_an_absent_one(
