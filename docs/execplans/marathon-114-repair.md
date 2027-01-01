@@ -336,3 +336,12 @@ their tests and guide text. This slice now carries only coverage tests, the
 installed custody trial and its records. It was replayed onto #114 at 86f78d31
 and compared with a three-way merge of its previous head; the only differences
 are the resolutions of three files that both sides changed.
+
+## Decision log
+
+1 January 2027: the companion consumer pin moves from `41cce933` to `728bef8d`.
+The consumer's pull request, Buildlimits #168, has superseded `41cce933`, and
+the companion trials at this head already use `728bef8d`. The lead of this work
+approved the change. Wherever this plan requires acceptance against `41cce933`
+for the current runtime, read `728bef8d`; receipts made at the earlier pin keep
+it.
