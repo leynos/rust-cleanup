@@ -574,6 +574,9 @@ CodeScene and hosted review are still outstanding.
 
 ## Scheduled-service qualification, 31 December 2026
 
+A docstring-only change to `sweep_enrolment.py` followed this run, so the
+runtime tree recorded below differs from the current one in no executable line.
+
 Decision: M2 and M3 waited for a disposable Podman environment before making a
 new service claim. The issue asks for a disposable scheduled-service context,
 so this run uses transient user units instead, as M1 did, with every unit's
