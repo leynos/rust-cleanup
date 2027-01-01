@@ -225,7 +225,9 @@ planner. See design-doc.md §11.4.
     fingerprints, and unsupported atime/layout evidence remain unselected. A
     sweep that admits a target through the partial-output fallback, reading with
     `O_NOATIME`, leaves every fingerprint access time unchanged, or reports
-    that target's access-time evidence as unavailable. The production access-time
+    that target's access-time evidence as unavailable. The sweep reports refused
+    and unread records, and failed Git queries, as bounded events without paths.
+    The production access-time
     classifier of design §11.7 passes the crafted `mountinfo` cases and the
     mount-image witnesses that the test one passes, which is then deleted, and
     preserves partial candidates on `disabled` and `unavailable` mounts; a test
@@ -257,6 +259,8 @@ implementation gate explicit. See design-doc.md §§11.3, 11.5, 11.8.
   - Requires 2.1.2 and 2.2.1.
   - See
     [design §§11.5 and 11.8](design-doc.md#115-disjoint-planning-and-common-recovery).
+  - The events for refused and unread fingerprint records are delivered by
+    2.1.2; the preview reuses its notice sink to name the affected targets.
   - Known limit until the guard of 3.1.1 is connected: the preview may announce
     a group on a file system type that the guard would refuse.
   - Success: a recent target can show old groups; a whole-target plan contains

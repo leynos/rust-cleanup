@@ -17,6 +17,8 @@ OPERATIONS = frozenset({
     "recovery_watermark",
     "unresolved_pressure",
     "sidecar_publication",
+    "evidence_read",
+    "git_query",
 })
 LIFECYCLES = frozenset({"start", "finish"})
 MODES = frozenset({"normal", "pressure", "critical"})
@@ -37,6 +39,7 @@ OUTCOMES = frozenset({
     "not_reached",
     "skipped",
     "unresolved",
+    "refused",
 })
 # How many candidates each fixed protection reason kept.
 _PROTECTION_COUNTERS = frozenset({
@@ -64,6 +67,7 @@ COUNTER_FIELDS = _PROTECTION_COUNTERS | frozenset({
     "retried_processes",
     "retry_rounds",
     "unsettled_processes",
+    "count",
 })
 TOKEN_FIELDS = frozenset({
     "operation",
@@ -71,5 +75,6 @@ TOKEN_FIELDS = frozenset({
     "outcome",
     "correlation",
     "mode",
+    "error",
 })
 BOOLEAN_FIELDS = frozenset({"dry_run"})

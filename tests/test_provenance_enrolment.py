@@ -29,15 +29,14 @@ from rust_cleanup import fallback_survey, provenance_store
 from rust_cleanup.cli import main
 from rust_cleanup.provenance import RECORD_IDENTITY_CHANGED, record_for, revalidate
 from rust_cleanup.provenance_store import ProvenanceStore
+from rust_cleanup.read_notices import DISCARD, ReadNotices
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
-checker_for = functools.partial(
-    fallback_survey.checker_for, on_normal_read=lambda _: None
-)
-survey = functools.partial(fallback_survey.survey, on_atime_renewed=lambda: None)
+checker_for = functools.partial(fallback_survey.checker_for, notices=ReadNotices())
+survey = functools.partial(fallback_survey.survey, notices=DISCARD)
 
 
 def _isolated_state(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> ProvenanceStore:

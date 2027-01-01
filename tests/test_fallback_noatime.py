@@ -7,6 +7,7 @@ runner a mount that shows nothing is a failure, not a skip.
 """
 
 import errno
+import functools
 import os
 import time
 import typing as typ
@@ -23,7 +24,8 @@ from hypothesis import example, given
 from hypothesis import strategies as st
 from sweep_support import inert_sweep
 
-from rust_cleanup import bounded_reads, cli, fallback, fallback_survey
+from rust_cleanup import bounded_reads, cargo_artefacts, cli, fallback, fallback_survey
+from rust_cleanup.read_notices import ReadNotices
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -127,17 +129,16 @@ def test_a_control_that_shows_nothing_cannot_pass(
         _require_moving_times(tmp_path, lambda _: None)
 
 
-def _open_refusing(code: int, asked: list[Path]) -> cabc.Callable[..., int]:
-    """Make an ``os.open`` that fails any request not to renew an access time.
+def _opener_refusing(code: int, asked: list[bool]) -> cabc.Callable[..., int]:
+    """Make an opener that fails any request not to renew an access time.
 
     Returns
     -------
     collections.abc.Callable[..., int]
-        It notes each such request in ``asked``.
+        It notes each request in ``asked``, and whether it had the flag.
     """
-    opened = os.open
 
-    def refusing(path: Path, flags: int, *rest: int, **named: int) -> int:
+    def refusing(path: Path, flags: int) -> int:
         """Refuse the flag, and otherwise open.
 
         Returns
@@ -150,25 +151,33 @@ def _open_refusing(code: int, asked: list[Path]) -> cabc.Callable[..., int]:
         OSError
             With ``code``, for a request with the flag.
         """
-        if flags & os.O_NOATIME:
-            asked.append(Path(path))
+        asked.append(bool(flags & os.O_NOATIME))
+        if asked[-1]:
             raise OSError(code, os.strerror(code), str(path))
-        return opened(path, flags, *rest, **named)
+        return os.open(path, flags)
 
     return refusing
 
 
+def _refuse(monkeypatch: pytest.MonkeyPatch, code: int, asked: list[bool]) -> None:
+    """Give the fingerprint reader a kernel that refuses the flag with ``code``."""
+    reader = functools.partial(
+        bounded_reads.read_record, opener=_opener_refusing(code, asked)
+    )
+    monkeypatch.setattr(cargo_artefacts, "read_record", reader)
+
+
 def _checked(candidate: Path) -> tuple[str | None, set[Path]]:
-    """Ask the sweep's checker, noting targets whose records a read renewed.
+    """Ask the sweep's checker, and read which targets its sink kept.
 
     Returns
     -------
     tuple[str | None, set[Path]]
-        Its decline token and the targets it noted.
+        The decline token and the targets read in a way that renews them.
     """
-    renewed: set[Path] = set()
-    check = fallback_survey.checker_for(None, on_normal_read=renewed.add)
-    return check(candidate), renewed
+    notices = ReadNotices()
+    check = fallback_survey.checker_for(None, notices=notices)
+    return check(candidate), notices.refused_targets
 
 
 @requires_git
@@ -185,11 +194,11 @@ def test_a_refused_flag_is_read_normally_and_noted(
 ) -> None:
     """``EPERM`` leaves the decision as it was, and names the target."""
     _repository, candidate = _admitted(tmp_path)
-    asked: list[Path] = []
-    monkeypatch.setattr(os, "open", _open_refusing(errno.EPERM, asked))
+    asked: list[bool] = []
+    _refuse(monkeypatch, errno.EPERM, asked)
 
     assert _checked(candidate) == (None, {candidate}), "admitted and noted"
-    assert asked, "no record was asked for without renewal"
+    assert True in asked, "no record was asked for without renewal"
 
 
 @requires_git
@@ -198,13 +207,14 @@ def test_another_error_is_not_retried(
 ) -> None:
     """Only ``EPERM`` means the flag was refused; the rest is no evidence."""
     _repository, candidate = _admitted(tmp_path)
-    asked: list[Path] = []
-    monkeypatch.setattr(os, "open", _open_refusing(errno.EACCES, asked))
+    asked: list[bool] = []
+    _refuse(monkeypatch, errno.EACCES, asked)
 
     assert _checked(candidate) == (fallback.OMIT_FALLBACK_FAMILIES, set()), (
         "the record was read some other way"
     )
     assert asked, "nothing was refused"
+    assert False not in asked, "the read was retried without the flag"
 
 
 @requires_git
@@ -214,8 +224,8 @@ def test_another_error_leaves_the_other_evidence_to_admit(
     """An unread record does not decline a target that has enough without it."""
     _repository, candidate = _admitted(tmp_path)
     write_incremental_session(candidate / "debug")
-    asked: list[Path] = []
-    monkeypatch.setattr(os, "open", _open_refusing(errno.EACCES, asked))
+    asked: list[bool] = []
+    _refuse(monkeypatch, errno.EACCES, asked)
 
     assert _checked(candidate) == (None, set()), "not admitted on the rest"
     assert asked, "nothing was refused"
@@ -229,10 +239,8 @@ def test_another_error_leaves_the_other_evidence_to_admit(
 @example(code=errno.EBUSY)
 @given(code=st.sampled_from(sorted(errno.errorcode)))
 def test_only_eperm_is_retried_without_the_flag(code: int) -> None:
-    """``EPERM`` gives one plain retry and one notice; other errors give neither."""
+    """``EPERM`` gives one plain retry; another error comes back as it was."""
     asked: list[bool] = []
-    notices: list[None] = []
-    failed: int | None = None
 
     def refusing(_path: Path, flags: int) -> int:
         """Refuse the flag, and otherwise answer with a stand-in descriptor.
@@ -252,23 +260,29 @@ def test_only_eperm_is_retried_without_the_flag(code: int) -> None:
             raise OSError(code, "refused")
         return 7
 
-    with pytest.MonkeyPatch.context() as patched:
-        patched.setattr(os, "open", refusing)
-        try:
-            bounded_reads.open_without_renewal(
-                Path("record"), os.O_RDONLY, lambda: notices.append(None)
-            )
-        except OSError as error:
-            failed = error.errno
+    opened, refused = bounded_reads.open_without_renewal(Path("record"), refusing)
 
     if code == errno.EPERM:
-        assert (asked, len(notices), failed) == ([True, False], 1, None), (
-            "EPERM was not retried once, plainly, with one notice"
+        assert (asked, opened, refused) == ([True, False], 7, True), (
+            "EPERM was not retried once, plainly"
         )
     else:
-        assert (asked, notices, failed) == ([True], [], code), (
-            "another error was retried, noted or swallowed"
+        assert isinstance(opened, OSError), "another error was swallowed"
+        assert (asked, opened.errno, refused) == ([True], code, False), (
+            "another error was retried or changed"
         )
+
+
+class _Events:
+    """Keep each record a sweep emits."""
+
+    def __init__(self) -> None:
+        """Start with none."""
+        self.seen: list[tuple[str, dict[str, object]]] = []
+
+    def emit(self, operation: str, _lifecycle: str, /, **fields: object) -> None:
+        """Keep one."""
+        self.seen.append((operation, fields))
 
 
 @requires_git
@@ -277,10 +291,17 @@ def test_a_refused_flag_leaves_the_sweep_as_it_was(
 ) -> None:
     """The whole-target result of a fallback target does not change."""
     repository, candidate = _admitted(tmp_path)
-    refusing = _open_refusing(errno.EPERM, [])
-    monkeypatch.setattr(os, "open", refusing)
+    _refuse(monkeypatch, errno.EPERM, [])
+    events = _Events()
 
-    outcome = inert_sweep(repository, tmp_path)
+    outcome = inert_sweep(repository, tmp_path, events=events)
+
+    reported = [
+        (fields["outcome"], fields["error"], bool(fields["count"]))
+        for operation, fields in events.seen
+        if operation == "evidence_read"
+    ]
+    assert reported == [("refused", "eperm", True)], "the sweep said nothing"
 
     assert outcome.filesystems[0].deleted_paths == [candidate.resolve()], (
         "the target was not handled as before"

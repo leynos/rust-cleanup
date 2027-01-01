@@ -618,7 +618,7 @@ Tests script the ports instead of patching module attributes.
   partially cleaned output. `fallback.py` holds the pure decision over
   `FallbackObservation` and the fixed tokens; `fallback_check` is the default
   survey-and-decide callable. `fallback_survey.py` performs the single bounded
-  walk (`MAX_ENTRIES`), asks Git through `fallback_git.git_view`, finds
+  walk (`MAX_ENTRIES`), takes Git's view through `fallback.git_view`, finds
   profiles by shape (a directory holding `.fingerprint`, `deps`, or
   `incremental`), and returns the observation; `checker_for(store)` composes it
   with a provenance store. Discovery applies the fallback only to the base
@@ -819,19 +819,23 @@ tools.
   `unavailable` rather than raising. It reads through a `MountSources`, so
   tests script that instead of patching. `tests/test_atime_mounts.py` covers it
   with crafted tables.
-- The fallback survey reads fingerprint records with `O_NOATIME`, through
-  `bounded_reads.open_without_renewal`. Only on `EPERM` does it call
-  `on_atime_renewed` and then retry without the flag, so the notice says that a
-  plain open was needed, not that the read succeeded. Giving
-  `bounded_reads.read_prefix` that callback selects this open; without one it
-  opens plainly. `cargo_artefacts.has_fingerprint_record`,
-  `cargo_artefacts.profile_families` and `fallback_survey.survey` require it,
-  so every caller says what it does with the notice.
-  `fallback_survey.checker_for` passes the same notice on as `on_normal_read`,
-  with the target's path; the sweep discards it until roadmap task 2.2.2. Any
-  other open error leaves the record unread, so the target needs its other
-  evidence. `tests/test_fallback_noatime.py` covers it, and fails rather than
+- The fallback survey reads fingerprint records with
+  `bounded_reads.read_record`, which returns `Evidence`, `Unreadable`, or
+  `None` for an absent file. `open_without_renewal` asks with `O_NOATIME` and
+  retries without it only on `EPERM`; either result says that the flag was
+  refused. `bounded_reads.read_prefix` and `opened_regular` open plainly.
+  `tests/test_fallback_noatime.py` covers the reads, and fails rather than
   skips on a GitHub runner where access times do not move.
+- `rust_cleanup/read_notices.py` holds what those reads and the Git query could
+  not do. The sweep owns one `ReadNotices`, `fallback_survey.checker_for` takes
+  it, and each survey reports to its own candidate's view. A survey that
+  gathers no age evidence reports to `DISCARD`. At the end of a sweep,
+  `publish` emits `evidence_read` and `git_query` events with counts and error
+  names, never paths. `refused_targets` is kept for the preview of roadmap task
+  2.2.2, which is to use the same sink. `tests/test_read_notices.py` covers it.
+- `rust_cleanup/fallback_git.py` is the survey's Git adapter: `ask_git` returns
+  the answer, or `QueryFailed` for an `OSError` or `RuntimeError`.
+  `fallback.git_view` decides whether to ask and reads the answer.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.

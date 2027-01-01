@@ -1,13 +1,13 @@
 """Ask Git about a candidate, for the fallback's survey (design §4.1).
 
 The query is an adapter's work: it can run a program a nested repository names,
-and it can fail as an operating system call does. :mod:`rust_cleanup.fallback`
-decides over the answer.
+and it can fail as an operating system call does. This module only asks and
+says how asking failed; :mod:`rust_cleanup.fallback` decides over the answer.
 """
 
 import typing as typ
 
-from rust_cleanup.fallback import GIT_ABSENT, GIT_IGNORED, GIT_OWNED, needs_git
+from rust_cleanup.read_notices import error_name
 
 if typ.TYPE_CHECKING:
     from pathlib import Path
@@ -15,36 +15,45 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.git_evidence import GitOwnership
 
 
-def git_view(path: Path, *, vetoed: bool, units: int, query: GitOwnership) -> str:
-    """Ask Git only if it matters: the query can run a nested repository's program.
+class QueryFailed(typ.NamedTuple):
+    """Git could not be asked.
+
+    Attributes
+    ----------
+    error : str
+        The lower-case ``errno`` name, or the exception's where it has none.
+    """
+
+    error: str
+
+
+def ask_git(path: Path, query: GitOwnership) -> str | QueryFailed:
+    """Put one question to Git, returning a failure of the call as a value.
 
     Parameters
     ----------
     path : pathlib.Path
         Candidate being surveyed.
-    vetoed : bool
-        Whether a veto already declines it.
-    units : int
-        The validated families and matched records found.
     query : GitOwnership
         The Git query adapter.
 
     Returns
     -------
-    str
-        Git's view when it can affect the verdict, otherwise ``absent``. A
-        query that raises ``OSError`` or ``RuntimeError`` also gives
-        ``absent``.
+    str | QueryFailed
+        Git's answer, or how an ``OSError`` or ``RuntimeError`` named itself.
+        Any other exception is a fault and is raised.
 
     Examples
     --------
-    >>> git_view(Path("t"), vetoed=True, units=2, query=lambda _: "ignored")
-    'absent'
+    >>> from pathlib import Path
+    >>> ask_git(Path("t"), lambda _: "ignored")
+    'ignored'
     """
-    if not needs_git(vetoed=vetoed, evidence_units=units):
-        return GIT_ABSENT
     try:
-        answer = query(path)
-    except OSError, RuntimeError:
-        return GIT_ABSENT
-    return answer if answer in {GIT_IGNORED, GIT_OWNED} else GIT_ABSENT
+        return query(path)
+    except OSError as error:
+        return QueryFailed(
+            error_name(error.errno) if error.errno else type(error).__name__.lower()
+        )
+    except RuntimeError as error:
+        return QueryFailed(type(error).__name__.lower())

@@ -39,6 +39,7 @@ from rust_cleanup.observability import (
 from rust_cleanup.planning import Planner
 from rust_cleanup.plans import filesystem_sort_key
 from rust_cleanup.provenance_store import PROVENANCE_DIR_NAME, ProvenanceStore
+from rust_cleanup.read_notices import ReadNotices
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.removal import delete_directory, delete_leftover
@@ -151,13 +152,13 @@ class _CleanupSweep:
         The provenance store and receipt sink follow an injected state store.
         """
         state_directory = self.store.path.parent
+        self.notices = ReadNotices()
         self.provenance = run.provenance or ProvenanceStore(
             state_directory / PROVENANCE_DIR_NAME
         )
         if self.fallback_checker is None:
-            # The renewal notice is discarded here; 2.2.2 is to record it.
             self.fallback_checker = fallback_survey.checker_for(
-                self.provenance, on_normal_read=lambda _: None
+                self.provenance, notices=self.notices
             )
         self.enrolment = Enrolment(
             provenance=self.provenance,
@@ -248,6 +249,7 @@ class _CleanupSweep:
         record_mount_receipts(self.receipts, scan.omissions, sweep_id=self.correlation)
         if not scan.complete:
             close_receipts(self.receipts, owned=self._owns_receipts)
+            self._report_notices()
             return abandon_sweep(self.roots, scan, self.trace, span)
         exempt = sweep_discovery.veto_exempt_targets(scan)
         self._build_ports(self.run, exempt)
@@ -285,6 +287,7 @@ class _CleanupSweep:
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
+            self._report_notices()
         self.events.emit(
             "sweep",
             "finish",
@@ -300,6 +303,12 @@ class _CleanupSweep:
             correlation=self.correlation,
         )
         return outcome
+
+    def _report_notices(self) -> None:
+        """Report what the fallback's reads and queries could not do."""
+        self.notices.publish(
+            self.events, correlation=self.correlation, dry_run=self.run.dry_run
+        )
 
     def _process_filesystem(
         self, identity: FilesystemIdentity, candidates: list[TargetCandidate]

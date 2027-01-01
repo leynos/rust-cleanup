@@ -130,30 +130,27 @@ that treats `disabled` or `unavailable` as usable fails a test.
 
 ### `EP-M2` The fallback survey reads without renewing access times
 
-`rust_cleanup/bounded_reads.py` opens with `O_NOATIME` when asked, and on
-`EPERM` opens normally and says so. Any other error leaves the record unread,
-so it gives no evidence: the target is admitted only on its other evidence,
-although a plain open might have found enough.
-`cargo_artefacts.has_fingerprint_record` asks, and
-`fallback_survey.checker_for` hands "a normal read was needed" to a callback
-with the target's path. The retry is `bounded_reads.open_without_renewal`, and
-the notice is a required keyword, so each caller says what it does with it. The
-sweep discards it; 2.2.2 is to record it (see the Decision log).
+`rust_cleanup/bounded_reads.py` reads a fingerprint record with `O_NOATIME`,
+and on `EPERM` opens normally and says so. Any other error leaves the record
+unread, so it gives no evidence: the target is admitted only on its other
+evidence, although a plain open might have found enough. The result is a typed
+value, so an unread record is not taken for an absent one.
 
-Until 2.2.2, an operator cannot see that a read renewed an access time, nor
-that an open error other than `EPERM` removed a record's evidence. 2.2.2's
-preview reports the first (`atime-evidence-read-refused`). It is also to report
-the second, as a warning with a count for each target (see the Decision log).
-Lost evidence can only stop a target being admitted, so the target is kept.
+The sweep owns one notice sink (`rust_cleanup/read_notices.py`) and reports
+refused reads, unread records, and failed Git queries as bounded events with
+counts and error names. 2.2.2's preview uses the same sink to report
+`atime-evidence-read-refused` for each target (see the Decision log).
 
-To stay within the module limit, `_git_view_at` moves from `fallback_survey.py`
-to `fallback_git.py`, a small adapter of its own.
+To stay within the module limit, the Git query moves from `fallback_survey.py`
+to `fallback_git.py`, the entry checks to `fallback_entries.py`, target
+identification from `sweep.py` to `sweep_discovery.py`, and the telemetry
+vocabulary from `observability.py` to `event_vocabulary.py`.
 
 Acceptance: a dry run over a fallback-admitted target leaves unchanged the
 access time of every record read as fingerprint evidence (an output sharing a
 record's inode is the known exception), on a mount where a plain read moves
-them (the test skips otherwise, and the control shows the plain read does); with
-`os.open` made to refuse the flag, the callback is given the target. Roadmap
+them (the test skips otherwise, and the control shows the plain read does);
+with the opener made to refuse the flag, the sink keeps the target. Roadmap
 1.2.3 stays open until the mount witness confirms it.
 
 ### `EP-M3` Profiles, groups, and their listings
@@ -467,6 +464,16 @@ Proposed, for approval.
   rule. The report of renewals stays with 2.2.2, as ruled. 2.2.2 also takes the
   report of evidence lost to another open error, which its preview does not
   have yet. The desk granted `EP-M2` 18 files.
+- (2027-01-01) Review of `EP-M2` rejected leaving the report of renewed and
+  unread records to 2.2.2. The desk ruled that it moves here, through one
+  notice sink that 2.2.2 reuses, with the typed read result, the policy back in
+  `fallback.py`, and bounded events. This replaces the earlier ruling that the
+  report stays with 2.2.2. The desk accepted `EP-M2`'s and `EP-M3`'s overruns
+  of their limits. `EP-M2`: 488 production lines (130), 525 test lines (330),
+  62 documentation lines (30), 14 configuration lines (10), and 28 files
+  counting this plan (11). `EP-M3`, counted on the branch as it stood before
+  this change: 985 production lines (700), 1,260 test lines (1,200), 64
+  documentation lines (90), and 25 files (17). Date/Author: implementer.
 
 ## Surprises & discoveries
 

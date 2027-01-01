@@ -213,8 +213,10 @@ so a failed enrolment leaves nothing usable. Records are created by
 is ignored and rewritten rather than trusted.
 
 The verdict is a pure function over a `FallbackObservation`; the single bounded
-walk that gathers it lives in `fallback_survey.py`, and the Git query in
-`git_evidence.py`. Because the verdict is a value, discovery and the
+walk that gathers it lives in `fallback_survey.py`. The Git adapter is
+`git_evidence.py`; `fallback_git.py` puts the survey's question to it and
+returns a failed call as a value, and `fallback.py` decides what to ask and
+what the answer means. Because the verdict is a value, discovery and the
 pre-deletion re-check ask the same rule of the same tree. A fallback-admitted
 candidate is therefore re-checked on the same evidence immediately before
 deletion.
@@ -1347,16 +1349,17 @@ could keep its group below the age limit indefinitely. That errs towards
 preservation, but it would stop partial cleanup from working in exactly those
 targets. That reader therefore opens the file with `O_NOATIME`, which Linux
 allows to the file's owner and to a privileged process. When the kernel refuses
-the flag with `EPERM`, the survey reads normally and notes the target; any
-other error leaves the record unread, so it gives no evidence: the target is
-admitted only on its other evidence, although a plain open might have found
-enough. Before partial cleanup is enabled, the inventory must mark a noted
-target's access-time evidence as `unavailable`, so that its partial candidates
-are preserved and the reason is reported. A filesystem that accepts the flag
-and ignores it is not detected. A read there can set a time to the moment of
-the read: newer than a past time, which keeps the group longer, but older than
-a future one, which the age rule treats as age zero (section 11.3) and so would
-have kept until then.
+the flag with `EPERM`, the survey reads normally and notes the target. The
+sweep reports refused and unread records, and failed Git queries, as bounded
+events with counts and error names. Any other error leaves the record unread,
+so it gives no evidence: the target is admitted only on its other evidence,
+although a plain open might have found enough. Before partial cleanup is
+enabled, the inventory must mark a noted target's access-time evidence as
+`unavailable`, so that its partial candidates are preserved and the reason is
+reported. A filesystem that accepts the flag and ignores it is not detected. A
+read there can set a time to the moment of the read: newer than a past time,
+which keeps the group longer, but older than a future one, which the age rule
+treats as age zero (section 11.3) and so would have kept until then.
 
 There must be one ordinary root-discovery pass and at most one ordinary
 planning traversal of each accepted target. Metadata and process rereads for

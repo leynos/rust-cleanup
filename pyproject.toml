@@ -781,3 +781,12 @@ reason = "An import and marker block matches by shape; each module arms the same
 [[tool.duplication_gate.allow]]
 members = ["scripts/contract_search.py::_commands", "scripts/contract_search.py::search_harness"]
 reason = "One builds a harness's commands and the other runs them; the match is their shared shape of a pair of a mapping and what goes with it, not shared behaviour."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/sweep_enrolment.py", "tests/test_lease_workflow_support.py", "rust_cleanup/diagnostics.py", "rust_cleanup/fallback_survey.py", "tests/test_workload_baseline.py"]
+reason = "A dataclasses and typing import block with its TYPE_CHECKING imports matches by shape alone; the modules share no behaviour. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_read_notices.py", "tests/test_statsd_lines.py"]
+reason = "Two telemetry suites import the same emitter and test tools; the overlap is imports, not shared logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/read_notices.py::open_failed", "rust_cleanup/read_notices.py::git_failed"]
+reason = "Each is one counter increment, for one method of the notices protocol; a shared helper would say no more."

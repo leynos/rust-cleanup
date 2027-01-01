@@ -3,10 +3,10 @@
 Discovery and its fallback walk directory trees this tool does not own. Every
 read here therefore refuses a symbolic link, opens without blocking so a FIFO
 cannot stall a scan, and caps how many bytes are consumed. A file that cannot be
-inspected yields ``None`` rather than an exception: an unreadable member is
-absent evidence, which declines a candidate. A directory that cannot be listed
-does raise, because that means part of the tree was never seen and the caller
-must treat the scan as incomplete.
+inspected yields no evidence rather than an exception, which declines a
+candidate; :func:`read_record` also says when a file was there and unread. A
+directory that cannot be listed does raise, because that means part of the tree
+was never seen and the caller must treat the scan as incomplete.
 """
 
 import contextlib
@@ -53,6 +53,42 @@ class Entry:
         return not self.is_dir and not self.is_symlink
 
 
+class Evidence(typ.NamedTuple):
+    """The opening bytes of a record.
+
+    Attributes
+    ----------
+    data : bytes
+        What was read.
+    refused : bool
+        The kernel refused to leave the access time alone, so the file was
+        opened plainly.
+    """
+
+    data: bytes
+    refused: bool = False
+
+
+class Unreadable(typ.NamedTuple):
+    """A record that is there and could not be read.
+
+    Attributes
+    ----------
+    code : int
+        The ``errno`` of the failure.
+    refused : bool
+        As for :class:`Evidence`, before the failure.
+    """
+
+    code: int
+    refused: bool = False
+
+
+# An absent entry is not a failure: there is no record to read.
+_ABSENT_CODES = frozenset({errno.ENOENT, errno.ENOTDIR})
+_READ_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
+
+
 def scan_entries(directory: Path, limit: int | None = None) -> tuple[Entry, ...]:
     """Return up to ``limit`` entries directly inside ``directory``.
 
@@ -95,9 +131,7 @@ def scan_entries(directory: Path, limit: int | None = None) -> tuple[Entry, ...]
 
 
 @contextlib.contextmanager
-def opened_regular(
-    path: Path, on_atime_renewed: cabc.Callable[[], object] | None = None
-) -> cabc.Generator[int | None]:
+def opened_regular(path: Path) -> cabc.Generator[int | None]:
     """Open ``path`` as a bounded, no-follow regular-file descriptor.
 
     A link, an absent entry, a special file, or an unreadable file all yield
@@ -108,9 +142,6 @@ def opened_regular(
     ----------
     path : pathlib.Path
         File whose descriptor is opened.
-    on_atime_renewed : collections.abc.Callable[[], object] | None, default=None
-        Given to ask that reading leave the access time alone; see
-        :func:`open_without_renewal`.
 
     Yields
     ------
@@ -118,7 +149,7 @@ def opened_regular(
         A read-only descriptor for a regular file, or ``None``.
     """
     try:
-        descriptor = _open_read(path, on_atime_renewed)
+        descriptor = os.open(path, _READ_FLAGS)
     except OSError:
         yield None
         return
@@ -134,63 +165,7 @@ def opened_regular(
         _close_quietly(descriptor)
 
 
-def open_without_renewal(
-    path: Path, flags: int, on_atime_renewed: cabc.Callable[[], object]
-) -> int:
-    """Open a file without renewing its access time, or plainly if refused.
-
-    This is the open strategy for evidence whose access time is itself evidence.
-    Linux allows ``O_NOATIME`` to the file's owner and to a privileged process,
-    and refuses it to others with ``EPERM``. ``on_atime_renewed`` is then called
-    and the file is opened once more without the flag. Any other error is raised
-    without a retry. A filesystem that accepts the flag and ignores it is not
-    detected: a read there can set a time to the present. That keeps longer what
-    had a past time, but can bring a future one back, so its group can age out
-    sooner.
-
-    Returns
-    -------
-    int
-        The descriptor.
-
-    Raises
-    ------
-    OSError
-        If the file cannot be opened.
-    """
-    try:
-        return os.open(path, flags | os.O_NOATIME)
-    except OSError as error:
-        if error.errno != errno.EPERM:
-            raise
-        on_atime_renewed()
-    return os.open(path, flags)
-
-
-def _open_read(path: Path, on_atime_renewed: cabc.Callable[[], object] | None) -> int:
-    """Open a file for reading, by the strategy the caller asked for.
-
-    Returns
-    -------
-    int
-        The descriptor.
-
-    Raises
-    ------
-    OSError
-        If the file cannot be opened.
-    """  # ruff: ignore[extraneous-docstring-exception] - os.open raises it.
-    flags = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
-    if on_atime_renewed is None:
-        return os.open(path, flags)
-    return open_without_renewal(path, flags, on_atime_renewed)
-
-
-def read_prefix(
-    path: Path,
-    limit: int,
-    on_atime_renewed: cabc.Callable[[], object] | None = None,
-) -> bytes | None:
+def read_prefix(path: Path, limit: int) -> bytes | None:
     """Read at most ``limit`` bytes from a regular file without following links.
 
     Parameters
@@ -199,9 +174,6 @@ def read_prefix(
         File whose opening bytes are read.
     limit : int
         Maximum number of bytes to read.
-    on_atime_renewed : collections.abc.Callable[[], object] | None, default=None
-        Given to ask that reading leave the access time alone. Called when the
-        kernel refuses, before a plain open that can fail or renew the time.
 
     Returns
     -------
@@ -210,13 +182,107 @@ def read_prefix(
         a regular file, or unreadable. A file that cannot be read supplies no
         evidence rather than failing the scan.
     """
-    with opened_regular(path, on_atime_renewed) as descriptor:
+    with opened_regular(path) as descriptor:
         if descriptor is None:
             return None
         try:
             return _read_at_most(descriptor, limit)
         except OSError:
             return None
+
+
+def open_without_renewal(
+    path: Path, opener: cabc.Callable[[Path, int], int] = os.open
+) -> tuple[int | OSError, bool]:
+    """Open a record without renewing its access time, or plainly if refused.
+
+    This is the open strategy for evidence whose access time is itself evidence.
+    Linux allows ``O_NOATIME`` to the file's owner and to a privileged process,
+    and refuses it to others with ``EPERM``; the file is then opened once more
+    without the flag. Any other error is returned without a retry. A filesystem
+    that accepts the flag and ignores it is not detected: a read there can set
+    a time to the present. That keeps longer what had a past time, but can
+    bring a future one back, so its group can age out sooner.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The record.
+    opener : collections.abc.Callable[[pathlib.Path, int], int], default=os.open
+        The system call.
+
+    Returns
+    -------
+    tuple[int | OSError, bool]
+        The descriptor or the failure, and whether the flag was refused.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> descriptor, refused = open_without_renewal(Path("record"), lambda *_: 7)
+    >>> descriptor, refused
+    (7, False)
+    """
+    try:
+        return opener(path, _READ_FLAGS | os.O_NOATIME), False
+    except OSError as error:
+        if error.errno != errno.EPERM:
+            return error, False
+    try:
+        return opener(path, _READ_FLAGS), True
+    except OSError as error:
+        return error, True
+
+
+def read_record(
+    path: Path, limit: int, opener: cabc.Callable[[Path, int], int] = os.open
+) -> Evidence | Unreadable | None:
+    """Read the start of a record whose access time is evidence.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        The record.
+    limit : int
+        Maximum number of bytes to read.
+    opener : collections.abc.Callable[[pathlib.Path, int], int], default=os.open
+        As for :func:`open_without_renewal`.
+
+    Returns
+    -------
+    Evidence | Unreadable | None
+        The bytes, the failure, or ``None`` when there is no regular file.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> read_record(Path("/nonexistent/record"), 16) is None
+    True
+    """
+    opened, refused = open_without_renewal(path, opener)
+    if isinstance(opened, OSError):
+        return _unread(opened, refused=refused)
+    try:
+        if not stat.S_ISREG(os.fstat(opened).st_mode):
+            return None
+        return Evidence(_read_at_most(opened, limit), refused)
+    except OSError as error:
+        return _unread(error, refused=refused)
+    finally:
+        _close_quietly(opened)
+
+
+def _unread(error: OSError, *, refused: bool) -> Unreadable | None:
+    """Tell an absent entry from one that could not be read.
+
+    Returns
+    -------
+    Unreadable | None
+        ``None`` when there is no entry.
+    """
+    if error.errno in _ABSENT_CODES:
+        return None
+    return Unreadable(error.errno or errno.EIO, refused)
 
 
 def _read_at_most(descriptor: int, limit: int) -> bytes:
