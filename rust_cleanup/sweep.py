@@ -6,6 +6,7 @@ reclamation. Pressure policy, planning queries and ordered deletion remain in
 missing adapters and returns ``CleanupOutcome`` for callers to render.
 """
 
+import functools
 import typing as typ
 
 from rust_cleanup import activity, discovery, fallback_survey, sweep_discovery
@@ -80,10 +81,8 @@ def cleanup_scan_roots(
 ) -> CleanupOutcome:
     """Apply one pressure-aware sweep across every selected scan root.
 
-    The roots are scanned together and their candidates aggregated, so one
-    invocation takes one lock and performs one planning and reclamation pass.
-    A scan root that is missing is handled by selection rather than here; an
-    empty sequence is a valid request to scan nothing.
+    Their candidates are aggregated under one lock and one planning pass.
+    Selection handles a missing root; no roots is a valid request.
 
     Parameters
     ----------
@@ -273,9 +272,7 @@ class _CleanupSweep:
         targets, unresolved, escaped = sweep_discovery.identify_in_roots(
             scan.targets, self.roots, self.identity_getter, warn=self.warn
         )
-        # Record each verified target before planning. This writes provenance
-        # records, so it is an explicit step in the command sequence rather than
-        # a side effect hidden inside resolution.
+        # Enrolment writes provenance, so it is no side effect of resolution.
         self.enrolment.enrol_targets(targets, exempt)
         try:
             # Before planning, so usage is read with that space already freed.
