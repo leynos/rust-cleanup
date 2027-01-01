@@ -36,7 +36,8 @@ def _snapshot(root: Path) -> Snapshot:
         content = path.read_bytes() if stat.S_ISREG(status.st_mode) else b""
         found[path] = (kind, status.st_size, content, status.st_mtime_ns)
         if stat.S_ISDIR(status.st_mode):
-            pending.extend(path / name for name in os.listdir(path))
+            names = os.listdir(path)  # ruff: ignore[os-listdir] - iterdir is patched.
+            pending.extend(path / name for name in names)
     return found
 
 
@@ -88,10 +89,7 @@ def test_metadata_lost_after_its_listing_leaves_the_fallback_to_decide(
     The lost file is not a vanished directory, so nothing is counted.
     """
     repository = init_repository(tmp_path / "repo")
-    if evidence:
-        target = partial_target(repository)
-    else:
-        target = build_candidate(repository)
+    target = (partial_target if evidence else build_candidate)(repository)
     metadata = target / CARGO_INFO
     metadata.write_text("{}", encoding="utf-8")
     _once_listed(monkeypatch, target / "debug", metadata.unlink)
