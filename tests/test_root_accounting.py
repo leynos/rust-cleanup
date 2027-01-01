@@ -90,7 +90,7 @@ def _check_partition(
     except ScanRootError as error:
         event("refused positional input")
         first = next(n for n in names if n in {"file", "missing"})
-        refusal = root_coverage.refused(len(names), error)
+        refusal = root_coverage.refused(len(names), error.reason)
         assert explicit, "rejected configuration"
         assert record["absent_roots"] == refusal.absent == int(first == "missing"), (
             "absence"
@@ -167,7 +167,7 @@ def test_walk_partition(results: list[int]) -> None:
         for root, n in zip(roots, results, strict=True)
     ]
     with mock.patch.object(discovery, "scan_target_dirs", side_effect=scans):
-        scan = sweep_discovery.scan_roots(roots, stable=lambda _: True)
+        scan = sweep_discovery.scan_roots(roots, check=lambda _: None)
     assert scan.scanned_roots == results.count(0), "wrong completion count"
     assert scan.failed_roots == sum(n > 0 for n in results), "wrong failure count"
     assert scan.failures == sum(max(n, 0) for n in results), "lost inspection errors"

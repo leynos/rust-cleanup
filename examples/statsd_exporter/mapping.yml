@@ -185,6 +185,26 @@ mappings:
     help: "Root walks with inspection failures."
     honor_labels: true
     labels: *labels
+  - match: "rust_cleanup.*.root_redirected"
+    name: "rust_cleanup_${1}_root_redirected_total"
+    help: "Selected roots found to have become links."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.root_parent_linked"
+    name: "rust_cleanup_${1}_root_parent_linked_total"
+    help: "Selected roots reached through a parent that became a link."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.root_missing"
+    name: "rust_cleanup_${1}_root_missing_total"
+    help: "Selected roots removed, replaced or unreachable."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.root_walk_failed"
+    name: "rust_cleanup_${1}_root_walk_failed_total"
+    help: "Selected roots with a failed inspection inside them."
+    honor_labels: true
+    labels: *labels
   - match: "rust_cleanup.*.roots"
     name: "rust_cleanup_${1}_roots_total"
     help: "Effective roots selected for a scan."

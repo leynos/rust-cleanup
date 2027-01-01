@@ -15,7 +15,7 @@ from removal_support import contents
 from test_late_scope import _arrange, _assert_removed, _during_lease
 from test_root_coverage import _record
 
-from rust_cleanup import CleanupRun, cli, discovery, sweep, sweep_discovery
+from rust_cleanup import CleanupRun, cli, discovery, root_walks, sweep, sweep_discovery
 from rust_cleanup.active_build import ProcActiveBuildDetector
 from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.statsd_endpoint import STATSD_ENDPOINT_VARIABLE
@@ -24,6 +24,7 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
     from rust_cleanup import CleanupOutcome
+    from rust_cleanup.root_coverage import RootFault
 
 pytestmark = pytest.mark.usefixtures("isolate_xdg")
 
@@ -347,19 +348,19 @@ def test_change_after_root_yield(
             selected.rename(tmp_path / "moved")
             selected.symlink_to(other, target_is_directory=True)
 
-    def stable(path: Path) -> bool:
+    def observing(path: Path) -> RootFault | None:
         """Observe each name check.
 
         Returns
         -------
-        bool
-            Whether the original name still resolves to itself.
+        RootFault | None
+            What the real check answered.
         """
         checked.append(path)
-        return not path.is_symlink() and path.is_dir()
+        return root_walks.root_fault(path)
 
     walked = _observe_walk(tmp_path, monkeypatch, after_root=change)
-    scan = sweep_discovery.scan_roots((selected, last), stable=stable)
+    scan = sweep_discovery.scan_roots((selected, last), check=observing)
     assert walked[0] == selected, walked
     assert last in walked, walked
     assert checked[:3] == [selected, selected, last], checked

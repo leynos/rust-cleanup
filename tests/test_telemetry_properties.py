@@ -118,6 +118,16 @@ _FIELD_CASES = st.one_of(
     operation="lock",
     lifecycle="start",
 )
+@example(
+    cases=[("origin", "builtin", True)],
+    operation="sweep",
+    lifecycle="finish",
+)
+@example(
+    cases=[("origin", "invented", False)],
+    operation="sweep",
+    lifecycle="finish",
+)
 @given(
     cases=st.lists(_FIELD_CASES, max_size=8, unique_by=operator.itemgetter(0)),
     operation=st.sampled_from(["sweep", "deletion", "lock"]),

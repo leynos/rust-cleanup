@@ -6,6 +6,7 @@ drops what falls outside them; the StatsD names are derived from them.
 
 import typing as typ
 
+from rust_cleanup.root_coverage import FAULT_COUNTERS
 from rust_cleanup.scan_errors import CAUSES
 
 if typ.TYPE_CHECKING:
@@ -13,7 +14,11 @@ if typ.TYPE_CHECKING:
 
 # The counter each class of failed inspection is reported under.
 CAUSE_COUNTERS = {cause: f"failed_{cause}" for cause in CAUSES}
-SCAN_COUNTERS = frozenset({"vanished", *CAUSE_COUNTERS.values()})
+SCAN_COUNTERS = frozenset({
+    "vanished",
+    *CAUSE_COUNTERS.values(),
+    *FAULT_COUNTERS.values(),
+})
 
 OPERATIONS = frozenset({
     "invocation",

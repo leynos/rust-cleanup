@@ -311,31 +311,24 @@ def test_holding_root_is_neither_walked_nor_failed(
     )
 
 
-def test_home_inspection_failure(home: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_home_inspection_failure(home: Path) -> None:
     """A failed safety check withholds every usable default without side effects."""
     projects = home / "Projects"
     projects.mkdir()
-    resolve = Path.resolve
 
-    def resolve_except_home(path: Path, *, strict: bool = False) -> Path:
-        """Simulate lost access during the final home boundary check.
-
-        Returns
-        -------
-        Path
-            The ordinary resolution for every other call.
+    def refusing(_: Path) -> Path:
+        """Simulate lost access during the home boundary check.
 
         Raises
         ------
         PermissionError
-            On strict inspection of the home directory.
+            Always.
         """
-        if path == home and strict:
-            raise PermissionError
-        return resolve(path, strict=strict)
+        raise PermissionError
 
-    monkeypatch.setattr(Path, "resolve", resolve_except_home)
-    selection = select_scan_roots(explicit=(), configured=None, home=home)
+    selection = select_scan_roots(
+        explicit=(), configured=None, home=home, inspect_home=refusing
+    )
     assert selection.inspection_failed, "lost home inspection failure"
     assert not selection.roots, "unsafe scope"
     assert len(selection.skipped) == 5, "incomplete accounting"

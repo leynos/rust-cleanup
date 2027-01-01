@@ -1096,8 +1096,13 @@ standard error after a sweep returns.
 The CLI publishes the same selection as a `root_selection` event, with the
 counters `requested_roots`, `roots` (the effective count), `absent_roots`,
 `invalid_roots` and either `deduplicated_roots` or `withheld_roots`. The
-`discovery` event carries `scanned_roots` and `failed_roots`. These names
-belong to the record vocabulary described under
+`discovery` event carries `scanned_roots` and `failed_roots`, and one counter
+per reason that occurred: `root_redirected`, `root_parent_linked`,
+`root_missing` and `root_walk_failed`. The reasons are
+`root_coverage.RootFault`; `DiscoveryScan.root_faults` and
+`CleanupOutcome.root_faults` carry each failed root with its reason, and
+`render.render_root_walks` writes one warning for each. Only the warning names
+a path. These names belong to the record vocabulary described under
 [Metrics export](#metrics-export), so change `observability.py` and
 `tests/telemetry_vocabulary.py` together.
 
@@ -1134,10 +1139,11 @@ Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
 once before the sweep. After invocation locking the CLI passes the names
 already selected to the internal cleanup_selected_roots entry point. Both
 routes construct one sweep. Repeating resolution at that boundary could follow
-a new alias. The stability predicate in scan_roots defaults to the filesystem
-check before, after and across walks. Its type is the `StableRoot` alias in
-`sweep_discovery.py`, a callable from a root path to `bool`. Only synthetic
-accounting tests should substitute a predicate for names that do not exist.
+a new alias. The name check in scan_roots defaults to `root_walks.root_fault`,
+applied before, after and across walks. Its type is the `RootCheck` alias in
+`root_walks.py`, a callable from a root path to a `RootFault` or `None`. Only
+synthetic accounting tests should substitute a check for names that do not
+exist.
 
 ### Generated redirection checks
 

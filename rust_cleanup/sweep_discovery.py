@@ -11,7 +11,7 @@ import collections
 import dataclasses
 import typing as typ
 
-from rust_cleanup import discovery, provenance
+from rust_cleanup import discovery, provenance, root_walks
 from rust_cleanup.filesystem import (
     UNRESOLVED_INSPECTION,
     ResolvedTarget,
@@ -26,8 +26,8 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.filesystem import IdentityGetter
     from rust_cleanup.reclaim import MountCheck
-
-    type StableRoot = cabc.Callable[[Path], bool]
+    from rust_cleanup.root_coverage import RootFault
+    from rust_cleanup.root_walks import RootCheck
 
 # A discovered path whose canonical form leaves every effective root. Reported
 # rather than silently dropped, so a root replaced or redirected mid-scan is
@@ -40,62 +40,18 @@ OMIT_OUTSIDE_ROOT = "outside-root"
 _RESOLUTION_FAILURES = (OSError, RuntimeError)
 
 
-def _stable_root(root: Path) -> bool:
-    """Check the original name, for example before accepting a second walk.
-
-    Returns
-    -------
-    bool
-        False for a missing directory or a parent redirected by a link.
-    """
-    return provenance.resolve_strict(root) == root and root.is_dir()
-
-
-def _checked_scan(
-    root: Path,
-    fallback: discovery.FallbackChecker | None,
-    mount: MountCheck,
-    stable: StableRoot,
-) -> discovery.DiscoveryScan:
-    """Keep a selected name authoritative on both sides of its walk.
-
-    Returns
-    -------
-    discovery.DiscoveryScan
-        A failed scan without candidates if, for example, a parent became a link.
-    """
-    if not stable(root):
-        return discovery.DiscoveryScan((), failures=1)
-    scan = discovery.scan_target_dirs(root, fallback, mount_check=mount)
-    return _check_name(root, scan, stable)
-
-
-def _check_name(
-    root: Path, scan: discovery.DiscoveryScan, stable: StableRoot
-) -> discovery.DiscoveryScan:
-    """Discard observations reached through a redirected directory.
-
-    Returns
-    -------
-    discovery.DiscoveryScan
-        Preserve existing inspection failures if the root disappears as well.
-    """
-    if stable(root):
-        return scan
-    return discovery.DiscoveryScan((), failures=scan.failures + 1)
-
-
 def scan_roots(
     roots: cabc.Sequence[Path],
     fallback_check: discovery.FallbackChecker | None = None,
     *,
     mount_check: MountCheck = mount_reason,
-    stable: StableRoot = _stable_root,
+    check: RootCheck = root_walks.root_fault,
 ) -> discovery.DiscoveryScan:
     """Scan every effective root, aggregating targets, omissions, and failures.
 
     Absent defaults are excluded during selection. Losing an effective root
-    before or during discovery makes the combined scan incomplete.
+    before or during discovery makes the combined scan incomplete, as far as
+    the checks described in :mod:`rust_cleanup.root_walks` can see it.
 
     Parameters
     ----------
@@ -106,8 +62,8 @@ def scan_roots(
         ``None`` to apply the base rule alone.
     mount_check : MountCheck, default=mount_reason
         Answers whether anything is mounted at or below an accepted directory.
-    stable : StableRoot, default=_stable_root
-        Check the selected name before and after each walk and at aggregation.
+    check : RootCheck, default=root_walks.root_fault
+        Looks at a selected name before and after its walk and at aggregation.
 
     Returns
     -------
@@ -119,39 +75,57 @@ def scan_roots(
     >>> scan_roots(()).targets
     ()
     """
+    # A later walk can invalidate an earlier root. Check again as a set
+    # before crediting any complete walk, without another traversal.
+    scans = [
+        root_walks.checked_scan(root, fallback_check, mount_check, check)
+        for root in roots
+    ]
+    return _combined([
+        (root, root_walks.check_name(root, scan, check) if scan.complete else scan)
+        for root, scan in zip(roots, scans, strict=True)
+    ])
+
+
+def _combined(
+    observed: cabc.Sequence[tuple[Path, discovery.DiscoveryScan]],
+) -> discovery.DiscoveryScan:
+    """Add up the checked walks of every root.
+
+    Returns
+    -------
+    discovery.DiscoveryScan
+        One result for all the roots.
+    """
     targets: list[Path] = []
     omissions: list[discovery.Omission] = []
     base_accepted: set[Path] = set()
     leftovers: list[Path] = []
-    failures = vanished = failed_roots = scanned_roots = 0
     causes: collections.Counter[str] = collections.Counter()
-    # A later walk can invalidate an earlier root. Check again as a set
-    # before crediting any complete walk, without another traversal.
-    scans = [_checked_scan(root, fallback_check, mount_check, stable) for root in roots]
-    for root, observed in zip(roots, scans, strict=True):
-        scan = _check_name(root, observed, stable) if observed.complete else observed
+    faults: list[tuple[Path, RootFault]] = []
+    vanished = scanned_roots = 0
+    for root, scan in observed:
         targets.extend(scan.targets)
         omissions.extend(scan.omissions)
-        failures += scan.failures
         vanished += scan.vanished
         causes.update(scan.causes)
+        faults.extend(root_walks.walk_faults(root, scan))
         # A holding root is reported without entering it or failing inspection.
-        if not scan.complete:
-            failed_roots += 1
-        elif root not in scan.leftovers:
+        if scan.complete and root not in scan.leftovers:
             scanned_roots += 1
         base_accepted |= scan.base_accepted
         leftovers.extend(scan.leftovers)
     return discovery.DiscoveryScan(
         tuple(targets),
-        failures,
+        sum(scan.failures for _, scan in observed),
         tuple(omissions),
         frozenset(base_accepted),
         tuple(leftovers),
         vanished,
         causes,
-        failed_roots=failed_roots,
+        failed_roots=len(faults),
         scanned_roots=scanned_roots,
+        root_faults=tuple(faults),
     )
 
 

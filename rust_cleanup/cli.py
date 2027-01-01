@@ -64,32 +64,6 @@ def _report_error(error: object) -> None:
     print(f"Error: {render.shown(error, sys.stderr)}", file=sys.stderr)
 
 
-def _load_cli_config(
-    config_path: Path | None,
-    cli_overrides: cabc.Mapping[str, object],
-) -> CleanupConfig | None:
-    """Load CLI configuration, reporting validation errors consistently.
-
-    Resolving the default path can fail before any file is read: an unusable
-    ``HOME`` with no account entry leaves no directory to place the file in.
-    That is reported like any other configuration problem rather than escaping
-    as a traceback, so the same status covers both halves of the lookup.
-
-    Returns
-    -------
-    CleanupConfig | None
-        The effective configuration, or ``None`` after reporting an error.
-    """
-    try:
-        return load_config(config_path, cli_overrides)
-    except ConfigError as error:
-        _report_error(f"invalid rust-cleanup configuration: {error}")
-        return None
-    except CleanupError as error:
-        _report_error(error)
-        return None
-
-
 def _run_cleanup(
     roots: tuple[Path, ...], run: CleanupRun, events: EventPort, *, verbose: bool
 ) -> int:
@@ -100,7 +74,6 @@ def _run_cleanup(
     int
         The CLI status for lock contention, failure, or pressure outcome.
     """
-    run = dataclasses.replace(run, events=events)
     correlation = run.correlation
     try:
         with advisory_lock(lock_path()) as acquired:
@@ -158,54 +131,57 @@ def _dispatch(
         The command's status for this invocation.
     """
     try:
-        request = _resolve_request(args)
+        explicit = validate_explicit_roots(tuple(Path(path) for path in args.paths))
+        if args.trust_output:
+            return _enrol_trusted_output(args)
+        config, selection = _resolve_request(args, explicit)
     except ScanRootError as error:
         _report_error(error)
         _report_selection(
-            root_coverage.refused(len(args.paths), error), events, correlation
+            root_coverage.refused(len(args.paths), error.reason), events, correlation
         )
         return 1
+    except ConfigError as error:
+        _report_error(f"invalid rust-cleanup configuration: {error}")
+        return 2
     except CleanupError as error:
         _report_error(error)
         return 2
-    if isinstance(request, int):
-        return request
-    config, selection = request
     _report_selection(root_coverage.selected(selection), events, correlation)
     render.render_skipped_roots(selection, verbose=args.verbose)
     run = CleanupRun(
         config=config,
         dry_run=args.dry_run,
         correlation=correlation,
+        events=events,
         usage_getter=host.usage_getter,
         active_build_detector=host.active_build_detector,
     )
     return _run_selected(selection, run, events, verbose=args.verbose)
 
 
-def _resolve_request(args: CliArguments) -> tuple[CleanupConfig, RootSelection] | int:
-    """Resolve a sweep request, respecting trust enrolment and validation order.
+def _resolve_request(
+    args: CliArguments, explicit: tuple[Path, ...]
+) -> tuple[CleanupConfig, RootSelection]:
+    """Read the configuration and choose the scope, writing nothing.
+
+    Resolving the default configuration path can fail before any file is read:
+    an unusable ``HOME`` with no account entry leaves no directory to place the
+    file in. That is a ``CleanupError`` like any other configuration problem.
 
     Returns
     -------
-    tuple[CleanupConfig, RootSelection] | int
-        The configuration and scope, or a terminal status such as 2 for bad TOML.
-    """
-    explicit = validate_explicit_roots(tuple(Path(path) for path in args.paths))
-    try:
-        trusted = validate_explicit_roots(
-            tuple(Path(path) for path in args.trust_output)
-        )
-    except ScanRootError as error:
-        _report_error(error)
-        return 1
-    if trusted:
-        return _trust_output_or_conflict(args, trusted)
+    tuple[CleanupConfig, RootSelection]
+        The effective configuration and the roots to sweep.
+
+    Raises
+    ------
+    CleanupError
+        If the configuration cannot be located, read or accepted.
+    """  # ruff: ignore[extraneous-docstring-exception] - load_config raises it.
     from rust_cleanup.cli_arguments import loader_values
 
-    config = _load_cli_config(args.config, loader_values(args.overrides))
-    if config is None:
-        return 2
+    config = load_config(args.config, loader_values(args.overrides))
     return config, select_scan_roots(
         explicit=explicit, configured=config.scan.roots, home=default_home
     )
@@ -227,21 +203,27 @@ def _run_selected(
     return _run_cleanup(selection.roots, run, events, verbose=verbose)
 
 
-def _trust_output_or_conflict(args: CliArguments, trusted: tuple[Path, ...]) -> int:
-    """Record ``trusted`` or report a conflicting sweep argument.
+def _enrol_trusted_output(args: CliArguments) -> int:
+    """Write a provenance record for each ``--trust-output`` path, and stop.
 
     Parameters
     ----------
     args : CliArguments
         Parsed arguments, whose sweep options may conflict with enrolment.
-    trusted : tuple[pathlib.Path, ...]
-        Validated paths to record.
 
     Returns
     -------
     int
-        The enrolment status, or ``2`` when a sweep option was also given.
+        The enrolment status, ``1`` when a named path cannot be used, or ``2``
+        when a sweep option was also given.
     """
+    try:
+        trusted = validate_explicit_roots(
+            tuple(Path(path) for path in args.trust_output)
+        )
+    except ScanRootError as error:
+        _report_error(error)
+        return 1
     conflict = _trust_output_conflict(args)
     if conflict is not None:
         print(f"Error: {conflict}", file=sys.stderr)

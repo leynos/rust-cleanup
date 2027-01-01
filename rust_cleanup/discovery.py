@@ -57,6 +57,7 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup.reclaim import MountCheck
     from rust_cleanup.scan_errors import Probes
+    from rust_cleanup.root_coverage import RootFault
 
 SKIP_DIRS = frozenset({
     ".git",
@@ -117,6 +118,8 @@ class DiscoveryScan:
         Completed root walks, excluding holding directories left unentered.
     failed_roots : int
         In a combined scan, how many individual walks failed.
+    root_faults : tuple[tuple[pathlib.Path, RootFault], ...]
+        The selected roots not completely walked, each with its reason.
     """
 
     targets: tuple[Path, ...]
@@ -130,6 +133,7 @@ class DiscoveryScan:
     )
     failed_roots: int = 0
     scanned_roots: int = 0
+    root_faults: tuple[tuple[Path, RootFault], ...] = ()
 
     @property
     def complete(self) -> bool:

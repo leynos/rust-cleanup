@@ -106,7 +106,12 @@ def cleanup_scan_roots(
 def cleanup_selected_roots(
     roots: cabc.Sequence[Path], run: CleanupRun
 ) -> CleanupOutcome:
-    """Sweep canonical names without following a new alias after selection.
+    """Sweep the names selection fixed, checking that each still leads to itself.
+
+    Each name is looked at before and after its walk, once every root has been
+    walked, and again under the lease. A redirect that a check sees fails the
+    sweep or keeps the target. One made and undone between two checks is not
+    detected.
 
     Returns
     -------
@@ -295,6 +300,7 @@ class _CleanupSweep:
                 filesystems=tuple(diagnostics),
                 roots=self.roots,
                 scanned_roots=scan.scanned_roots,
+                root_faults=scan.root_faults,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
             )

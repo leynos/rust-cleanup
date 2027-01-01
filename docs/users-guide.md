@@ -219,6 +219,19 @@ again, and back before the root is looked at, makes the path count as removed.
 The sweep then misses whatever is below it, for that run only: nothing extra is
 deleted, and the next sweep sees it.
 
+Each selected root that was not completely walked is named on standard error, as
+`Warning: scan root PATH was not completely walked (REASON)`, and counted in
+the `discovery` event by reason, without its path:
+
+- `redirected` (`root_redirected`): the root has become a link. Restore the
+  directory, or name the link's destination as the root.
+- `parent-linked` (`root_parent_linked`): a directory above the root has become
+  a link. Restore it, or name the root by its new path.
+- `missing` (`root_missing`): the root was removed, replaced by something that
+  is not a directory, or cannot be reached.
+- `walk-failed` (`root_walk_failed`): the root is in place, but something inside
+  it could not be inspected. The failure fields below say why.
+
 The `discovery` event's `vanished` field counts the removed paths. A symbolic
 link to a directory counts too if it is removed before the scan can inspect it:
 the scan lists such a link among the directories, and once it is gone nothing

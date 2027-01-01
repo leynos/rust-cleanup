@@ -284,6 +284,9 @@ def render_root_walks(outcome: CleanupOutcome) -> None:
         f"Scan roots scanned={outcome.scanned_roots} failed={outcome.failed_roots}",
         file=sys.stderr,
     )
+    for root, fault in outcome.root_faults:
+        line = f"Warning: scan root {root} was not completely walked ({fault})"
+        print(shown(line, sys.stderr), file=sys.stderr)
 
 
 def render_skipped_roots(selection: RootSelection, *, verbose: bool) -> None:

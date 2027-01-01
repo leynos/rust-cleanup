@@ -23,6 +23,7 @@ OUTCOMES = frozenset(
 COUNTER_FIELDS = frozenset(
     "requested_roots absent_roots invalid_roots deduplicated_roots "
     "scanned_roots failed_roots withheld_roots "
+    "root_redirected root_parent_linked root_missing root_walk_failed "
     "duration_ms scanned protected eligible deleted failed holdings "
     "filesystems unknown_activity unidentified omitted roots retry_rounds "
     "uncertain_inspections retried_processes unsettled_processes "

@@ -1,0 +1,151 @@
+"""Hold each selected root to its name while it is walked, and say what failed.
+
+The checks here are moments, not a lock. A selected name is looked at before its
+walk, after it, and once every root has been walked. A redirect that one of
+those looks sees discards what the walk reported and fails the sweep; one that
+is made and undone between two looks is not detected.
+"""
+
+import collections
+import typing as typ
+
+from rust_cleanup import discovery, provenance
+from rust_cleanup.root_coverage import RootFault
+
+if typ.TYPE_CHECKING:
+    import collections.abc as cabc
+    from pathlib import Path
+
+    from rust_cleanup.reclaim import MountCheck
+
+    type RootCheck = cabc.Callable[[Path], RootFault | None]
+
+
+def root_fault(root: Path) -> RootFault | None:
+    """Say why a selected name no longer leads to itself, if it does not.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Canonical name fixed at selection.
+
+    Returns
+    -------
+    RootFault | None
+        ``None`` when the name is a directory reached through no link at the
+        moment of asking. Otherwise the root is a link, one of its parents is,
+        or it is gone: removed, replaced by something else, or unreachable.
+
+    Examples
+    --------
+    >>> str(root_fault(Path("/nonexistent")))
+    'missing'
+    """
+    if provenance.resolve_strict(root) == root and root.is_dir():
+        return None
+    if root.is_symlink():
+        return RootFault.REDIRECTED
+    if any(parent.is_symlink() for parent in root.parents):
+        return RootFault.PARENT_LINKED
+    return RootFault.MISSING
+
+
+def _discarded(
+    root: Path, scan: discovery.DiscoveryScan, fault: RootFault
+) -> discovery.DiscoveryScan:
+    """Replace a walk through a changed name with one failure.
+
+    Returns
+    -------
+    discovery.DiscoveryScan
+        No observation of the tree, the walk's own failures, and one more.
+    """
+    cause = "missing" if fault is RootFault.MISSING else "other"
+    causes = scan.causes + collections.Counter((cause,))
+    return discovery.DiscoveryScan(
+        (), scan.failures + 1, causes=causes, root_faults=((root, fault),)
+    )
+
+
+def check_name(
+    root: Path, scan: discovery.DiscoveryScan, check: RootCheck
+) -> discovery.DiscoveryScan:
+    """Discard observations if the name is seen not to lead to itself.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Canonical name fixed at selection.
+    scan : discovery.DiscoveryScan
+        What walking the name observed.
+    check : RootCheck
+        Looks at the name as it is now.
+
+    Returns
+    -------
+    discovery.DiscoveryScan
+        ``scan`` while the check passes, which says nothing about the time
+        between checks. Otherwise no candidates and one failure more.
+    """
+    fault = check(root)
+    return scan if fault is None else _discarded(root, scan, fault)
+
+
+def checked_scan(
+    root: Path,
+    fallback: discovery.FallbackChecker | None,
+    mount: MountCheck,
+    check: RootCheck,
+) -> discovery.DiscoveryScan:
+    """Check a selected name on both sides of its walk.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Canonical name fixed at selection.
+    fallback : discovery.FallbackChecker | None
+        Fallback applied to declined candidates.
+    mount : MountCheck
+        Answers whether anything is mounted at or below a directory.
+    check : RootCheck
+        Looks at the name as it is now.
+
+    Returns
+    -------
+    discovery.DiscoveryScan
+        A failed scan without candidates if, for example, a parent became a
+        link before or during the walk and was still one at the next check.
+    """
+    fault = check(root)
+    if fault is not None:
+        return _discarded(root, discovery.DiscoveryScan((), 0), fault)
+    scan = discovery.scan_target_dirs(root, fallback, mount_check=mount)
+    return check_name(root, scan, check)
+
+
+def walk_faults(
+    root: Path, scan: discovery.DiscoveryScan
+) -> tuple[tuple[Path, RootFault], ...]:
+    """Name the reason a root's walk did not complete.
+
+    Parameters
+    ----------
+    root : pathlib.Path
+        Root that was walked.
+    scan : discovery.DiscoveryScan
+        What its walk and name checks observed.
+
+    Returns
+    -------
+    tuple[tuple[pathlib.Path, RootFault], ...]
+        Nothing for a complete walk; otherwise the root with the fault its name
+        showed, or ``walk-failed`` when only inspections inside it failed.
+
+    Examples
+    --------
+    >>> walk_faults(Path("/a"), discovery.DiscoveryScan((), 0))
+    ()
+    """
+    if scan.complete:
+        return ()
+    return scan.root_faults or ((root, RootFault.WALK_FAILED),)

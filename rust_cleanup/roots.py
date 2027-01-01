@@ -12,7 +12,7 @@ import stat
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup.root_coverage import Origin, SkipReason
+from rust_cleanup.root_coverage import Origin, SkipReason, split_unsafe_defaults
 from rust_cleanup.scan_root_expressions import builtin_scan_roots
 
 if typ.TYPE_CHECKING:
@@ -277,10 +277,22 @@ def _outermost(roots: cabc.Sequence[Path]) -> list[Path]:
     ]
 
 
+def _resolve_home(home: Path) -> Path:
+    """Resolve the home directory, for example through a linked ``/home``.
+
+    Returns
+    -------
+    Path
+        Its canonical name.
+    """
+    return home.resolve(strict=True)
+
+
 def _candidate_roots(
     explicit: cabc.Sequence[Path],
     configured: cabc.Sequence[Path] | None,
     home: Path | cabc.Callable[[], Path],
+    inspect_home: cabc.Callable[[Path], Path],
 ) -> tuple[list[Path], list[SkippedRoot], bool, bool]:
     """Apply the precedence rule and report the roots and their provenance.
 
@@ -296,20 +308,18 @@ def _candidate_roots(
         return (*_classify(configured), False)
     resolved = home if isinstance(home, Path) else home()
     usable, skipped, failed = _classify(builtin_scan_roots(resolved), builtin=True)
-    # An alias to the home or an ancestor would swallow every narrower root.
     try:
-        canonical_home = resolved.resolve(strict=True) if usable else resolved
+        canonical_home = inspect_home(resolved) if usable else resolved
     except OSError, RuntimeError:
         skipped.extend(
             SkippedRoot(root, SkipReason.UNREADABLE, builtin=True) for root in usable
         )
         return [], skipped, True, True
-    safe = []
-    for root in usable:
-        if canonical_home.is_relative_to(root):
-            skipped.append(SkippedRoot(root, SkipReason.UNSAFE_DEFAULT, builtin=True))
-        else:
-            safe.append(root)
+    safe, swallowing = split_unsafe_defaults(canonical_home, usable)
+    skipped.extend(
+        SkippedRoot(root, SkipReason.UNSAFE_DEFAULT, builtin=True)
+        for root in swallowing
+    )
     return safe, skipped, failed, True
 
 
@@ -318,6 +328,7 @@ def select_scan_roots(
     explicit: cabc.Sequence[Path],
     configured: cabc.Sequence[Path] | None,
     home: Path | cabc.Callable[[], Path],
+    inspect_home: cabc.Callable[[Path], Path] = _resolve_home,
 ) -> RootSelection:
     """Choose the roots one sweep scans, applying documented precedence.
 
@@ -338,6 +349,8 @@ def select_scan_roots(
     home : pathlib.Path or Callable[[], pathlib.Path]
         Home directory or lazy resolver for the built-in expressions.
         Exceptions raised by the supplied resolver propagate to its caller.
+    inspect_home : Callable[[pathlib.Path], pathlib.Path], optional
+        Canonicalizes the home directory for the built-in safety check.
 
     Returns
     -------
@@ -360,7 +373,7 @@ def select_scan_roots(
     ((), ())
     """  # ruff: ignore[extraneous-docstring-exception] - _validate_explicit raises it.
     usable, skipped, inspection_failed, builtin = _candidate_roots(
-        explicit, configured, home
+        explicit, configured, home, inspect_home
     )
     seen: dict[Path, None] = {}
     for path in usable:
