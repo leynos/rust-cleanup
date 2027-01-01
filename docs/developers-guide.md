@@ -988,7 +988,8 @@ ignores it. Report a traversal or inspection `OSError` through
 that recorder, or lets the `OSError` propagate, so the class is not lost.
 `causes` holds one class per failure. One limit is not covered: `os.walk` reads
 an entry whose kind cannot be asked as a file, and where the filesystem
-supplies the type, only links can meet this.
+supplies the type, only links can meet this. A target can be missed for one
+run; nothing extra is deleted.
 
 Keep that distinction when adding discovery code:
 
