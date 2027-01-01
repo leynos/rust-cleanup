@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 95 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 96 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -113,6 +113,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `fallback_per_unit`: `contents_of_out_never_change_an_earlier_tree_verdict`                           | With no unit at a profile's `build`, what `out` holds does not change the verdict                              | Over six segments; links, manifests and unit directories elsewhere                                                        |
 | `fallback_per_unit_properties`: `an_earlier_directory_fits_exactly_when_each_entry_does`              | Beside a unit, an earlier-layout directory is accepted exactly when Cargo would write its every entry          | Over six entries; names outside the lists; symbolic links, sockets; more than one such directory                          |
 | `fallback_per_unit_properties`: `one_foreign_file_declines_a_tree_unless_a_build_wrote_it`            | One file under `build` declines the tree unless it lies below an `out` or `run`                                | Over four folders deep; several files; manifests and links; a nested Cargo target                                         |
+| `vanished_limits`: `only_a_confirmed_loss_below_the_same_root_is_vanished`                            | One reported error is vanished only if it is a not-found below an unchanged root that a second look confirms   | Errors without a filename; the root itself; failing second looks                                                          |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a

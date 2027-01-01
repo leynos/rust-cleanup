@@ -155,3 +155,43 @@ def walk_outside_holdings(
         here = Path(root)
         dirs[:] = entered_directories(here, dirs, onerror, on_holding)
         yield here, dirs, files
+
+
+def listed_outside_holdings(
+    here: Path,
+    onerror: cabc.Callable[[OSError], None],
+    on_holding: cabc.Callable[[Path], None],
+) -> tuple[list[str], list[str]]:
+    """List ``here`` afresh, as :func:`walk_outside_holdings` would yield it.
+
+    Parameters
+    ----------
+    here : pathlib.Path
+        Directory to list.
+    onerror : collections.abc.Callable[[OSError], None]
+        Receives each failure to recognize a holding directory.
+    on_holding : collections.abc.Callable[[pathlib.Path], None]
+        Receives each holding directory.
+
+    Returns
+    -------
+    tuple[list[str], list[str]]
+        The subdirectories to enter, links to directories among them, and the
+        other entries.
+
+    Raises
+    ------
+    OSError
+        If ``here`` cannot be listed, or an entry's kind cannot be asked.
+
+    Examples
+    --------
+    >>> listed_outside_holdings(Path("/proc/self/fdinfo"), print, print)[0]
+    []
+    """  # ruff: ignore[extraneous-docstring-exception] - scandir raises it.
+    dirs: list[str] = []
+    files: list[str] = []
+    with os.scandir(here) as entries:
+        for entry in entries:
+            (dirs if entry.is_dir() else files).append(entry.name)
+    return entered_directories(here, dirs, onerror, on_holding), files

@@ -37,7 +37,7 @@ from rust_cleanup.activity import ActivityInspection, inspect_activity, newest_m
 from rust_cleanup.candidates import apply_fallback, is_candidate, judge
 from rust_cleanup.cargo_layout import CACHEDIR_TAG
 from rust_cleanup.fallback import FallbackChecker, fallback_check
-from rust_cleanup.holding import walk_outside_holdings
+from rust_cleanup.holding import listed_outside_holdings, walk_outside_holdings
 from rust_cleanup.mount_probe import mount_reason
 from rust_cleanup.omissions import TARGET_DIR, Omission, linked_candidates
 from rust_cleanup.scan_errors import ScanErrors
@@ -225,17 +225,41 @@ class _Found:
             self.omissions.append(Omission(here, reason))
         return is_output
 
+    def relist(
+        self,
+        here: Path,
+        contents: tuple[list[str], list[str]],
+        errors: ScanErrors,
+    ) -> None:
+        """Replace what the walk listed in ``here`` with what is there now.
+
+        The lists are the walk's own, so what it descends into changes too.
+
+        Raises
+        ------
+        OSError
+            If ``here`` cannot be listed.
+        """  # ruff: ignore[extraneous-docstring-exception] - the listing raises it.
+
+        def leftover(path: Path) -> None:
+            """Keep a holding directory the walk had not reported."""
+            if path not in self.leftovers:
+                self.leftovers.append(path)
+
+        dirs, files = contents
+        dirs[:], files[:] = listed_outside_holdings(here, errors.record, leftover)
+
 
 def _judge_present(
     here: Path,
     contents: tuple[list[str], list[str]],
     checks: tuple[FallbackChecker | None, MountCheck],
-    errors: ScanErrors,
+    walk: tuple[_Found, ScanErrors],
 ) -> tuple[str | None, bool, bool] | None:
     """Judge a candidate, dropping it if it has gone or cannot be judged.
 
-    A candidate that is still there after losing a path inside it is judged
-    once more, so that what else it holds is not passed over.
+    A candidate that is still there after losing a path inside it is listed and
+    judged once more, so that what it holds now is not passed over.
 
     A dropped candidate is not descended into: nothing inside something that
     could not be judged is offered on its own.
@@ -246,8 +270,11 @@ def _judge_present(
         What :func:`rust_cleanup.candidates.judge` answered, or ``None`` when
         the failure or the loss has been recorded instead.
     """
+    found, errors = walk
     for last in (False, True):
         try:
+            if last:
+                found.relist(here, contents, errors)
             verdict = judge(here, contents, checks)
         except OSError as error:
             if errors.judge_again(error, here, last=last):
@@ -316,7 +343,7 @@ def scan_target_dirs(
     ):
         if here != root_path and is_candidate(here.name, files):
             checks = (fallback_check, mount_check)
-            verdict = _judge_present(here, (dirs, files), checks, errors)
+            verdict = _judge_present(here, (dirs, files), checks, (found, errors))
             if verdict is not None and found.add(here, verdict):
                 dirs.clear()
         found.omissions.extend(linked_candidates(here, dirs, errors.record))

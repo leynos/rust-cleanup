@@ -5,6 +5,7 @@ there; they sit here so the walk and what it reports stay readable apart.
 """
 
 import dataclasses
+import stat
 import typing as typ
 
 from rust_cleanup import cargo_layout
@@ -49,7 +50,8 @@ def linked_candidates(
     here : pathlib.Path
         Directory being walked.
     dirs : list[str]
-        Names of its subdirectories, links among them.
+        Names of its subdirectories, links among them. One that cannot be asked
+        what it is gets removed, so that the walk does not count it twice.
     record : collections.abc.Callable[[OSError], None]
         Receives the error of each link whose destination could not be
         inspected. It belongs in the scan's failures: a link that could not be
@@ -62,18 +64,22 @@ def linked_candidates(
         One ``symlink`` omission for each linked candidate.
     """
     found: list[Omission] = []
-    for dirname in dirs:
+    for dirname in list(dirs):
         link = here / dirname
-        if not link.is_symlink():
+        try:
+            linked = stat.S_ISLNK(link.lstat().st_mode)
+        except OSError as error:
+            record(error)
+            # It has been counted, so the walk must not meet it again.
+            dirs.remove(dirname)
             continue
-        if dirname == TARGET_DIR:
-            found.append(Omission(link, cargo_layout.OMIT_SYMLINK))
+        if not linked:
             continue
         try:
-            holds_info = cargo_layout.holds_rustc_info(link)
+            names_output = dirname == TARGET_DIR or cargo_layout.holds_rustc_info(link)
         except OSError as error:
             record(error)
             continue
-        if holds_info:
+        if names_output:
             found.append(Omission(link, cargo_layout.OMIT_SYMLINK))
     return found

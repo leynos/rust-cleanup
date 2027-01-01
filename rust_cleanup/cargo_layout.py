@@ -80,11 +80,13 @@ def _is_plain_directory(path: Path) -> bool:
     bool
         Whether the entry is a real directory, so a link cannot smuggle extra
         evidence into the layout test.
-    """
-    try:
-        return path.is_dir() and not path.is_symlink()
-    except OSError:
-        return False
+
+    Raises
+    ------
+    OSError
+        If the entry cannot be asked. "Unknown" is not "not a directory".
+    """  # ruff: ignore[extraneous-docstring-exception] - lstat raises it.
+    return stat.S_ISDIR(path.lstat().st_mode)
 
 
 def _holds_profile_artefact(profile: Path) -> bool:
@@ -261,7 +263,7 @@ def classify(
     OSError
         If the directory cannot be read.
     """  # ruff: ignore[extraneous-docstring-exception] - _names raises it.
-    if path.is_symlink():
+    if stat.S_ISLNK(path.lstat().st_mode):
         return OMIT_SYMLINK
     if entries is None:
         entries = _names(path)

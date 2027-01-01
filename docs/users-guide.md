@@ -170,10 +170,16 @@ root is still the directory the walk began in. Losing or replacing a scan root
 during the walk still makes the scan incomplete, as does a root that cannot be
 checked at the start or the end. A directory that has just been accepted is
 looked at once more, and is dropped if that look fails for any reason. A
-directory that loses a path while it is being inspected, but is still there, is
-inspected once more; losing one again makes the scan incomplete. A root that is
-moved away and put back between two of these checks, without the walk meeting
-an error, is not detected.
+directory that loses a path while it is being inspected, but is still there,
+is listed and inspected once more; losing one again makes the scan incomplete.
+A root that is moved away and put back between two of these checks, without the
+walk meeting an error, is not detected.
+
+The checks are separate moments, and no order of them closes every interval. A
+root that is away when the walk fails on a path and when that path is looked at
+again, and back before the root is looked at, makes the path count as removed.
+The sweep then misses whatever is below it, for that run only: nothing extra is
+deleted, and the next sweep sees it.
 
 The `discovery` event's `vanished` field counts the removed paths. Its
 `failed_denied`, `failed_missing`, `failed_stale`, `failed_io`, and
