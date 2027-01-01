@@ -7,6 +7,7 @@ such a directory is ever deleted for what it is. Everything that reads a target
 as build output skips what is recognized here.
 """
 
+import errno
 import os
 import stat
 import typing as typ
@@ -183,6 +184,10 @@ def listed_outside_holdings(
     ------
     OSError
         If ``here`` cannot be listed, or an entry's kind cannot be asked.
+    NotADirectoryError
+        If ``here`` is no longer a directory itself. A link put in its place
+        would otherwise be listed through, and the walk would follow what it
+        found.
 
     Examples
     --------
@@ -194,4 +199,7 @@ def listed_outside_holdings(
     with os.scandir(here) as entries:
         for entry in entries:
             (dirs if entry.is_dir() else files).append(entry.name)
+    # Asked after the listing, so that a swap made before it is not missed.
+    if not stat.S_ISDIR(here.lstat().st_mode):
+        raise NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), str(here))
     return entered_directories(here, dirs, onerror, on_holding), files

@@ -477,15 +477,16 @@ Tests script the ports instead of patching module attributes.
   walk out of it, and `walk_outside_holdings` is the walk discovery takes.
   `listed_outside_holdings` lists one directory afresh as that walk would yield
   it, returning the subdirectories to enter and the other entries, and raises
-  `OSError` when the listing fails or an entry's kind cannot be asked;
-  discovery uses it to list a candidate again after a path inside it has gone.
-  `leftovers.py` (`finish_leftovers`, given a `LeftoverRequest`) finishes what
-  a removal left; `sweep_leftovers` calls it for a sweep and emits its
-  telemetry. Invariant: every reader that treats a target as build output must
-  skip a directory that is recognized as holding, and must not take one it
-  cannot read for output. The readers are `discovery.py`, `activity.py`,
-  `cargo_layout.py`, `cargo_locks.py`, `fallback_survey.py`, `removal.py` and
-  `freeing.py`.
+  `OSError` when the listing fails, an entry's kind cannot be asked, or the
+  directory has become a link or anything else, so that the walk never follows
+  one put in its place; discovery uses it to list a candidate again after a
+  path inside it has gone. `leftovers.py` (`finish_leftovers`, given a
+  `LeftoverRequest`) finishes what a removal left; `sweep_leftovers` calls it
+  for a sweep and emits its telemetry. Invariant: every reader that treats a
+  target as build output must skip a directory that is recognized as holding,
+  and must not take one it cannot read for output. The readers are
+  `discovery.py`, `activity.py`, `cargo_layout.py`, `cargo_locks.py`,
+  `fallback_survey.py`, `removal.py` and `freeing.py`.
 - `ActivityGetter`, `EvidenceChecker`, and `ScopeResolver` (`reclaim.py`)
   answer the reclamation questions: newest artefact activity, whether discovery
   would still accept the directory, and whether the live path is still the
@@ -1018,9 +1019,10 @@ The walk is divided between these modules:
   directory's subdirectories. It returns a `LinkedCandidates`: the omissions,
   the errors met, and the names that could not be asked what they are. It leaves
   `dirs` alone; the walk records the errors and prunes the names.
-- Only the walk loop in `scan_target_dirs` changes the walk's directory and file
-  lists. Judging a candidate returns the listing it judged for the loop to
-  adopt.
+- The walk's directory and file lists change in two places.
+  `holding.walk_outside_holdings` drops holding directories before it yields
+  them, and after that only the loop in `scan_target_dirs` changes them:
+  judging a candidate returns the listing it judged for the loop to adopt.
 - `cargo_layout.classify` takes the names the listing showed not to be
   directories as `files`, and asks none of them about a profile, so a file lost
   during judgement is not counted as a vanished directory.

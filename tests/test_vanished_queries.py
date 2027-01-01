@@ -161,3 +161,31 @@ def test_a_file_lost_before_its_profile_check_is_not_a_vanished_directory(
     assert [omission.reason for omission in scan.omissions] == ["lookalike"], (
         "the candidate must be judged as usual"
     )
+
+
+def test_a_candidate_swapped_for_a_link_is_not_listed_through_it(
+    tmp_path: Path,
+) -> None:
+    """The second listing of a candidate never leads outside the root."""
+    root, outside = tmp_path / "root", tmp_path / "outside"
+    target = make_target(root, "project", 1.0)
+    make_target(outside, "nested", 1.0)
+
+    def swapping(judged: Path) -> None:
+        """Replace the candidate with a link and report a path lost inside it.
+
+        Raises
+        ------
+        FileNotFoundError
+            The first time the candidate is judged.
+        """
+        if judged == target and not judged.is_symlink():
+            judged.rename(tmp_path / "away")
+            judged.symlink_to(outside)
+            raise FileNotFoundError(2, "gone", str(judged / "lost"))
+
+    scan = scan_target_dirs(root, mount_check=swapping)
+
+    assert target.is_symlink(), "the candidate must have been swapped"
+    assert not scan.targets, "nothing reached through the link may be offered"
+    assert scan.causes == {"other": 1}, "the swap must make the scan incomplete"
