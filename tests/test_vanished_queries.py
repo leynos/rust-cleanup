@@ -163,8 +163,35 @@ def test_a_file_lost_before_its_profile_check_is_not_a_vanished_directory(
     )
 
 
+def _record_listings(monkeypatch: pytest.MonkeyPatch) -> list[Path]:
+    """Record the real directory behind every listing, by path or descriptor.
+
+    Returns
+    -------
+    list[pathlib.Path]
+        The directories, filled in as they are listed.
+    """
+    real = os.scandir
+    listed: list[Path] = []
+
+    def scanning(asked: str | int) -> object:
+        """Note which directory is asked for, then list it.
+
+        Returns
+        -------
+        object
+            The real listing.
+        """
+        name = f"/proc/self/fd/{asked}" if isinstance(asked, int) else asked
+        listed.append(Path(name).resolve())
+        return real(asked)
+
+    monkeypatch.setattr(os, "scandir", scanning)
+    return listed
+
+
 def test_a_candidate_swapped_for_a_link_is_not_listed_through_it(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The second listing of a candidate never leads outside the root."""
     root, outside = tmp_path / "root", tmp_path / "outside"
@@ -184,8 +211,13 @@ def test_a_candidate_swapped_for_a_link_is_not_listed_through_it(
             judged.symlink_to(outside)
             raise FileNotFoundError(2, "gone", str(judged / "lost"))
 
+    listed = _record_listings(monkeypatch)
+
     scan = scan_target_dirs(root, mount_check=swapping)
 
     assert target.is_symlink(), "the candidate must have been swapped"
     assert not scan.targets, "nothing reached through the link may be offered"
     assert scan.causes == {"other": 1}, "the swap must make the scan incomplete"
+    assert not [path for path in listed if path.is_relative_to(outside.resolve())], (
+        "the link's destination must never be listed"
+    )

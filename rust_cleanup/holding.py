@@ -196,10 +196,15 @@ def listed_outside_holdings(
     """  # ruff: ignore[extraneous-docstring-exception] - scandir raises it.
     dirs: list[str] = []
     files: list[str] = []
-    with os.scandir(here) as entries:
-        for entry in entries:
-            (dirs if entry.is_dir() else files).append(entry.name)
-    # Asked after the listing, so that a swap made before it is not missed.
+    # Opened without following, so a link put in its place is never listed.
+    descriptor = os.open(here, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        with os.scandir(descriptor) as entries:
+            for entry in entries:
+                (dirs if entry.is_dir() else files).append(entry.name)
+    finally:
+        os.close(descriptor)
+    # A swap made during the listing would lead the walk astray all the same.
     if not stat.S_ISDIR(here.lstat().st_mode):
         raise NotADirectoryError(errno.ENOTDIR, os.strerror(errno.ENOTDIR), str(here))
     return entered_directories(here, dirs, onerror, on_holding), files
