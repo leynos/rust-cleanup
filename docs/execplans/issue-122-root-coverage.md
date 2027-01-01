@@ -688,3 +688,16 @@ the two vanished-directory scenarios. The witness was run again the same day at
 four declarations removed 4, 5, 2 and 0 targets in runs `run_eb79e6`,
 `run_ee1796`, `run_9d8e5c` and `run_ca156d`. No walk failed, and every unit
 reported `LoadState` `not-found` afterwards.
+
+### Repeated on merged main
+
+The change for #158 was merged, with the fallback's reading of units
+reorganized, and the branch was replayed onto it. The witness was run again the
+same day at `e7bc7b2b3961feab632aec029bfb13e48974d0c8`, runtime Git tree
+`6197a8e8aeca985d5a26f62e2f141f2404ced16e`, wheel SHA-256
+`7c712807c86bf5b9fcbefcb857292f32d6dc7b9f9895db951715485cbb9cdac5`. The same
+four declarations removed 4, 5, 2 and 0 targets in runs `run_bccaab`,
+`run_138ee7`, `run_80f611` and `run_35366a`. No walk failed, and every unit
+reported `LoadState` `not-found` afterwards. The access-time witness module,
+`tests/test_atime_evidence.py`, passed its 20 tests at the same commit. No
+other witness module exercises code this branch changes.
