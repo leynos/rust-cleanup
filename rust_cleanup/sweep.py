@@ -121,7 +121,8 @@ def cleanup_selected_roots(
     CleanupOutcome
         One aggregate result. For example, a redirected root fails discovery.
     """
-    return _CleanupSweep(roots, run).execute()
+    sweep = _CleanupSweep(roots, run)
+    return sweep.execute()
 
 
 class _CleanupSweep:
