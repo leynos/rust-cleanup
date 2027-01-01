@@ -50,6 +50,8 @@ engineering references.
   the reusable target inventory was built.
 - [Execution plan for roadmap 2.2.1](execplans/roadmap-2-2-1.md) records how
   the artefact settings and day durations were built.
+- [Execution plan for roadmap 2.1.2](execplans/roadmap-2-1-2.md) records how
+  the fingerprint group inventory is being built.
 - [Artefact policy](design/artefact-policy-proposal.toml) shows the artefact
   TTL in whole days, default `2d`; the settings are accepted and checked but
   have no effect yet.

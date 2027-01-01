@@ -102,19 +102,26 @@ Stop and report to the team lead when any of these is reached.
 | `docs/roadmap.md`                             | as found  | 1 line         | 1     |
 | `rust_cleanup/cli_converters.py` (review)     | 0         | 110            | 120   |
 | `docs/repository-layout.md` (review)          | as found  | +2             | +4    |
+| `rust_cleanup/artefact_contracts.py` (review) | 294       | 297            | 305   |
+| `docs/contents.md` (review)                   | as found  | +3             | +8    |
 
 *Table 1: Estimates and limits, in lines.*
 
 Net lines of this layer against that boundary, from `git diff --numstat`,
 additions minus deletions, without this plan (2027-01-01): production 445,
-tests 654, documentation 101, configuration 6, and 26 files counting this plan,
-or 27 with the scope note this branch adds to the 2.1.1 plan. Table 1 limits
-whole files. `rust_cleanup/cli.py` is at 311 lines, over its 290, of which this
-layer adds 2: the file grew on main beneath it.
-`rust_cleanup/artefact_config.py` is at 198 lines, over its 170: review asked
-for the examples that `AGENTS.md` requires of function documentation. Every
+tests 654, documentation 101, configuration 6, and 28 files counting this plan
+and the scope note this branch adds to the 2.1.1 plan. Table 1 limits whole
+files. `rust_cleanup/cli.py` is at 311 lines, over its 290, of which this layer
+adds 2: the file grew on main beneath it. `rust_cleanup/artefact_config.py` is
+at 198 lines, over its 170, for the examples that `AGENTS.md` requires of
+function documentation; the desk approved the overrun on 2027-01-01. Every
 other file in the table with a numbered limit is within it, or within the 20%
 allowance on test lines recorded below.
+
+2027-01-01: the review of pull request #108 brought two files into the change,
+`rust_cleanup/artefact_contracts.py` and `docs/contents.md`; the last two rows
+of Table 1 record them. The desk approved both, because the review required
+them.
 
 The desk added one file during the work: `tests/test_cli_config_errors.py`, 30
 lines, for the over-long integer (see `Progress`).
@@ -388,7 +395,9 @@ Paths are relative to the repository root.
   that is not `None` conflicts with `--trust-output`, so the switches default to
   `None`, not `False`.
 - `rust_cleanup/artefact_contracts.py` defines `ArtefactPolicy` and
-  `SECONDS_PER_DAY = 86_400`. It reads no file and did not change.
+  `SECONDS_PER_DAY = 86_400`. It reads no file. The review of pull request #108
+  required `ArtefactPolicy` to refuse a non-boolean `enabled`, and it now does;
+  the desk approved the change on 2027-01-01.
 - `docs/design/combined-sweep-cases.json` holds `limit_cases`: mode, mode TTL,
   command-line value, file value, and expected days.
 - `docs/design/artefact-policy-proposal.toml` shows the table.
@@ -534,14 +543,14 @@ Every gate exits 0, and `make test` starts four workers.
 Expected values are written as literals or built from the drawn parts, never
 read back from the code under test.
 
-| Invariant         | Statement                                                                                                  | Method                                                                                                                   |
-| ----------------- | ---------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `INV-unit`        | `Nd` is `N × 86400` seconds; `s`, `m`, `h` are unchanged; `7d` is 604,800 and yields `stale_after_days` 7. | Hypothesis over amounts and leading zeros, plus literal examples.                                                        |
-| `INV-days`        | The artefact age loads exactly when the text is a positive whole number followed by `d`.                   | Hypothesis over other units, signs, spaces, decimals, capitals, zero; parametrized TOML types (integer, float, boolean). |
-| `INV-mode`        | With no artefact age given, the limit is 2 days whatever the mode TTLs, from either source.                | Hypothesis over the six TTL inputs, drawn with `d` too; the four default limit cases.                                    |
-| `INV-precedence`  | Table 3 and the age order hold.                                                                            | Exhaustive parametrized table over command line × file, run through `cli.main`; the nine limit cases.                    |
-| `INV-fail-closed` | Each invalid file or option exits 2; the stale target survives and no mode state is written.               | Real `cli.main` on a fixture with a removable target, one case per error class.                                          |
-| `INV-inert`       | Enabled artefact settings remove nothing from a retained target.                                           | Real `cli.main`, not a dry run: a recent target with long-unused fingerprint files and `--artefact-stale-after 1d`.      |
+| Invariant         | Statement                                                                                                                                                        | Method                                                                                                                   |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `INV-unit`        | `Nd` is `N × 86400` seconds; `s`, `m`, `h` are unchanged; `7d` is 604,800 and yields `stale_after_days` 7.                                                       | Hypothesis over amounts and leading zeros, plus literal examples.                                                        |
+| `INV-days`        | The artefact age loads exactly when the text is a positive whole number followed by `d`, up to the conversion bound of D9 and Python's integer-conversion limit. | Hypothesis over other units, signs, spaces, decimals, capitals, zero; parametrized TOML types (integer, float, boolean). |
+| `INV-mode`        | With no artefact age given, the limit is 2 days whatever the mode TTLs, from either source.                                                                      | Hypothesis over the six TTL inputs, drawn with `d` too; the four default limit cases.                                    |
+| `INV-precedence`  | Table 3 and the age order hold.                                                                                                                                  | Exhaustive parametrized table over command line × file, run through `cli.main`; the nine limit cases.                    |
+| `INV-fail-closed` | Each invalid file or option exits 2; the stale target survives and no mode state is written.                                                                     | Real `cli.main` on a fixture with a removable target, one case per error class.                                          |
+| `INV-inert`       | Enabled artefact settings remove nothing from a retained target.                                                                                                 | Real `cli.main`, not a dry run: a recent target with long-unused fingerprint files and `--artefact-stale-after 1d`.      |
 
 *Table 5: Invariants.*
 

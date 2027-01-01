@@ -591,12 +591,17 @@ Tests script the ports instead of patching module attributes.
   helpers shared by the marker and sidecar writers.
 - `MountCheck` (`reclaim.py`) answers whether anything is mounted at or below a
   directory, returning `None` only when the answer is a definite no.
-  `mount_table.py` parses `mountinfo` bytes and performs no I/O;
-  `mount_probe.py` is the adapter that reads the table several times with
-  different read sizes and takes the union. Discovery (`scan_target_dirs`) and
-  `DeletionChecks` share the port, injected through `CleanupRun.mount_check`.
-  Tests point `mount_probe.MOUNT_TABLE` at a file written with
-  `tests/mount_support.py`, so they mount nothing. The real bind-mount case in
+  `mount_table.py` is the strict parser of `mountinfo` bytes and performs no
+  I/O. `parse_mount_points` serves `mount_probe.py`, and `parse_mount_entries`
+  serves the classifier in `atime_mounts.py` (see
+  [Access times and the baseline](#access-times-and-the-baseline)). Both refuse
+  a whole table that holds a NUL, a line with an empty or malformed file system
+  type, and a mount ID of more than 20 digits. `mount_probe.py` is the adapter
+  that reads the table several times with different read sizes and takes the
+  union. Discovery (`scan_target_dirs`) and `DeletionChecks` share the port,
+  injected through `CleanupRun.mount_check`. Tests point
+  `mount_probe.MOUNT_TABLE` at a file written with `tests/mount_support.py`, so
+  they mount nothing. The real bind-mount case in
   `tests/test_mount_namespace.py` creates an unprivileged mount namespace and
   runs only with `RUST_CLEANUP_MOUNT_ACCEPTANCE=1`.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
@@ -784,7 +789,18 @@ tools.
 
 - `make atime-witness` runs the scenarios of
   `docs/design/access-time-evidence.json` on the mount that holds the checkout,
-  with the pinned toolchains, and checks the classifier and dry-run cases.
+  with the pinned toolchains, and checks the dry-run cases.
+- The mount classifier of design §11.7 is two modules.
+  `rust_cleanup/atime_policy.py` holds the rules: `classify_mount` takes what
+  each source says, and `preserves` says which classes keep partial candidates.
+  `rust_cleanup/atime_mounts.py` reads the kernel and translates: `mount_id`
+  reads the ID from `fdinfo`, `parse_mount_entries` (in `mount_table.py`) gives
+  each `MountEntry`, and `classify_sources` turns a table and `statvfs` flags
+  into a class. Make one `MountClassifier` for each invocation: it looks a
+  mount up again only when its ID, device, or flags differ, and answers
+  `unavailable` rather than raising. It reads through a `MountSources`, so
+  tests script that instead of patching. `tests/test_atime_mounts.py` covers it
+  with crafted tables.
 - `make mount-witness` does so on loop-mounted ext4, XFS, and btrfs images. It
   mounts only on a GitHub-hosted runner; the `mount-witness` workflow is where
   it runs. With `RUST_CLEANUP_MOUNT_WITNESS=required` it fails elsewhere.
@@ -805,6 +821,14 @@ tools.
   their property tests. The share fixture records written sizes and visible
   markers. The removal fixture derives owned directories from the generated
   paths. Both must obtain expected answers independently of the measured code.
+
+#### Corroborating mount policy
+
+Keep the comparison of a listed access-time policy with the live report in
+`atime_policy.classify_mount`, which also rejects absent or duplicate mount IDs
+and overlay mounts. `atime_mounts.classify_sources` rejects malformed tables
+before it. Reuse `classify_sources` for classification so a caller cannot omit
+those checks.
 
 ## Metrics export
 
