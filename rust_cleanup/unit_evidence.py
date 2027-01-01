@@ -8,7 +8,6 @@ by content, through :mod:`rust_cleanup.cargo_artefacts`. Where a unit belongs is
 Cargo would not put there supplies nothing and declines the candidate.
 """
 
-import contextlib
 import dataclasses
 import typing as typ
 
@@ -40,6 +39,27 @@ class ProfileEvidence:
     unrecognized: bool = False
 
 
+def _draws_entries(directory: Path, listing: Listing) -> bool:
+    """Draw a unit's directory from the budget before a reader lists it in full.
+
+    Returns
+    -------
+    bool
+        Whether there is anything in it to read. An absent one holds nothing.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> from rust_cleanup.cargo_units import Listing
+    >>> _draws_entries(Path("/nonexistent/out"), Listing(10))
+    False
+    """
+    try:
+        return bool(listing.draw(directory))
+    except FileNotFoundError:
+        return False
+
+
 def _unit_families(unit: Path, listing: Listing, notices: TargetNotices) -> set[str]:
     """Return the families one unit's fingerprint and output validate.
 
@@ -56,14 +76,13 @@ def _unit_families(unit: Path, listing: Listing, notices: TargetNotices) -> set[
     >>> _unit_families(Path("/nonexistent"), Listing(10), DISCARD)
     set()
     """
-    # The readers below list these in full, so the budget is drawn first.
-    for name in ("fingerprint", "out"):
-        with contextlib.suppress(FileNotFoundError):
-            listing.entries(unit / name)
     found: set[str] = set()
-    if cargo_artefacts.holds_fingerprint_record(unit / "fingerprint", notices=notices):
+    records, output = unit / "fingerprint", unit / "out"
+    if _draws_entries(records, listing) and cargo_artefacts.holds_fingerprint_record(
+        records, notices=notices
+    ):
         found.add(cargo_artefacts.FAMILY_FINGERPRINT)
-    if cargo_artefacts.holds_rustc_output(unit / "out"):
+    if _draws_entries(output, listing) and cargo_artefacts.holds_rustc_output(output):
         found.add(cargo_artefacts.FAMILY_RUSTC_OUTPUT)
     return found
 
@@ -80,7 +99,7 @@ def profile_evidence(
     names : set[str]
         Names of its direct children.
     listing : Listing
-        Lists its per-unit ``build``, within the budget of the whole walk.
+        Lists its per-unit ``build``, drawing on the budget of the whole walk.
     notices : TargetNotices
         As for :func:`~rust_cleanup.cargo_artefacts.profile_families`.
 
@@ -93,8 +112,8 @@ def profile_evidence(
     Raises
     ------
     OSError
-        If a directory that could supply evidence cannot be listed, or the
-        budget runs out.
+        If a directory that could supply evidence cannot be listed, the budget
+        runs out, or a holding directory's marker cannot be read.
 
     Examples
     --------

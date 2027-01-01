@@ -75,6 +75,33 @@ def test_profiles_share_one_allowance(tmp_path: Path) -> None:
         profile_shape(second, {"build"}, listing)
 
 
+def test_each_directory_is_drawn_from_the_allowance(tmp_path: Path) -> None:
+    """Shape draws ``build``, the package and the unit; evidence, its contents."""
+    profile = per_unit_partial_target(tmp_path) / "debug"
+    unit = profile / "build" / "demo" / UNIT
+    shape = 1 + 1 + len(list(unit.iterdir()))
+    contents = sum(len(list(part.iterdir())) for part in unit.iterdir())
+    judged, read = Listing(BUDGET), Listing(BUDGET)
+
+    profile_shape(profile, {"build"}, judged)
+    profile_evidence(profile, {"build"}, read, notices=DISCARD)
+
+    assert BUDGET - judged.budget == shape, "the shape's directories were not drawn"
+    assert contents, "the unit must have contents to draw"
+    assert BUDGET - read.budget == shape + contents, "the evidence was not drawn"
+
+
+def test_an_unreadable_holding_marker_is_an_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Whose directory it is stays unknown, so the shape is not judged."""
+    _fill(tmp_path, 1)
+    monkeypatch.setattr(cargo_units, "is_holding", raises_oserror("marker"))
+
+    with pytest.raises(OSError, match="marker"):
+        profile_shape(tmp_path, {"build"}, Listing(BUDGET))
+
+
 @pytest.mark.parametrize("is_recheck", [False, True], ids=["survey", "re-check"])
 def test_nested_profiles_do_not_multiply_the_entries_listed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, *, is_recheck: bool
@@ -86,6 +113,7 @@ def test_nested_profiles_do_not_multiply_the_entries_listed(
         profile /= "debug"
         _fill(profile, 6)
     listed = 0
+    walked: list[Path] = []
     scan = cargo_units.scan_entries
 
     def counted(directory: Path, *, limit: int) -> tuple[bounded_reads.Entry, ...]:
@@ -109,6 +137,7 @@ def test_nested_profiles_do_not_multiply_the_entries_listed(
         tuple[Entry, ...]
             The entries, so ordered that the walk enters each ``build`` last.
         """
+        walked.append(directory)
         entries = scan(directory, limit=limit)
         return tuple(sorted(entries, key=lambda entry: entry.name != "build"))
 
@@ -123,5 +152,8 @@ def test_nested_profiles_do_not_multiply_the_entries_listed(
             candidate, ownership=lambda _path: GIT_IGNORED, notices=DISCARD
         )
 
+    assert not [path for path in walked if path.name == "build"], (
+        "the allowance must run out before the walk's own count rises"
+    )
     assert observation.unreadable, "a walk over its allowance must decline"
     assert listed <= BUDGET + 1, f"{listed} entries listed for a budget of {BUDGET}"

@@ -1,6 +1,7 @@
 """Say where Cargo's two build layouts put things below a profile's ``build``.
 
-This module judges names and kinds only and opens no evidence file.
+This module judges names and kinds only and opens no evidence file. The one file
+it may open is the marker of a directory that a stopped removal left behind.
 :mod:`rust_cleanup.unit_evidence` reads what the units it finds contain.
 
 The per-unit layout keeps each unit's files under ``build/<package>/<hash>``.
@@ -71,18 +72,23 @@ class Listing:
     Attributes
     ----------
     budget : int
-        Entries that may still be read.
+        Entries that may still be read. Only :meth:`draw` changes it.
     """
 
     budget: int
 
-    def entries(self, directory: Path) -> list[Entry]:
-        """Return the entries of ``directory``, leaving out holding directories.
+    def draw(self, directory: Path) -> tuple[Entry, ...]:
+        """List ``directory`` and take its entries off the budget.
+
+        Parameters
+        ----------
+        directory : pathlib.Path
+            Directory to list. Nothing in it is opened.
 
         Returns
         -------
-        list[Entry]
-            The other direct children.
+        tuple[Entry, ...]
+            Every direct child.
 
         Raises
         ------
@@ -97,7 +103,7 @@ class Listing:
         >>> root = tempfile.TemporaryDirectory()
         >>> (Path(root.name) / "out").mkdir()
         >>> listing = Listing(budget=3)
-        >>> [entry.name for entry in listing.entries(Path(root.name))]
+        >>> [entry.name for entry in listing.draw(Path(root.name))]
         ['out']
         >>> listing.budget
         2
@@ -108,7 +114,38 @@ class Listing:
             msg = "the entry budget is exhausted"
             raise OSError(msg)
         self.budget -= len(found)
-        return [entry for entry in found if not is_holding(directory / entry.name)]
+        return found
+
+
+def _children(directory: Path, listing: Listing) -> list[Entry]:
+    """Draw the entries of ``directory``, leaving out holding directories.
+
+    Returns
+    -------
+    list[Entry]
+        The direct children that no stopped removal left.
+
+    Raises
+    ------
+    OSError
+        If :meth:`Listing.draw` cannot list it, or an entry with the holding
+        prefix, or its marker, cannot be read.
+
+    Examples
+    --------
+    >>> import tempfile
+    >>> from pathlib import Path
+    >>> root = tempfile.TemporaryDirectory()
+    >>> (Path(root.name) / "out").mkdir()
+    >>> [entry.name for entry in _children(Path(root.name), Listing(3))]
+    ['out']
+    >>> root.cleanup()
+    """  # ruff: ignore[extraneous-docstring-exception] - the calls below raise it.
+    return [
+        entry
+        for entry in listing.draw(directory)
+        if not is_holding(directory / entry.name)
+    ]
 
 
 def _is_earlier_entry(directory: Path, entry: Entry) -> bool:
@@ -172,11 +209,11 @@ def _units(build: Path, listing: Listing) -> tuple[list[Path], bool]:
     """
     units: list[Path] = []
     stray = False
-    for package in listing.entries(build):
+    for package in _children(build, listing):
         if not package.is_dir:
             stray = True
             continue
-        children = listing.entries(build / package.name)
+        children = _children(build / package.name, listing)
         found = [
             build / package.name / child.name
             for child in children
@@ -216,7 +253,8 @@ def _is_unit_shaped(unit: Path, listing: Listing) -> bool:
     >>> root.cleanup()
     """
     return all(
-        entry.is_dir and entry.name in UNIT_ENTRIES for entry in listing.entries(unit)
+        entry.is_dir and entry.name in UNIT_ENTRIES
+        for entry in _children(unit, listing)
     )
 
 
@@ -260,7 +298,7 @@ def profile_shape(directory: Path, names: set[str], listing: Listing) -> UnitSha
     names : set[str]
         Names of its direct children.
     listing : Listing
-        Lists directories, within the budget of the whole walk.
+        Lists directories, drawing on the budget of the whole walk.
 
     Returns
     -------
@@ -270,7 +308,8 @@ def profile_shape(directory: Path, names: set[str], listing: Listing) -> UnitSha
     Raises
     ------
     OSError
-        If a directory cannot be listed, or the budget runs out.
+        If a directory cannot be listed, the budget runs out, or a holding
+        directory's marker cannot be read.
 
     Examples
     --------

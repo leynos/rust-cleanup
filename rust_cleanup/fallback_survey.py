@@ -353,7 +353,9 @@ def checker_for(
 def survey_shape(path: Path) -> FallbackObservation:
     """Gather the facts about ``path`` that its tree's shape alone decides.
 
-    No evidence file is read, so nothing is renewed, and Git is not asked.
+    No evidence file is read, so no record's access time is renewed, and Git is
+    not asked. Recognizing a stopped removal's holding directory may still read
+    its marker.
 
     Parameters
     ----------

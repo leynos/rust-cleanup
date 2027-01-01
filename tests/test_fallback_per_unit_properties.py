@@ -94,7 +94,18 @@ def _verdict(candidate: Path) -> str | None:
     return decline(survey(candidate, ownership=lambda _: "ignored", notices=DISCARD))
 
 
+# The examples give each way of misjudging an entry one that always shows it.
 @settings(max_examples=80)
+@example(
+    entries=[
+        _Entry("stderr", "file", is_cargos=True),
+        _Entry("notes.txt", "file", is_cargos=False),
+    ]
+)
+@example(entries=[_Entry("build-script-build", "directory", is_cargos=False)])
+@example(entries=[_Entry("my-build-script-a", "file", is_cargos=False)])
+@example(entries=[_Entry("out", "file", is_cargos=False)])
+@example(entries=[_Entry("output", "fifo", is_cargos=False)])
 @given(entries=_ENTRIES)
 def test_an_earlier_directory_fits_exactly_when_each_entry_does(
     entries: list[_Entry],
@@ -121,6 +132,8 @@ _FOLDERS = st.lists(
 
 
 @settings(max_examples=80)
+@example(place="", folders=[])
+@example(place="demo", folders=[])
 @example(place=f"demo/{UNIT}", folders=[])
 @example(place=f"demo/{UNIT}/out", folders=["build", "tool", UNIT])
 @given(place=st.sampled_from(_JUDGED + _CONTENTS), folders=_FOLDERS)

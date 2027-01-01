@@ -13,7 +13,7 @@ import pytest
 from cargo_fixture_support import write_fingerprint_record, write_rmeta
 from fault_doubles import raises_oserror, raises_runtime_error
 
-from rust_cleanup import fallback_survey
+from rust_cleanup import fallback_survey, unit_evidence
 from rust_cleanup.fallback import GIT_ABSENT, GIT_IGNORED, GIT_OWNED
 from rust_cleanup.fallback_survey import MAX_ENTRIES
 from rust_cleanup.read_notices import DISCARD
@@ -98,7 +98,7 @@ def test_an_unreadable_profile_container_declines(
     (candidate / "debug" / "deps").mkdir(parents=True)
 
     monkeypatch.setattr(
-        fallback_survey.unit_evidence.cargo_artefacts,
+        unit_evidence.cargo_artefacts,
         "profile_families",
         raises_oserror("cannot inspect profile"),
     )

@@ -1,7 +1,8 @@
 """Sweep-level contracts for a fallback target in the per-unit layout.
 
-Discovery reads the units; the check before deletion judges their shape only,
-and keeps the refusal for a directory the fallback admitted.
+Discovery reads the units. The check before deletion judges their shape only
+where the base rule now accepts the candidate, and keeps the refusal for a
+directory the fallback admitted; any other candidate is surveyed again in full.
 """
 
 import typing as typ
@@ -20,8 +21,10 @@ if typ.TYPE_CHECKING:
 _UNIT = "debug/build/demo/0123456789abcdef"
 
 
-def _per_unit_candidate(tmp_path: Path) -> tuple[Path, Path]:
+def _per_unit_candidate(tmp_path: Path, nested: str = "") -> tuple[Path, Path]:
     """Create a partly cleaned per-unit target the fallback admits.
+
+    The profile lies in the candidate, or in the target ``nested`` inside it.
 
     Returns
     -------
@@ -30,10 +33,11 @@ def _per_unit_candidate(tmp_path: Path) -> tuple[Path, Path]:
     """
     repository = init_repository(tmp_path / "repo")
     candidate = repository / "target"
-    out = candidate / _UNIT / "out"
+    holder = candidate / nested
+    out = holder / _UNIT / "out"
     out.mkdir(parents=True)
     (out / "libdemo.rmeta").write_bytes(RUSTC_METADATA_MAGIC + bytes(24))
-    write_incremental_session(candidate / "debug")
+    write_incremental_session(holder / "debug")
     return repository, candidate
 
 
@@ -49,9 +53,12 @@ def _mark_and_add_unit_entry(target: Path) -> None:
 
 
 @requires_git
-def test_a_per_unit_target_is_deleted_by_a_real_sweep(tmp_path: Path) -> None:
+@pytest.mark.parametrize("nested", ["", "llvm-cov-target"], ids=["direct", "nested"])
+def test_a_per_unit_target_is_deleted_by_a_real_sweep(
+    tmp_path: Path, nested: str
+) -> None:
     """The per-unit admission survives the pre-deletion evidence re-check."""
-    repository, candidate = _per_unit_candidate(tmp_path)
+    repository, candidate = _per_unit_candidate(tmp_path, nested)
 
     outcome = inert_sweep(repository, tmp_path)
 

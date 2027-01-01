@@ -655,14 +655,16 @@ Tests script the ports instead of patching module attributes.
   `build` is judged only once a `<package>/<hash>` directory exists in it; a
   `<package>-<hash>` directory beside one may then hold only what the earlier
   layout writes. The contents of a unit's `out` and `run` are not judged.
-  `Listing` lists directories within an entry budget. A walk makes one, of
-  `MAX_ENTRIES`, and passes it to every profile it meets, so that nested
-  profiles cannot multiply what is listed ahead of the walk. No directory is
-  listed twice through it, so a tree within `MAX_ENTRIES` never exhausts it.
+  `Listing.draw` lists a directory and takes its entries off a budget; nothing
+  else changes that budget. A walk makes one `Listing`, of `MAX_ENTRIES`, and
+  passes it to every profile it meets, so that nested profiles cannot multiply
+  what is listed ahead of the walk. No directory is listed twice through it, so
+  a tree within `MAX_ENTRIES` never exhausts it.
 - `unit_evidence.py` reads one profile position in either build layout.
   `profile_evidence` takes the shape from `cargo_units.py` and returns a
   `ProfileEvidence`: the families validated by content, and whether the shape
-  was unrecognized.
+  was unrecognized. It draws a unit's `fingerprint` and `out` from the same
+  budget before their readers list them.
 - `fallback_survey.survey` gathers evidence, and `survey_shape` gathers only
   what a tree's shape decides, through `profile_shape`. `fallback.shape_reason`
   turns either observation into a token. The re-check before deletion
