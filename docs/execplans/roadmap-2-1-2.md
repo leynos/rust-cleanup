@@ -498,16 +498,19 @@ Proposed, for approval.
   record that goes between the refused open and the retry, and the structural
   re-check, whose walk read records and discarded what it saw. The first now
   keeps the refusal; the second reads names only, as its vetoes need no family.
-  With these repairs the layer counts 572 production lines, 753 test lines, 68
-  documentation lines, 14 configuration lines, and 32 files. Date/Author:
-  implementer.
+  Date/Author: implementer.
 - (2027-01-01) The desk lifted the freeze on tests and documents, not on
   production code, for what review still found: tests of an incomplete scan's
   notices, of when `survey` asks Git, of `fallback_check`, and a property that
-  an unread record decides as an absent one. With them the layer counts 576
-  production lines (the five more are `survey`'s docstring), 987 test lines, 72
-  documentation lines, 14 configuration lines, and 34 files. Date/Author: desk;
-  recorded by the implementer.
+  an unread record decides as an absent one. Date/Author: desk; recorded by the
+  implementer.
+- (2027-01-01) The desk accepted 572 production, 753 test, 68 documentation and
+  14 configuration lines and 32 files on 1 January 2027, and allowed this
+  round's tests and documentation beyond that. Final totals, counted at commit
+  `9824137b` against main `45644c5e` without the ExecPlans: 576 production,
+  1,025 test, 72 documentation and 14 configuration lines, and 34 files. The
+  production lines above the grant are docstrings. Date/Author: desk; recorded
+  by the implementer.
 
 ## Surprises & discoveries
 
