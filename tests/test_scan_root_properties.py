@@ -124,6 +124,14 @@ def _select(home: Path, paths: cabc.Sequence[Path]) -> RootSelection:
     declared=[_Declaration(("b",)), _Declaration(("a", "a", "a")), _Declaration(("a",))]
 )
 @example(declared=[_Declaration(("ab",)), _Declaration(("a",))])
+# One alias declared twice, then the directory it names: both repeats.
+@example(
+    declared=[
+        _Declaration(("a",), is_link=True),
+        _Declaration(("a",), is_link=True),
+        _Declaration(("a",)),
+    ]
+)
 @given(declared=_declarations())
 @settings(max_examples=100)
 def test_selection_accounts_for_every_declaration_in_first_declared_order(

@@ -116,45 +116,67 @@ def _check_partition(
     )
 
 
-def _populate_defaults(home: Path, shapes: list[str]) -> list[Path]:
+def _populate_defaults(home: Path, shapes: list[str]) -> dict[str, list[Path]]:
     """Create a directory or alias for each conventional name.
 
     Returns
     -------
-    list[Path]
-        Expected rejected destinations in declaration order.
+    dict[str, list[Path]]
+        The paths expected to be skipped, by reason, in declaration order.
     """
-    links = {"home": home, "ancestor": home.parent}
-    unsafe = []
+    links = {"home": home, "ancestor": home.parent, "dangling": home / "gone"}
+    skipped: dict[str, list[Path]] = {
+        "unsafe-default": [],
+        "missing": [],
+        "unreadable": [],
+    }
     for name, shape in zip(CONVENTIONAL_ROOTS, shapes, strict=True):
         event(shape)
         path = home / name
         path.parent.mkdir(exist_ok=True)
         if shape == "dir":
             path.mkdir()
+        elif shape == "loop":
+            # Unreadable whoever runs the test: a loop has no canonical form.
+            path.symlink_to(path)
+            skipped["unreadable"].append(path)
         else:
             destination = links[shape]
             path.symlink_to(destination)
-            unsafe.append(destination.resolve())
-    return unsafe
+            reason = "missing" if shape == "dangling" else "unsafe-default"
+            skipped[reason].append(destination.resolve())
+    return skipped
 
 
-@given(st.lists(st.sampled_from(("dir", "home", "ancestor")), min_size=5, max_size=5))
+@given(
+    st.lists(
+        st.sampled_from(("dir", "home", "ancestor", "dangling", "loop")),
+        min_size=5,
+        max_size=5,
+    )
+)
 @example(["home", "dir", "dir", "ancestor", "home"])
+@example(["dangling", "dir", "loop", "dangling", "home"])
 def test_default_containment(shapes: list[str]) -> None:
-    """Every alias encompassing home is unsafe, even when aliases repeat."""
+    """Every alias encompassing home is unsafe, even when aliases repeat.
+
+    A dangling default is reported as missing, and one that cannot be resolved
+    as an inspection failure; neither costs the safe defaults.
+    """
     with tempfile.TemporaryDirectory() as directory:
         home = Path(directory) / "home"
         home.mkdir()
-        unsafe = _populate_defaults(home, shapes)
+        expected = _populate_defaults(home, shapes)
         selection = select_scan_roots(explicit=(), configured=None, home=home)
         assert not any(home.resolve().is_relative_to(r) for r in selection.roots), (
             "unsafe root"
         )
         assert len(selection.roots) == shapes.count("dir"), "lost safe defaults"
-        assert [
-            s.path for s in selection.skipped if s.reason == "unsafe-default"
-        ] == unsafe, "missed aliases"
+        for reason, paths in expected.items():
+            assert [s.path for s in selection.skipped if s.reason == reason] == paths, (
+                f"missed {reason} aliases"
+            )
+        assert selection.inspection_failed == ("loop" in shapes), "lost a failure"
 
 
 @given(st.lists(st.integers(min_value=-1, max_value=3), max_size=8))
