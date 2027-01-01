@@ -57,12 +57,13 @@ of an option.
   groups. The group records are not used yet.
 - `receipts.py` writes bounded local decision receipts, `render.py` owns human
   rendering, and `trust_output.py` implements `--trust-output`.
-- `observability.py`, `sweep_telemetry.py`, and `timing.py` report bounded
-  lifecycle telemetry. `metrics.py` composes the optional StatsD sink over the
-  same port and applies its warn-once policy, `statsd_lines.py` derives its
-  series from the record vocabulary, `statsd_endpoint.py` parses the deployment
-  setting into an unset, malformed, or usable outcome, and
-  `statsd_transport.py` resolves the endpoint and sends the datagrams.
+- `observability.py`, `event_vocabulary.py`, `sweep_telemetry.py`, and
+  `timing.py` report bounded lifecycle telemetry. `metrics.py` composes the
+  optional StatsD sink over the same port and applies its warn-once policy,
+  `statsd_lines.py` derives its series from the record vocabulary,
+  `statsd_endpoint.py` parses the deployment setting into an unset, malformed,
+  or usable outcome, and `statsd_transport.py` resolves the endpoint and sends
+  the datagrams.
 
 `tests/` holds imported unit, property, snapshot, and workflow tests alongside
 existing repository automation tests and the independent sweep model.
