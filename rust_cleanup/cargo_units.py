@@ -107,19 +107,24 @@ class _Listing:
         return [entry for entry in found if not is_holding(directory / entry.name)]
 
 
-def _is_earlier_entry(entry: Entry) -> bool:
+def _is_earlier_entry(directory: Path, entry: Entry) -> bool:
     """Return whether the earlier layout puts ``entry`` in its directories.
 
     Returns
     -------
     bool
-        ``True`` for a build script's run files and compiled files.
+        ``True`` for a build script's run files and compiled files, which are
+        regular files, and for its ``out`` and debug symbol directories.
     """
     if entry.name == _RUN_DIRECTORY:
         return entry.is_dir
-    if _SCRIPT.fullmatch(entry.name):
-        return not entry.is_dir or entry.name.endswith(".dSYM")
-    return not entry.is_dir and entry.name in _RUN_FILES
+    script = _SCRIPT.fullmatch(entry.name) is not None
+    if entry.is_dir:
+        return script and entry.name.endswith(".dSYM")
+    if not script and entry.name not in _RUN_FILES:
+        return False
+    # ``is_dir`` does not tell a file from a FIFO or a socket.
+    return stat.S_ISREG((directory / entry.name).lstat().st_mode)
 
 
 def _units(build: Path, listing: _Listing) -> tuple[list[Path], bool]:
@@ -152,7 +157,10 @@ def _units(build: Path, listing: _Listing) -> tuple[list[Path], bool]:
             stray = stray or len(found) != len(children)
             units.extend(found)
         else:
-            stray = stray or not all(map(_is_earlier_entry, children))
+            directory = build / package.name
+            stray = stray or not all(
+                _is_earlier_entry(directory, child) for child in children
+            )
     return units, stray
 
 

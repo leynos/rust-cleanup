@@ -226,15 +226,15 @@ else declines the whole candidate. Directories the earlier layout left there,
 named `<package>-<hash>`, are accepted beside them when each is empty or holds
 only what that layout writes: a build script's `out` directory, `output`,
 `root-output`, `stderr` and `invoked.timestamp`, or its compiled
-`build-script-`, `build_script_` or `metabuild` files. What `out` and `run`
-hold is not checked for layout, and nothing below a unit's or an earlier-layout
-directory's contents is read as per-unit output. Unit evidence is read only from
-`fingerprint` and `out`, and by content; `run` supplies none. The vetoes above
-still apply inside all three, so a `Cargo.toml` under `out` declines the
-candidate. A nested Cargo target directory, such as `llvm-cov-target`, counts
-towards the `target` that holds it. See the
-[migration note](v0-1-0-migration-guide.md#per-unit-partial-output) for the
-effect on an upgrade.
+`build-script-`, `build_script_` or `metabuild` files, with their macOS `.dSYM`
+directories. What `out` and `run` hold is not checked for layout, and nothing
+below a unit's or an earlier-layout directory's contents is read as per-unit
+output. Unit evidence is read only from `fingerprint` and `out`, and by content;
+`run` supplies none. The vetoes above still apply inside all three, so a
+`Cargo.toml` under `out` declines the candidate. A nested Cargo target
+directory, such as `llvm-cov-target`, counts towards the `target` that holds
+it. See the [migration note](v0-1-0-migration-guide.md#per-unit-partial-output)
+for the effect on an upgrade.
 
 Checking a fingerprint record does not make it look recently used: a sweep or a
 dry run opens it so that its access time stays as it was. Where the kernel
