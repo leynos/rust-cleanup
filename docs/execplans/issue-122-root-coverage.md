@@ -611,7 +611,8 @@ exception to the 75-line tolerance.
 ## Scheduled-service qualification, 31 December 2026
 
 A docstring-only change to `sweep_enrolment.py` followed this run, so the
-runtime tree recorded below differs from the current one in no executable line.
+runtime tree recorded below differed from that day's head in no executable
+line. The branch was replayed onto later changes afterwards.
 
 Decision: M2 and M3 waited for a disposable Podman environment before making a
 new service claim. The issue asks for a disposable scheduled-service context,
