@@ -174,6 +174,11 @@ def _entry(line: bytes) -> MountEntry | None:
     -------
     MountEntry | None
         The entry, or ``None`` when the line is not a whole one.
+
+    Examples
+    --------
+    >>> _entry(b"36 1 8:1 / /srv rw - ext4 /dev/sda1 rw").point
+    b'/srv'
     """
     point = _mount_point(line)
     if point is None:
@@ -190,12 +195,17 @@ def _entry(line: bytes) -> MountEntry | None:
 
 
 def _mount_point(line: bytes) -> bytes | None:
-    """Return the decoded mount point of one line.
+    r"""Return the decoded mount point of one line.
 
     Returns
     -------
     bytes | None
         The mount point, or ``None`` when the line is not a whole entry.
+
+    Examples
+    --------
+    >>> _mount_point(b"36 1 8:1 / /a\\040b rw - ext4 /dev/sda1 rw")
+    b'/a b'
     """
     # Split on the single space the kernel writes, so an empty source field
     # still counts as a field.

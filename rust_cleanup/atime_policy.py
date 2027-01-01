@@ -111,6 +111,11 @@ def _class_of(said: AtimeOptions) -> AtimeClass:
     -------
     AtimeClass
         No times recorded wins over ``relatime``; neither is ``strict``.
+
+    Examples
+    --------
+    >>> _class_of(AtimeOptions(unrecorded=False, relatime=True)).value
+    'coalesced'
     """
     if said.unrecorded:
         return AtimeClass.DISABLED

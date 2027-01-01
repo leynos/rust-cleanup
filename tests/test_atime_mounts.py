@@ -207,6 +207,20 @@ def test_a_source_that_cannot_be_read_is_unavailable(
     _assert_unreadable_and_closed(directory, _sources(tmp_path, source, content))
 
 
+@pytest.mark.parametrize(
+    ("source", "content"), [("FDINFO", b"mnt_id:\t36\n"), ("MOUNTINFO", TABLE)]
+)
+def test_a_crafted_source_that_can_be_read_is_not_unreadable(
+    source: str, content: bytes, tmp_path: Path
+) -> None:
+    """The control for the cases above: only the content makes them fail."""
+    sources = _sources(tmp_path, source, content)
+
+    found = atime_mounts.MountClassifier(sources).classify(tmp_path)
+
+    assert found.reason is not PreservationReason.ATIME_UNREADABLE, f"classed {found}"
+
+
 def test_a_refused_statvfs_is_unavailable(tmp_path: Path) -> None:
     """The flags are a source like the other two."""
 

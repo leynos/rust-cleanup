@@ -119,6 +119,8 @@ def test_a_nul_anywhere_makes_a_table_unusable(row: tuple, data: st.DataObject) 
     options, super_options, flags, _ = row
     table = _line(b"/srv", options, (b"ext4", super_options + b",errors=x"))
     at = data.draw(st.integers(0, len(table)))
+    whole = classify_sources(36, table, flags).atime_class
+    assert whole is not AtimeClass.UNAVAILABLE, "unusable before the NUL"
     table = table[:at] + b"\0" + table[at:]
 
     found = classify_sources(36, table, flags).atime_class

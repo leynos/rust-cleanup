@@ -85,12 +85,19 @@ def mount_id(descriptor: int, fdinfo: Path = FDINFO) -> int:
 
 
 def _listed(entry: MountEntry) -> ListedMount:
-    """Translate a table entry into what it says about access times.
+    r"""Translate a table entry into what it says about access times.
 
     Returns
     -------
     ListedMount
         ``noatime``, or a read-only mount or superblock, records no times.
+
+    Examples
+    --------
+    >>> table = b"36 1 8:1 / /srv rw,noatime - ext4 /dev/sda1 rw\n"
+    >>> (entry,) = parse_mount_entries(table)
+    >>> _listed(entry).options
+    AtimeOptions(unrecorded=True, relatime=False)
     """
     options = entry.options.split(b",")
     # The superblock can be read-only under a mount that says ``rw``.
@@ -110,6 +117,11 @@ def _reported(flags: int) -> AtimeOptions:
     -------
     AtimeOptions
         ``ST_NOATIME`` or ``ST_RDONLY`` records no times.
+
+    Examples
+    --------
+    >>> _reported(os.ST_RELATIME)
+    AtimeOptions(unrecorded=False, relatime=True)
     """
     return AtimeOptions(
         unrecorded=bool(flags & (os.ST_NOATIME | os.ST_RDONLY)),
@@ -156,6 +168,13 @@ def _flags(descriptor: int) -> int:
     -------
     int
         ``f_flag``.
+
+    Examples
+    --------
+    >>> descriptor = os.open("/", os.O_DIRECTORY)
+    >>> _flags(descriptor) == os.statvfs("/").f_flag
+    True
+    >>> os.close(descriptor)
     """
     return os.fstatvfs(descriptor).f_flag
 
@@ -167,6 +186,13 @@ def _device(descriptor: int) -> int:
     -------
     int
         ``st_dev``.
+
+    Examples
+    --------
+    >>> descriptor = os.open("/", os.O_DIRECTORY)
+    >>> _device(descriptor) == os.stat("/").st_dev
+    True
+    >>> os.close(descriptor)
     """
     return os.fstat(descriptor).st_dev
 
@@ -227,6 +253,12 @@ class MountClassifier:
         MountClass
             ``unavailable`` with ``atime-unreadable`` for any failure to open,
             read, or parse; nothing is raised for one.
+
+        Examples
+        --------
+        >>> no_table = MountSources(table=bytes)
+        >>> MountClassifier(no_table).classify(Path("/")).reason.value
+        'atime-unreadable'
         """
         try:
             descriptor = os.open(directory, os.O_DIRECTORY | os.O_NOFOLLOW)
@@ -244,6 +276,14 @@ class MountClassifier:
         -------
         MountClass
             What the two sources give.
+
+        Examples
+        --------
+        >>> descriptor = os.open("/", os.O_DIRECTORY)
+        >>> classifier = MountClassifier(MountSources(table=bytes))
+        >>> classifier._classify_descriptor(descriptor).reason.value
+        'atime-unreadable'
+        >>> os.close(descriptor)
         """
         wanted = self._sources.mount_id(descriptor)
         flags = self._sources.flags(descriptor)
