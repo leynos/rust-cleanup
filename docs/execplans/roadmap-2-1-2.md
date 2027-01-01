@@ -500,7 +500,9 @@ Proposed, for approval.
   record that goes between the refused open and the retry, and the structural
   re-check, whose walk read records and discarded what it saw. The first now
   keeps the refusal; the second reads names only, as its vetoes need no family.
-  Date/Author: implementer.
+  With these repairs the layer counts 572 production lines, 753 test lines, 68
+  documentation lines, 14 configuration lines, and 32 files. Date/Author:
+  implementer.
 
 ## Surprises & discoveries
 
