@@ -46,6 +46,32 @@ def partial_target(root: Path, name: str = "target") -> Path:
     return candidate
 
 
+def per_unit_partial_target(root: Path, name: str = "target") -> Path:
+    """Create :func:`partial_target`'s two families in the per-unit layout.
+
+    Parameters
+    ----------
+    root : Path
+        Directory the candidate is created under.
+    name : str, default="target"
+        Candidate directory name.
+
+    Returns
+    -------
+    Path
+        A candidate whose record and output sit in one unit's directories.
+    """
+    candidate = partial_target(root, name)
+    profile = candidate / "debug"
+    unit = profile / "build" / "demo" / "0123456789abcdef"
+    unit.mkdir(parents=True)
+    (record,) = (profile / ".fingerprint").iterdir()
+    record.rename(unit / "fingerprint")
+    (profile / ".fingerprint").rmdir()
+    (profile / "deps").rename(unit / "out")
+    return candidate
+
+
 # The artefact writer for each family name a case may request.
 _FAMILY_WRITERS = {
     "fingerprint": write_fingerprint_record,

@@ -15,7 +15,10 @@ The walk is bounded in two ways. It stops the moment a veto is found, because
 the candidate is declined and further evidence is irrelevant. And it stops
 after :data:`MAX_ENTRIES` entries, so a pathological tree cannot make one sweep
 unbounded; reaching the budget records an unreadable result, which declines the
-candidate.
+candidate. Judging per-unit ``build`` directories lists them a first time,
+ahead of the walk, so the whole walk has one second allowance of the same size
+for that. No directory is listed twice under it, so a tree within the budget
+never exhausts it.
 """
 
 import dataclasses
@@ -24,14 +27,13 @@ import os
 import stat
 import typing as typ
 
-from rust_cleanup import cargo_artefacts
+from rust_cleanup import cargo_units, unit_evidence
 from rust_cleanup.bounded_reads import scan_entries
 from rust_cleanup.fallback import (
-    GIT_IGNORED,
+    GIT_ABSENT,
     FallbackObservation,
     decline,
     git_view,
-    veto_reason,
 )
 from rust_cleanup.fallback_entries import child_directories
 from rust_cleanup.fallback_git import QueryFailed, ask_git
@@ -56,10 +58,6 @@ SOURCE_MARKERS = frozenset({"Cargo.toml", "Cargo.lock"})
 # Names that mark repository metadata for any supported version-control system.
 REPOSITORY_MARKERS = frozenset({".git", ".hg", ".svn", ".bzr"})
 
-# Containers Cargo writes directly inside a profile. Holding one of these is
-# what makes a directory a profile position worth validating.
-PROFILE_CONTAINERS = frozenset({".fingerprint", "deps", "incremental"})
-
 
 @dataclasses.dataclass(slots=True)
 class _Survey:
@@ -74,8 +72,13 @@ class _Survey:
     has_symlink: bool = False
     has_cross_device: bool = False
     unreadable: bool = False
+    unrecognized_unit: bool = False
     families: set[str] = dataclasses.field(default_factory=set)
     entries: int = 0
+    # One for the whole walk, however many profiles it meets.
+    listing: cargo_units.Listing = dataclasses.field(
+        default_factory=lambda: cargo_units.Listing(MAX_ENTRIES)
+    )
     # A walk for the vetoes alone reads names, and no record.
     count_families: bool = True
     notices: TargetNotices = dataclasses.field(kw_only=True)
@@ -99,6 +102,26 @@ class _Survey:
             or self.entries > MAX_ENTRIES
         )
 
+    def observation(self, git: str, *, matched: bool = False) -> FallbackObservation:
+        """Freeze what has been gathered, with Git's answer.
+
+        Returns
+        -------
+        FallbackObservation
+            The facts the decision rule reads.
+        """
+        return FallbackObservation(
+            git=git,
+            has_source_marker=self.has_source_marker,
+            has_repository=self.has_repository,
+            has_symlink=self.has_symlink,
+            has_cross_device=self.has_cross_device,
+            unreadable=self.unreadable,
+            families=frozenset(self.families),
+            record_matched=matched,
+            unrecognized_unit=self.unrecognized_unit,
+        )
+
 
 def _record_names(names: set[str], accumulator: _Survey) -> None:
     """Record the vetoes implied by a directory's child names."""
@@ -110,22 +133,28 @@ def _record_names(names: set[str], accumulator: _Survey) -> None:
         accumulator.unreadable = True
 
 
-def _record_families(directory: Path, names: set[str], survey: _Survey) -> None:
-    """Add the validated artefact families a profile position supplies.
+def _record_evidence(directory: Path, names: set[str], survey: _Survey) -> None:
+    """Add what a profile position supplies.
 
-    A container that exists but cannot be listed means part of the profile was
-    never seen. The candidate is declined as unreadable rather than failing the
-    whole scan, because the fallback is optional evidence: declining one
-    directory must not refuse cleanup everywhere else on the host.
+    A walk for the vetoes alone judges the shape of a per-unit ``build`` and
+    reads no evidence file. A container that cannot be listed means part of the
+    profile was never seen. The candidate is declined as unreadable, not the whole scan
+    failed, because the fallback is optional evidence for one directory.
     """
-    if PROFILE_CONTAINERS.isdisjoint(names):
-        return
     try:
-        survey.families.update(
-            cargo_artefacts.profile_families(directory, notices=survey.notices)
-        )
+        if survey.count_families:
+            evidence = unit_evidence.profile_evidence(
+                directory, names, survey.listing, notices=survey.notices
+            )
+            survey.families.update(evidence.families)
+            unrecognized = evidence.unrecognized
+        else:
+            shape = cargo_units.profile_shape(directory, names, survey.listing)
+            unrecognized = shape.unrecognized
     except OSError:
         survey.unreadable = True
+        return
+    survey.unrecognized_unit |= unrecognized
 
 
 def _walk(root: Path, device: int, survey: _Survey) -> None:
@@ -163,8 +192,8 @@ def _walk(root: Path, device: int, survey: _Survey) -> None:
         _record_names(names, survey)
         if survey.vetoed:
             return
-        if survey.count_families:
-            _record_families(directory, names, survey)
+        judged = cargo_units.judged_names(directory.relative_to(root).parts, names)
+        _record_evidence(directory, judged, survey)
         below = child_directories(directory, entries, device, survey)
         if below is None:
             return
@@ -251,6 +280,7 @@ def survey(
 
     Examples
     --------
+    >>> from pathlib import Path
     >>> observation = survey(Path("/nonexistent/candidate"), notices=DISCARD)
     >>> observation.git
     'absent'
@@ -277,16 +307,9 @@ def survey(
             notices.git_failed(answer.error)
         return answer
 
-    return FallbackObservation(
-        git=git_view(ask, vetoed=accumulator.vetoed, evidence_units=evidence_units),
-        has_source_marker=accumulator.has_source_marker,
-        has_repository=accumulator.has_repository,
-        has_symlink=accumulator.has_symlink,
-        has_cross_device=accumulator.has_cross_device,
-        unreadable=accumulator.unreadable,
-        families=frozenset(accumulator.families),
-        record_matched=matched,
-    )
+    refused = accumulator.vetoed or accumulator.unrecognized_unit
+    git = git_view(ask, vetoed=refused, evidence_units=evidence_units)
+    return accumulator.observation(git, matched=matched)
 
 
 def checker_for(
@@ -327,33 +350,32 @@ def checker_for(
     return check
 
 
-def structural_veto(path: Path) -> str | None:
-    """Return the tree-shape veto for ``path``, ignoring the evidence count.
+def survey_shape(path: Path) -> FallbackObservation:
+    """Gather the facts about ``path`` that its tree's shape alone decides.
 
-    Reclamation re-applies discovery's rule immediately before deletion. The
-    base classifier checks only the direct children for source markers, so a
-    candidate that gained a cache marker and a *nested* manifest would be
-    accepted by the base rule alone. This walk applies the same recursive vetoes
-    the fallback uses, without the family minimum, so a nested checkout is
-    refused whichever route admitted the candidate.
+    No evidence file is read, so no record's access time is renewed, and Git is
+    not asked. Recognizing a stopped removal's holding directory may still read
+    its marker.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Candidate about to be deleted.
 
     Returns
     -------
-    str | None
-        The veto token, or ``None`` when no structural veto applies.
+    FallbackObservation
+        Every veto observed, and whether a per-unit ``build`` is unrecognized.
+        It counts no evidence and says nothing of Git.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> survey_shape(Path("/nonexistent/candidate")).unreadable
+    True
     """
-    # The vetoes need names only: no record is read, so nothing is renewed.
     accumulator = _Survey(count_families=False, notices=DISCARD)
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:
         _walk(path, device, accumulator)
-    return veto_reason(
-        FallbackObservation(
-            git=GIT_IGNORED,
-            has_source_marker=accumulator.has_source_marker,
-            has_repository=accumulator.has_repository,
-            has_symlink=accumulator.has_symlink,
-            has_cross_device=accumulator.has_cross_device,
-            unreadable=accumulator.unreadable,
-        )
-    )
+    return accumulator.observation(GIT_ABSENT)

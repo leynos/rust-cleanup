@@ -103,3 +103,24 @@ and running writers have retired. The
 [supervised lease trial](users-guide.md#trial-supervised-leases) describes
 matched trials and operator checks. Mixed-version deployment remains a separate
 qualification requirement.
+
+## Per-unit partial output
+
+The partial-output fallback now reads Cargo's per-unit build layout. A partly
+cleaned tree in that layout, which earlier versions kept as
+`fallback-insufficient-evidence`, can now be deleted under the usual retention
+ages. The same reading can also refuse a tree that was admitted before: one
+whose per-unit `build` holds something Cargo would not put there is now kept as
+`fallback-unrecognized-unit`. Run `rust-cleanup --dry-run --verbose` before the
+first sweep to see which directories qualify.
+
+The fallback concerns only a `target` directory, or one holding
+`.rustc_info.json`, which the usual markers do not vouch for. It requires that
+Git ignores the directory and tracks nothing in it, so such a directory is kept
+if Git tracks a file in it or does not ignore it, or if it holds a `Cargo.toml`
+or `Cargo.lock` anywhere. None of that protects a directory that already has
+`CACHEDIR.TAG`, or `.rustc_info.json` and a Cargo profile, when the scan finds
+it: the base rule accepts it without asking Git, as before. A directory the
+fallback admitted keeps those protections until it is deleted, even if it gains
+such a marker in the meantime. Move output that must be kept outside the scan
+roots.

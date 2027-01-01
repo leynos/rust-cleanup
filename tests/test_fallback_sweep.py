@@ -20,6 +20,7 @@ from ext4_support import requires_git
 from fallback_support import (
     add_source_marker,
     partial_target,
+    per_unit_partial_target,
     remove_fingerprint_family,
 )
 from git_repo_support import init_repository
@@ -38,6 +39,8 @@ from rust_cleanup.evidence import DeclineReasonChecker
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
+
+    from rust_cleanup.fallback import FallbackObservation
 
 _EVIDENCE = DeclineReasonChecker(fallback=fallback_check)
 
@@ -298,11 +301,17 @@ def test_a_nested_manifest_appearing_after_discovery_is_refused(
 
 
 @requires_git
+@pytest.mark.parametrize(
+    "layout", [partial_target, per_unit_partial_target], ids=["earlier", "per-unit"]
+)
 def test_the_check_of_a_newly_marked_target_reads_no_record(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    layout: cabc.Callable[[Path], Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Its vetoes need names only, so there is no renewal to go unreported."""
-    repository, candidate = _admitted_candidate(tmp_path)
+    repository = init_repository(tmp_path / "repo")
+    candidate = layout(repository)
     read: list[Path] = []
 
     def refused(path: Path, _limit: int) -> bounded_reads.Evidence:
@@ -317,20 +326,20 @@ def test_the_check_of_a_newly_marked_target_reads_no_record(
         return bounded_reads.Evidence(b"", refused=True)
 
     checked: list[Path] = []
-    structural_veto = fallback_survey.structural_veto
+    survey_shape = fallback_survey.survey_shape
 
-    def counted(path: Path) -> str | None:
+    def counted(path: Path) -> FallbackObservation:
         """Note the check before deletion, and make it.
 
         Returns
         -------
-        str | None
-            The veto it found.
+        FallbackObservation
+            What the shape shows.
         """
         checked.append(path)
-        return structural_veto(path)
+        return survey_shape(path)
 
-    monkeypatch.setattr(fallback_survey, "structural_veto", counted)
+    monkeypatch.setattr(fallback_survey, "survey_shape", counted)
 
     def active(_path: Path) -> float:
         """Mark the target once discovery is over, and report old activity.

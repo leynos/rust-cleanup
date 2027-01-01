@@ -39,9 +39,12 @@ from rust_cleanup.bounded_reads import (
 )
 
 if typ.TYPE_CHECKING:
+    import collections.abc as cabc
     from pathlib import Path
 
     from rust_cleanup.read_notices import TargetNotices
+
+    type Paths = cabc.Collection[Path]
 
 # rustc's metadata magic. The header is b"rust\0\0\0" followed by a
 # METADATA_VERSION byte that rustc bumps when the format changes (9, 10, and 11
@@ -148,25 +151,20 @@ def is_dep_info(data: bytes | None) -> bool:
         text = data.decode("utf-8")
     except UnicodeError:
         return False
-    # Require the complete first line. A prefix read can end mid-token, so a
-    # line without its terminator cannot prove the last dependency is a ``.rs``
-    # file: ``x.rmeta: aaa.rs.txt`` would otherwise match on the truncated
+    # Require the complete first line. A prefix read can end mid-token, so that
+    # ``x.rmeta: aaa.rs.txt`` would otherwise match on the truncated
     # ``...aaa.rs``.
     first_line, separator, _rest = text.partition("\n")
     if not separator:
         return False
-    # Split the target list from its dependencies once, then scan the
-    # dependency list for a ``.rs`` token. Splitting first avoids the quadratic
-    # backtracking a single ``[^:]+:\s+[^\n]*\.rs`` pattern invites on a long
-    # run of spaces.
+    # Split before scanning: a single ``[^:]+:\s+[^\n]*\.rs`` pattern invites
+    # quadratic backtracking on a long run of spaces.
     _targets, colon, dependencies = first_line.partition(":")
-    if not colon:
-        return False
-    return _DEP_INFO_TARGET.search(dependencies) is not None
+    return bool(colon) and _DEP_INFO_TARGET.search(dependencies) is not None
 
 
-def _holds_fingerprint_record(record: Path, notices: TargetNotices) -> bool:
-    """Report whether one record directory holds a valid fingerprint document.
+def holds_fingerprint_record(files: Paths, *, notices: TargetNotices) -> bool:
+    """Report whether a record directory's files hold a valid fingerprint document.
 
     The read asks for one byte past the cap, so a file larger than
     ``MAX_FINGERPRINT_BYTES`` is rejected rather than having its prefix parsed:
@@ -175,12 +173,19 @@ def _holds_fingerprint_record(record: Path, notices: TargetNotices) -> bool:
     Returns
     -------
     bool
-        Whether any ``.json`` file in ``record`` is a complete record within
-        the cap.
+        Whether any ``.json`` file is a complete record within the cap.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> from rust_cleanup.read_notices import DISCARD
+    >>> holds_fingerprint_record([Path("/nonexistent/a.json")], notices=DISCARD)
+    False
     """
     return any(
         _is_complete_record(_record_bytes(path, notices))
-        for path in regular_files(record, ".json")
+        for path in files
+        if path.name.endswith(".json")
     )
 
 
@@ -216,13 +221,10 @@ def _is_complete_record(data: bytes | None) -> bool:
     Returns
     -------
     bool
-        Whether the bytes are present, no longer than the cap, and parse as a
-        Cargo fingerprint record. A record followed by over-cap padding is
-        rejected because the complete file is then not a valid record.
+        Whether the bytes are present, no longer than the cap, and parse.
     """
-    if data is None or len(data) > MAX_FINGERPRINT_BYTES:
-        return False
-    return is_fingerprint_record(data)
+    within_cap = data is not None and len(data) <= MAX_FINGERPRINT_BYTES
+    return within_cap and is_fingerprint_record(data)
 
 
 def has_fingerprint_record(profile: Path, *, notices: TargetNotices) -> bool:
@@ -256,8 +258,9 @@ def has_fingerprint_record(profile: Path, *, notices: TargetNotices) -> bool:
     >>> has_fingerprint_record(Path("/nonexistent/debug"), notices=DISCARD)
     False
     """  # ruff: ignore[extraneous-docstring-exception] - child_directories raises.
-    records = child_directories(profile / ".fingerprint", limit=MAX_FINGERPRINT_RECORDS)
-    return any(_holds_fingerprint_record(record, notices) for record in records)
+    found = child_directories(profile / ".fingerprint", limit=MAX_FINGERPRINT_RECORDS)
+    records = (regular_files(record, ".json") for record in found)
+    return any(holds_fingerprint_record(record, notices=notices) for record in records)
 
 
 def has_rustc_output(profile: Path) -> bool:
@@ -279,15 +282,36 @@ def has_rustc_output(profile: Path) -> bool:
     OSError
         If the dependency directory cannot be listed.
     """  # ruff: ignore[extraneous-docstring-exception] - regular_files raises it.
-    deps = profile / "deps"
-    if any(
-        read_prefix(path, len(RUSTC_METADATA_MAGIC)) == RUSTC_METADATA_MAGIC
-        for path in regular_files(deps, ".rmeta")
-    ):
-        return True
+    return holds_rustc_output(regular_files(profile / "deps", ""))
+
+
+def holds_rustc_output(files: Paths) -> bool:
+    """Report whether any of ``files`` is metadata or dep-info rustc wrote.
+
+    Parameters
+    ----------
+    files : collections.abc.Collection[pathlib.Path]
+        The regular files of a profile's ``deps``, or of a unit's ``out``.
+
+    Returns
+    -------
+    bool
+        Whether a ``.rmeta`` file opens with rustc's metadata magic, or a
+        dep-info file names Rust sources. A file that cannot be read is neither.
+
+    Examples
+    --------
+    >>> holds_rustc_output([])
+    False
+    """
     return any(
+        read_prefix(path, len(RUSTC_METADATA_MAGIC)) == RUSTC_METADATA_MAGIC
+        for path in files
+        if path.name.endswith(".rmeta")
+    ) or any(
         is_dep_info(read_prefix(path, MAX_DEP_INFO_BYTES))
-        for path in regular_files(deps, ".d")
+        for path in files
+        if path.name.endswith(".d")
     )
 
 

@@ -217,6 +217,26 @@ magic, or a dep-info `.d` file whose target line names a `.rs` source.
 `incremental` is a rustc incremental cache with the `RSIC` magic in
 `dep-graph.bin` or `query-cache.bin`.
 
+Both of Cargo's build layouts are read. In the per-unit layout, fingerprint
+records and rustc output sit under `build/<package>/<hash>/`, in the unit's
+`fingerprint` and `out` directories, where `<hash>` is 16 hexadecimal digits.
+Such a `build` directory must hold only package directories, each holding only
+unit directories, and each unit only `fingerprint`, `out` and `run`. Anything
+else declines the whole candidate. An empty package directory does not: it is
+what remains once a cleanup has removed a package's units. Directories the
+earlier layout left there, named `<package>-<hash>`, are accepted beside them
+when each is empty or holds only what that layout writes: a build script's
+`out` directory, `output`, `root-output`, `stderr` and `invoked.timestamp`, or
+its compiled `build-script-`, `build_script_` or `metabuild` files, with their
+macOS `.dSYM` directories. What `out` and `run` hold is not checked for layout,
+and nothing below a unit's or an earlier-layout directory's contents is read as
+per-unit output. Unit evidence is read only from `fingerprint` and `out`, and
+by content; `run` supplies none. The vetoes above still apply inside all three,
+so a `Cargo.toml` under `out` declines the candidate. A nested Cargo target
+directory, such as `llvm-cov-target`, counts towards the `target` that holds
+it. See the [migration note](v0-1-0-migration-guide.md#per-unit-partial-output)
+for the effect on an upgrade.
+
 Checking a fingerprint record does not make it look recently used: a sweep or a
 dry run opens it so that its access time stays as it was. Where the kernel
 refuses that, because another user owns the file, the record is read normally
@@ -254,8 +274,9 @@ longer satisfies admission before deletion. Losing one of two live families
 does not, by itself, decline the candidate: one family plus a matching
 provenance record still meets the minimum, so preservation follows the
 admission rule rather than the loss of any single artefact. A directory the
-fallback admitted keeps the same vetoes until it is deleted, even if it gains a
-`CACHEDIR.TAG` file or Cargo's layout in the meantime.
+fallback admitted keeps the same vetoes, and the refusal of an unrecognized
+per-unit `build`, until it is deleted, even if it gains a `CACHEDIR.TAG` file
+or Cargo's layout in the meantime.
 
 | Reason                           | Meaning                                                                    |
 | -------------------------------- | -------------------------------------------------------------------------- |
@@ -266,6 +287,7 @@ fallback admitted keeps the same vetoes until it is deleted, even if it gains a
 | `fallback-symlink`               | A symbolic link lies beneath it.                                           |
 | `fallback-cross-device`          | A directory beneath it lives on another device.                            |
 | `fallback-unreadable`            | Part of the tree could not be inspected, or the walk budget was exhausted. |
+| `fallback-unrecognized-unit`     | A per-unit `build` directory holds something Cargo would not put there.    |
 | `fallback-insufficient-evidence` | Fewer than two evidence units, or no validated live artefact family.       |
 
 ## Configure retention and pressure

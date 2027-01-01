@@ -35,6 +35,7 @@ from rust_cleanup.fallback import (
     OMIT_FALLBACK_SOURCE,
     OMIT_FALLBACK_SYMLINK,
     OMIT_FALLBACK_TRACKED,
+    OMIT_FALLBACK_UNIT,
     OMIT_FALLBACK_UNREADABLE,
     TOKENS,
     FallbackObservation,
@@ -283,6 +284,7 @@ def test_the_tokens_are_a_closed_vocabulary() -> None:
         OMIT_FALLBACK_SOURCE,
         OMIT_FALLBACK_SYMLINK,
         OMIT_FALLBACK_TRACKED,
+        OMIT_FALLBACK_UNIT,
         OMIT_FALLBACK_UNREADABLE,
     }
     assert expected == TOKENS, "the exported token set drifted from the reasons"
