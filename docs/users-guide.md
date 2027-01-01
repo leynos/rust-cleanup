@@ -224,7 +224,7 @@ and its access time can change. A filesystem that ignores the request behaves
 the same. Reading the other two families can still change access times. Whole
 targets are not aged by access time, so none of this changes when one is
 removed. A record that cannot be opened for any other reason gives no evidence.
-No report shows either case yet.
+Structured events count both cases, without naming the target.
 
 A revalidated provenance record may replace one missing family, so one live
 family plus a fresh record is enough; see

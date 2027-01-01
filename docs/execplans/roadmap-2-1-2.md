@@ -35,13 +35,15 @@ file access times (`atime`), which some mounts do not record.
 
 After this task the library can say, for one target, which groups it holds,
 when each was last used, and why each thing it will not touch is kept. It
-deletes nothing. The command's behaviour changes in one respect: admitting a
-partially cleaned target no longer renews the access times of its fingerprint
-files, and a record that fails to open with any other error than `EPERM` now
-supplies no evidence. The times can still change where the kernel refuses
-`O_NOATIME`, where a filesystem ignores it, and where a plain read reaches the
-file through another name. A maintainer sees it work by running `make test`,
-where the library reproduces the selections recorded in
+deletes nothing. The command's behaviour changes in two respects. It reports,
+as bounded events without paths, the records it could not read without renewing
+or at all, and the Git queries that got no answer. And admitting a partially
+cleaned target no longer renews the access times of its fingerprint files, and
+a record that fails to open with any other error than `EPERM` now supplies no
+evidence. The times can still change where the kernel refuses `O_NOATIME`,
+where a filesystem ignores it, and where a plain read reaches the file through
+another name. A maintainer sees it work by running `make test`, where the
+library reproduces the selections recorded in
 `docs/design/upstream-corpus.json`.
 
 Cargo has two layouts, and both are in scope. The *legacy* layout keeps
@@ -55,7 +57,8 @@ second today. A *profile* is `<target>/<name>` or `<target>/<triple>/<name>`.
 
 - Nothing in this task deletes, renames, truncates, or writes inside a target.
 - Whole-target decisions, reports, and counts are unchanged, except where an
-  open error other than `EPERM` takes away a record's evidence.
+  open error other than `EPERM` takes away a record's evidence, and for the
+  notice events that a sweep now adds.
 - The grouping reads names and metadata only. It opens no file content. The
   fallback survey does: its fingerprint-record parser opens with `O_NOATIME`.
   Its reads of rustc output, incremental files, and the holding marker stay
@@ -487,6 +490,12 @@ Proposed, for approval.
   desk also asked for the default Git query to be chosen by an `is None` test,
   which takes production to 551 lines. Date/Author: desk; recorded by the
   implementer.
+- (2027-01-01) A last local review of `EP-M2` suggested three things that are
+  not defects, left to 2.2.2 while this layer may not grow: bound or defer
+  `ReadNotices.refused_targets`, which holds one path for each refused target
+  of a sweep; test that an incomplete scan still publishes its notices; and
+  test at `survey` that a vetoed or short candidate asks Git nothing.
+  Date/Author: implementer.
 
 ## Surprises & discoveries
 
