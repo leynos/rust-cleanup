@@ -25,7 +25,12 @@ from fallback_support import (
 from git_repo_support import init_repository
 from sweep_support import inert_sweep
 
-from rust_cleanup import bounded_reads, cargo_artefacts, sweep_enrolment
+from rust_cleanup import (
+    bounded_reads,
+    cargo_artefacts,
+    fallback_survey,
+    sweep_enrolment,
+)
 from rust_cleanup.active_build import BuildStatus
 from rust_cleanup.discovery import fallback_check
 from rust_cleanup.evidence import DeclineReasonChecker
@@ -311,6 +316,22 @@ def test_the_check_of_a_newly_marked_target_reads_no_record(
         read.append(path)
         return bounded_reads.Evidence(b"", refused=True)
 
+    checked: list[Path] = []
+    structural_veto = fallback_survey.structural_veto
+
+    def counted(path: Path) -> str | None:
+        """Note the check before deletion, and make it.
+
+        Returns
+        -------
+        str | None
+            The veto it found.
+        """
+        checked.append(path)
+        return structural_veto(path)
+
+    monkeypatch.setattr(fallback_survey, "structural_veto", counted)
+
     def active(_path: Path) -> float:
         """Mark the target once discovery is over, and report old activity.
 
@@ -327,5 +348,6 @@ def test_the_check_of_a_newly_marked_target_reads_no_record(
 
     outcome = inert_sweep(repository, tmp_path, activity_getter=active)
 
-    assert outcome.filesystems[0].deleted_paths == [candidate.resolve()], "not checked"
+    assert checked == [candidate.resolve()], "the check before deletion did not run"
+    assert outcome.filesystems[0].deleted_paths == [candidate.resolve()], "not deleted"
     assert not read, "a record was read again, with nothing told of it"

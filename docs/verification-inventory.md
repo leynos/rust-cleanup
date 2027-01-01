@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 90 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 91 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -23,6 +23,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `pressure_cleanup`: `oldest_first_order_is_monotonic_for_many_synthetic_targets`                      | Deletion order follows activity time                                                                           | Ties; unknown activity; several filesystems; other modes                                                                  |
 | `unresolved_pressure_state`: `a_sweep_saves_its_mode_unless_a_reread_fails`                           | Deletions, unresolved flag, and saved mode follow the rereads                                                  | Non-critical starts; custom thresholds; more than four targets; dry run                                                   |
 | `fallback_rule`: `acceptance_matches_the_documented_predicate`                                        | Accepts exactly on the predicate; reason is a known token                                                      | Families only as prefixes; reason order when several vetoes hold                                                          |
+| `fallback_survey`: `an_unread_record_decides_as_an_absent_one`                                        | Same decision as with no record, and nothing admitted that a read declined                                     | Errors on other records; real kernels; several profiles                                                                   |
 | `fallback_noatime`: `only_eperm_is_retried_without_the_flag`                                          | Only `EPERM` is retried, once; another error comes back unchanged                                              | Errors without an `errno`; a failing retry; a flag accepted and ignored                                                   |
 | `read_notices`: `git_is_asked_only_if_its_answer_matters`                                             | Asked only without a veto and with two units; answers kept or `absent`                                         | More than four units; answers over 12 characters                                                                          |
 | `read_notices`: `a_query_that_fails_is_a_value_that_reads_as_absent`                                  | `OSError` and `RuntimeError` are named and read as `absent`                                                    | Subclasses of either; the text of the error                                                                               |

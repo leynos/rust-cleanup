@@ -61,8 +61,8 @@ class Evidence(typ.NamedTuple):
     data : bytes
         What was read.
     refused : bool
-        The kernel refused to leave the access time alone, so the file was
-        opened plainly.
+        The kernel refused to leave the access time alone, and a plain open was
+        tried.
     """
 
     data: bytes

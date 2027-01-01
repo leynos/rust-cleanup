@@ -15,6 +15,7 @@ import pytest
 from cargo_fixture_support import write_incremental_session
 from hypothesis import example, given
 from hypothesis import strategies as st
+from notice_support import scripted_opener
 
 from rust_cleanup import (
     bounded_reads,
@@ -73,36 +74,6 @@ def _record(operation: str, outcome: str, error: str, count: int) -> dict[str, o
     }
 
 
-def _opener(refusal: int, then: int | None = None) -> cabc.Callable[[Path, int], int]:
-    """Make an opener that refuses the flag, and may refuse the retry too.
-
-    Returns
-    -------
-    collections.abc.Callable[[pathlib.Path, int], int]
-        The opener.
-    """
-
-    def opening(path: Path, flags: int) -> int:
-        """Fail as asked, or open.
-
-        Returns
-        -------
-        int
-            The descriptor.
-
-        Raises
-        ------
-        OSError
-            As the case says.
-        """
-        code = refusal if flags & os.O_NOATIME else then
-        if code is not None:
-            raise OSError(code, os.strerror(code))
-        return os.open(path, flags)
-
-    return opening
-
-
 @pytest.mark.parametrize(
     ("refusal", "then", "expected"),
     [
@@ -120,7 +91,7 @@ def test_a_read_says_which_of_the_ways_it_ended(
     record = tmp_path / "lib.json"
     record.write_bytes(b"{}")
 
-    found = bounded_reads.read_record(record, 16, _opener(refusal, then))
+    found = bounded_reads.read_record(record, 16, scripted_opener(refusal, then))
 
     assert found == expected, "result"
 
@@ -145,7 +116,7 @@ def test_a_fingerprint_read_is_reported_without_its_path(
         record = tmp_path / ".fingerprint" / name
         record.mkdir(parents=True)
         (record / "lib.json").write_bytes(b"not a record")
-    reader = functools.partial(bounded_reads.read_record, opener=_opener(code))
+    reader = functools.partial(bounded_reads.read_record, opener=scripted_opener(code))
     monkeypatch.setattr(cargo_artefacts, "read_record", reader)
     notices = ReadNotices()
 

@@ -490,12 +490,10 @@ Proposed, for approval.
   desk also asked for the default Git query to be chosen by an `is None` test,
   which takes production to 551 lines. Date/Author: desk; recorded by the
   implementer.
-- (2027-01-01) A last local review of `EP-M2` suggested three things that are
-  not defects, left to 2.2.2 while this layer may not grow: bound or defer
-  `ReadNotices.refused_targets`, which holds one path for each refused target
-  of a sweep; test that an incomplete scan still publishes its notices; and
-  test at `survey` that a vetoed or short candidate asks Git nothing.
-  Date/Author: implementer.
+- (2027-01-01) A last local review of `EP-M2` suggested a thing that is not a
+  defect, left to 2.2.2 while this layer's production code may not grow: bound
+  or defer `ReadNotices.refused_targets`, which holds one path for each refused
+  target of a sweep. Date/Author: implementer.
 - (2027-01-01) Review found two ways to renew a record without a notice: a
   record that goes between the refused open and the retry, and the structural
   re-check, whose walk read records and discarded what it saw. The first now
@@ -503,6 +501,13 @@ Proposed, for approval.
   With these repairs the layer counts 572 production lines, 753 test lines, 68
   documentation lines, 14 configuration lines, and 32 files. Date/Author:
   implementer.
+- (2027-01-01) The desk lifted the freeze on tests and documents, not on
+  production code, for what review still found: tests of an incomplete scan's
+  notices, of when `survey` asks Git, of `fallback_check`, and a property that
+  an unread record decides as an absent one. With them the layer counts 576
+  production lines (the five more are `survey`'s docstring), 987 test lines, 72
+  documentation lines, 14 configuration lines, and 34 files. Date/Author: desk;
+  recorded by the implementer.
 
 ## Surprises & discoveries
 

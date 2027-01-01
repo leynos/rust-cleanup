@@ -225,6 +225,10 @@ def survey(
 ) -> FallbackObservation:
     """Gather every fact the fallback decision needs about ``path``.
 
+    Fingerprint records are read without renewing their access times. Where the
+    kernel refuses that (``EPERM``), the read is a plain one, which can renew
+    them; ``notices`` is told.
+
     Parameters
     ----------
     path : pathlib.Path

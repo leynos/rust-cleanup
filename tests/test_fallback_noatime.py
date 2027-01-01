@@ -22,6 +22,7 @@ from fallback_support import partial_target
 from git_repo_support import init_repository
 from hypothesis import example, given
 from hypothesis import strategies as st
+from notice_support import KeptEvents
 from sweep_support import inert_sweep
 
 from rust_cleanup import bounded_reads, cargo_artefacts, cli, fallback, fallback_survey
@@ -274,18 +275,6 @@ def test_only_eperm_is_retried_without_the_flag(code: int) -> None:
         )
 
 
-class _Events:
-    """Keep each record a sweep emits."""
-
-    def __init__(self) -> None:
-        """Start with none."""
-        self.seen: list[tuple[str, dict[str, object]]] = []
-
-    def emit(self, operation: str, _lifecycle: str, /, **fields: object) -> None:
-        """Keep one."""
-        self.seen.append((operation, fields))
-
-
 @requires_git
 def test_a_refused_flag_leaves_the_sweep_as_it_was(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -293,16 +282,12 @@ def test_a_refused_flag_leaves_the_sweep_as_it_was(
     """The whole-target result of a fallback target does not change."""
     repository, candidate = _admitted(tmp_path)
     _refuse(monkeypatch, errno.EPERM, [])
-    events = _Events()
+    events = KeptEvents()
 
     outcome = inert_sweep(repository, tmp_path, events=events)
 
-    reported = [
-        (fields["outcome"], fields["error"], bool(fields["count"]))
-        for operation, fields in events.seen
-        if operation == "evidence_read"
-    ]
-    assert reported == [("refused", "eperm", True)], "the sweep said nothing"
+    (reported,) = events.evidence_reads()
+    assert reported[:2] == ("refused", "eperm"), "the sweep said nothing"
 
     assert outcome.filesystems[0].deleted_paths == [candidate.resolve()], (
         "the target was not handled as before"
