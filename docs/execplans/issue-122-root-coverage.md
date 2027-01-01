@@ -179,6 +179,8 @@ plan. Commit names are those the records cite; later rebases renamed them.
       separated enrolment from request resolution, and repeated the
       qualification with timer-triggered sweeps at `2a6562f8`; see
       "Timer witness, 1 January 2027".
+- [x] 2027-01-01. Replayed onto supervised lease custody and repeated the
+      timer witness at `26bc2b35`.
 
 ## Surprises & discoveries
 
@@ -663,3 +665,14 @@ The selection checks and dry runs before them ran with `--wait --collect`.
 No walk failed, each dry run changed no file, and the controls survived. All
 services and timers reported `LoadState` `not-found` afterwards. No managed
 timer or installed service was touched.
+
+### Repeated after the rebase
+
+The branch was then replayed onto supervised lease custody and per-path
+vanished-directory handling, so the witness was run again the same day at
+`26bc2b35e11c480541affd4c4fe5500432382d20`, runtime Git tree
+`e238aa1399f45f6f59efbc690a0c836f025affd8`, wheel SHA-256
+`bd591b4baafd91eaee64e4b69e4c98de2cb9ce50472944aaf89d264c701e40fa`. The same
+four declarations removed 4, 5, 2 and 0 targets in runs `run_4132b3`,
+`run_5bd95c`, `run_857517` and `run_517111`. All four timers fired their
+services, and every unit reported `LoadState` `not-found` afterwards.
