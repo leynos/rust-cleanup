@@ -16,7 +16,8 @@ On 2026-12-27 the stack was replayed onto main. The boundary of each layer is
 now the head of the layer below it (`roadmap-2-2-1` for the first), and commit
 names in this plan are those of before that replay. The layers below are
 landing on main one at a time, so the boundary of `EP-M1` is main's merge of
-2.2.1 (pull request 108), `eacb4cce`.
+2.2.1 (pull request 108), `eacb4cce`. The boundary of `EP-M2` is main's merge of
+`EP-M1` (pull request 109), `7b19ff04`.
 
 Roadmap item: `2.1.2` in `docs/roadmap.md`.
 
@@ -482,8 +483,10 @@ Proposed, for approval.
   to 2.2.2 as a line here. The desk then asked for a test of the check before
   deletion, within the grant, which takes the test lines to 683. It shows that
   a target whose record goes unread there is kept only where no provenance
-  record stands in for the fingerprint family, as discovery's rule has it.
-  Date/Author: desk; recorded by the implementer.
+  record stands in for the fingerprint family, as discovery's rule has it. The
+  desk also asked for the default Git query to be chosen by an `is None` test,
+  which takes production to 551 lines. Date/Author: desk; recorded by the
+  implementer.
 
 ## Surprises & discoveries
 
