@@ -467,6 +467,13 @@ configuration 4. This plan's lines are left out of those; the 20 files include
 it. Before the review's split and docstrings they were 305, 422, 20, 3, and 18
 files.
 
+On 2027-01-01 the faults were planted again, in the two modules the classifier
+was split into: 17 faults across `atime_policy.py` and `atime_mounts.py` (each
+rule of the classification, the two sources' translation, the descriptor
+handling, the cache key, and the `fdinfo` parse), and each failed a test. A
+property was also added: a table with a NUL, a cut last line, a stray
+backslash, or a 21-digit ID always gives `unavailable`.
+
 ## Conformance basis
 
 `docs/roadmap.md` task 2.1.2, `docs/design-doc.md` §§11.2–11.4 and 11.7, ADR

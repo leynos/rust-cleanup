@@ -8,7 +8,7 @@ and the plan for both in
 
 ## Property inventory
 
-There are 76 `@given` functions and one `RuleBasedStateMachine`. They exercise
+There are 77 `@given` functions and one `RuleBasedStateMachine`. They exercise
 repository tooling and test helpers as well as the cleaner. "Uncovered" means
 outside what the property generates; named tests may cover some of it. A test
 fails when a property is added, renamed or removed without its row.
@@ -94,6 +94,7 @@ are under `tests/` and are named without the `test_` prefix and `.py` suffix.
 | `atime_mount_properties`: `the_class_is_the_one_the_table_of_cases_gives`                             | Both sources give one row's class, or none                                                                     | `strictatime` with `ro`; unbindable                                                                                       |
 | `atime_mount_properties`: `a_mount_id_has_at_most_twenty_digits`                                      | Up to 20 digits parse; 21 and more do not                                                                      | Over 60 digits; parent ID                                                                                                 |
 | `atime_mount_properties`: `a_nul_anywhere_makes_a_table_unusable`                                     | A NUL at any offset gives `unavailable`                                                                        | More than one entry or NUL                                                                                                |
+| `atime_mount_properties`: `a_table_damaged_in_a_known_way_is_unavailable`                             | A NUL, cut last line, stray backslash, or 21-digit ID gives `unavailable`                                      | Other damage; tables other than two lines; more than one damage                                                           |
 
 `test_sweep_histories.py` holds the one `RuleBasedStateMachine`, which applies
 the same two judges as `each_sweep_satisfies_both_judges` to every sweep of a

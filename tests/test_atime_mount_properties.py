@@ -128,6 +128,50 @@ def test_a_nul_anywhere_makes_a_table_unusable(row: tuple, data: st.DataObject) 
     assert found is AtimeClass.UNAVAILABLE, table
 
 
+def _damaged(table: bytes, damage: str, data: st.DataObject) -> bytes:
+    """Damage a good two-line table in one way the parser must refuse.
+
+    Returns
+    -------
+    bytes
+        The table, no longer one the kernel could have written.
+    """
+    match damage:
+        case "nul":
+            at = data.draw(st.integers(0, len(table)))
+            return table[:at] + b"\0" + table[at:]
+        case "cut":
+            last = len(table.splitlines(keepends=True)[-1])
+            return table[: -data.draw(st.integers(1, last - 1))]
+        case "escape":
+            bad = data.draw(st.sampled_from([b"\\", b"\\q", b"\\01", b"\\9"]))
+            return table.replace(b"/beside", b"/beside" + bad)
+        case _:
+            longer = data.draw(st.text(string.digits, min_size=21, max_size=40))
+            return table.replace(b"37 1 ", longer.encode() + b" 1 ")
+
+
+@settings(derandomize=True)
+@given(
+    row=st.sampled_from(_ROWS),
+    damage=st.sampled_from(["nul", "cut", "escape", "long-id"]),
+    data=st.data(),
+)
+def test_a_table_damaged_in_a_known_way_is_unavailable(
+    row: tuple, damage: str, data: st.DataObject
+) -> None:
+    """The wanted line may be whole: damage anywhere refuses the whole table."""
+    options, super_options, flags, expected = row
+    table = _line(b"/srv", options, (b"ext4", super_options)) + _line(
+        b"/beside", number=b"37"
+    )
+    assert classify_sources(36, table, flags) == expected, "the undamaged table"
+
+    found = classify_sources(36, _damaged(table, damage, data), flags)
+
+    assert found == (AtimeClass.UNAVAILABLE, "atime-unreadable"), damage
+
+
 @settings(derandomize=True)
 @given(
     short=st.text(string.digits, min_size=1, max_size=20),
