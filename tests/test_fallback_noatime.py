@@ -18,7 +18,7 @@ import pytest
 from cargo_fixture_support import write_incremental_session
 from conftest import InactiveBuilds
 from ext4_support import ext4_or_skip, requires_git
-from fallback_support import partial_target
+from fallback_support import partial_target, per_unit_partial_target
 from git_repo_support import init_repository
 from hypothesis import example, given
 from hypothesis import strategies as st
@@ -50,14 +50,22 @@ def _records(candidate: Path) -> dict[Path, int]:
     """
     found = {
         path: path.stat().st_atime_ns
-        for path in candidate.glob("*/.fingerprint/*/*")
+        for pattern in ("*/.fingerprint/*/*", "*/build/*/*/fingerprint/*")
+        for path in candidate.glob(pattern)
         if path.is_file()
     }
     assert found, "there is no fingerprint file to watch"
     return found
 
 
-def _admitted(tmp_path: Path) -> tuple[Path, Path]:
+LAYOUTS = pytest.mark.parametrize(
+    "layout", [partial_target, per_unit_partial_target], ids=["earlier", "per-unit"]
+)
+
+
+def _admitted(
+    tmp_path: Path, layout: cabc.Callable[[Path], Path] = partial_target
+) -> tuple[Path, Path]:
     """Make a repository with a backdated candidate only the fallback admits.
 
     Returns
@@ -66,7 +74,7 @@ def _admitted(tmp_path: Path) -> tuple[Path, Path]:
         The repository and the candidate.
     """
     repository = init_repository(tmp_path / "repo")
-    candidate = partial_target(repository)
+    candidate = layout(repository)
     for path in _records(candidate):
         _backdate(path)
     return repository, candidate
@@ -95,11 +103,14 @@ def _require_moving_times(
 
 
 # No ``requires_git``: a skip would hide this witness, so without git it fails.
+@LAYOUTS
 def test_a_dry_run_and_a_recheck_leave_access_times(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    layout: cabc.Callable[[Path], Path],
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
     """``INV-noatime``: admission by the fallback renews no record."""
-    repository, candidate = _admitted(tmp_path)
+    repository, candidate = _admitted(tmp_path, layout)
     _require_moving_times(tmp_path)
     before = _records(candidate)
 
@@ -198,13 +209,15 @@ def test_a_read_without_renewal_notes_nothing(tmp_path: Path) -> None:
 
 
 @requires_git
+@LAYOUTS
 def test_a_refused_flag_is_read_normally_and_noted(
+    layout: cabc.Callable[[Path], Path],
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
     """``EPERM`` gives a plain open, and the command admits the target."""
-    repository, candidate = _admitted(tmp_path)
+    repository, candidate = _admitted(tmp_path, layout)
     asked: list[bool] = []
     _refuse(monkeypatch, errno.EPERM, asked)
 

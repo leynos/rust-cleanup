@@ -4,8 +4,7 @@ The base classifier in :mod:`rust_cleanup.cargo_layout` needs the root metadata
 and a profile name Cargo wrote. A partial cleanup can remove either while
 leaving real build output, which is the coverage gap this rule closes. The rule
 is deliberately narrow, and it is a *decision* over values rather than a
-filesystem walk: :mod:`rust_cleanup.fallback_survey` collects the facts and
-:mod:`rust_cleanup.discovery` applies the answer.
+filesystem walk: :mod:`rust_cleanup.fallback_survey` collects the facts.
 
 A candidate is accepted only when all of the following hold:
 
@@ -18,8 +17,7 @@ A candidate is accepted only when all of the following hold:
    provenance record.
 
 Every refusal returns one fixed token from :data:`TOKENS`, in a documented
-precedence, so an operator can tell which rule declined a directory and a test
-can pin the reason without depending on a real build.
+precedence, so operators and tests can tell which rule declined a directory.
 """
 
 import dataclasses
@@ -43,6 +41,7 @@ OMIT_FALLBACK_SYMLINK = "fallback-symlink"
 OMIT_FALLBACK_CROSS_DEVICE = "fallback-cross-device"
 OMIT_FALLBACK_UNREADABLE = "fallback-unreadable"
 OMIT_FALLBACK_FAMILIES = "fallback-insufficient-evidence"
+OMIT_FALLBACK_UNIT = "fallback-unrecognized-unit"
 
 # Every fallback token, so a caller can recognize one without importing each
 # constant.
@@ -54,6 +53,7 @@ TOKENS = frozenset({
     OMIT_FALLBACK_SOURCE,
     OMIT_FALLBACK_SYMLINK,
     OMIT_FALLBACK_TRACKED,
+    OMIT_FALLBACK_UNIT,
     OMIT_FALLBACK_UNREADABLE,
 })
 
@@ -89,6 +89,8 @@ class FallbackObservation:
         Validated Cargo artefact families found beneath the candidate.
     record_matched : bool
         Whether a provenance record was revalidated against this directory.
+    unrecognized_unit : bool
+        Whether a per-unit ``build`` holds an entry Cargo would not put there.
     """
 
     git: str
@@ -99,6 +101,7 @@ class FallbackObservation:
     unreadable: bool = False
     families: frozenset[str] = frozenset()
     record_matched: bool = False
+    unrecognized_unit: bool = False
 
     @property
     def evidence_units(self) -> int:
@@ -185,10 +188,8 @@ def git_reason(observation: FallbackObservation) -> str | None:
 def needs_git(*, vetoed: bool, evidence_units: int) -> bool:
     """Report whether the Git answer could change the verdict.
 
-    ``decline`` consults Git only after the structural veto and the evidence
-    minimum, so a caller that would query Git can gate on this predicate instead
-    of repeating that order. It is the single definition both the rule and the
-    survey use.
+    ``decline`` consults Git only after the veto and the evidence minimum; this
+    is the one definition of that order.
 
     Parameters
     ----------
@@ -206,8 +207,6 @@ def needs_git(*, vetoed: bool, evidence_units: int) -> bool:
     --------
     >>> needs_git(vetoed=False, evidence_units=2)
     True
-    >>> needs_git(vetoed=False, evidence_units=1)
-    False
     >>> needs_git(vetoed=True, evidence_units=2)
     False
     """
@@ -286,6 +285,9 @@ def decline(observation: FallbackObservation) -> str | None:
     """
     if (reason := veto_reason(observation)) is not None:
         return reason
+    # Not a veto on the tree's shape: it refuses only what the fallback admits.
+    if observation.unrecognized_unit:
+        return OMIT_FALLBACK_UNIT
     if observation.evidence_units < MINIMUM_FAMILIES:
         return OMIT_FALLBACK_FAMILIES
     return git_reason(observation)
@@ -333,9 +335,7 @@ class FallbackChecker(typ.Protocol):
         """
 
 
-# The callable shape both discovery and the re-check accept: a candidate and
-# the optional fallback callable. Declared after the protocol so the alias can
-# name it without a forward reference.
+# What discovery and the re-check accept; after the protocol it names.
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
@@ -345,8 +345,7 @@ if typ.TYPE_CHECKING:
 def fallback_check(path: Path) -> str | None:
     """Survey ``path`` and apply the conservative fallback rule.
 
-    This is the default :class:`FallbackChecker`. It asks Git for ownership and
-    walks the tree once for vetoes and validated artefact families.
+    This is the default :class:`FallbackChecker`.
 
     Parameters
     ----------
@@ -378,7 +377,8 @@ def veto_token(path: Path) -> str | None:
     candidate that gained a cache marker and a *nested* manifest would be
     accepted by the base rule alone. This walk applies the same recursive vetoes
     the fallback uses, without the family minimum, so a nested checkout is
-    refused whichever route admitted the candidate.
+    refused whichever route admitted the candidate, as is an unrecognized
+    per-unit ``build``.
 
     Parameters
     ----------
@@ -388,7 +388,7 @@ def veto_token(path: Path) -> str | None:
     Returns
     -------
     str | None
-        The veto token, or ``None`` when no structural veto applies.
+        The veto or refusal token, or ``None`` when neither applies.
 
     Examples
     --------

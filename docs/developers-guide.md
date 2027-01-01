@@ -625,10 +625,11 @@ Tests script the ports instead of patching module attributes.
   survey-and-decide callable. `fallback_survey.py` performs the single bounded
   walk (`MAX_ENTRIES`), takes Git's view through `fallback.git_view`, finds
   profiles by shape (a directory holding `.fingerprint`, `deps`, or
-  `incremental`), and returns the observation. It calls `fallback_entries.py`,
-  which reads the structural vetoes of the entries the walk meets, including
-  for the re-check before deletion, which reads names only. Its
-  `child_directories` returns the child directories to visit, leaving out
+  `incremental`, or a per-unit `build`, read by `cargo_units.py`), and returns
+  the observation. It calls `fallback_entries.py`, which reads the structural
+  vetoes of the entries the walk meets, including for the re-check before
+  deletion, which reads names only and judges the shape of a per-unit `build`.
+  Its `child_directories` returns the child directories to visit, leaving out
   holding directories. A symbolic link, an entry on another device, or one that
   cannot be inspected records a veto and stops the traversal, and it returns
   `None`. `checker_for(store, *, notices)` composes it with a provenance store.

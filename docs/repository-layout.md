@@ -14,10 +14,10 @@ of an option.
   is the only public tree query and always reports its failure count. See
   [Discovery queries must expose failure](developers-guide.md#discovery-queries-must-expose-failure).
 - `fallback.py`, `fallback_survey.py`, `fallback_entries.py`, `read_notices.py`,
-  `fallback_git.py`, `cargo_artefacts.py`, `bounded_reads.py`, and
-  `git_evidence.py` recognize partially cleaned output from independent
-  evidence: Git ownership, content-validated Cargo artefact families, and a
-  tree-shape veto.
+  `fallback_git.py`, `cargo_units.py`, `cargo_artefacts.py`,
+  `bounded_reads.py`, and `git_evidence.py` recognize partially cleaned output
+  from independent evidence: Git ownership, content-validated Cargo artefact
+  families, and a tree-shape veto.
 - `provenance.py`, `provenance_store.py`, and `provenance_identity.py` record
   positively verified output directories and revalidate their identity before a
   record is used.

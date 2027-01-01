@@ -165,7 +165,7 @@ def is_dep_info(data: bytes | None) -> bool:
     return _DEP_INFO_TARGET.search(dependencies) is not None
 
 
-def _holds_fingerprint_record(record: Path, notices: TargetNotices) -> bool:
+def holds_fingerprint_record(record: Path, *, notices: TargetNotices) -> bool:
     """Report whether one record directory holds a valid fingerprint document.
 
     The read asks for one byte past the cap, so a file larger than
@@ -257,7 +257,7 @@ def has_fingerprint_record(profile: Path, *, notices: TargetNotices) -> bool:
     False
     """  # ruff: ignore[extraneous-docstring-exception] - child_directories raises.
     records = child_directories(profile / ".fingerprint", limit=MAX_FINGERPRINT_RECORDS)
-    return any(_holds_fingerprint_record(record, notices) for record in records)
+    return any(holds_fingerprint_record(record, notices=notices) for record in records)
 
 
 def has_rustc_output(profile: Path) -> bool:
@@ -279,15 +279,36 @@ def has_rustc_output(profile: Path) -> bool:
     OSError
         If the dependency directory cannot be listed.
     """  # ruff: ignore[extraneous-docstring-exception] - regular_files raises it.
-    deps = profile / "deps"
+    return holds_rustc_output(profile / "deps")
+
+
+def holds_rustc_output(directory: Path) -> bool:
+    """Report whether ``directory`` holds metadata or dep-info rustc wrote.
+
+    Parameters
+    ----------
+    directory : pathlib.Path
+        A profile's ``deps``, or a unit's ``out``.
+
+    Returns
+    -------
+    bool
+        Whether a ``.rmeta`` file opens with rustc's metadata magic, or a
+        dep-info file names Rust sources.
+
+    Raises
+    ------
+    OSError
+        If the directory cannot be listed.
+    """  # ruff: ignore[extraneous-docstring-exception] - regular_files raises it.
     if any(
         read_prefix(path, len(RUSTC_METADATA_MAGIC)) == RUSTC_METADATA_MAGIC
-        for path in regular_files(deps, ".rmeta")
+        for path in regular_files(directory, ".rmeta")
     ):
         return True
     return any(
         is_dep_info(read_prefix(path, MAX_DEP_INFO_BYTES))
-        for path in regular_files(deps, ".d")
+        for path in regular_files(directory, ".d")
     )
 
 

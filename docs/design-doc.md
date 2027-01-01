@@ -202,6 +202,12 @@ and an incremental cache by rustc's `RSIC` magic in a session's `dep-graph.bin`
 or `query-cache.bin`. `MINIMUM_FAMILIES` is two, so two distinct families must
 agree and one torn file cannot authorize a deletion.
 
+`cargo_units.py` reads the evidence of one profile position in either layout. A
+per-unit `build` is judged only once it holds a `<package>/<hash>` directory,
+and then anything out of place declines the candidate as
+`fallback-unrecognized-unit`. This refuses only what the fallback would admit;
+it is not a veto on a directory the base rule accepts.
+
 A provenance record may replace one missing family. `provenance_identity.py`
 reads the ext4 inode generation through unprivileged `name_to_handle_at`, and
 `provenance.py` revalidates the canonical path, device, inode, and generation

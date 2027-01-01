@@ -20,6 +20,7 @@ from ext4_support import requires_git
 from fallback_support import (
     add_source_marker,
     partial_target,
+    per_unit_partial_target,
     remove_fingerprint_family,
 )
 from git_repo_support import init_repository
@@ -298,11 +299,17 @@ def test_a_nested_manifest_appearing_after_discovery_is_refused(
 
 
 @requires_git
+@pytest.mark.parametrize(
+    "layout", [partial_target, per_unit_partial_target], ids=["earlier", "per-unit"]
+)
 def test_the_check_of_a_newly_marked_target_reads_no_record(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    layout: cabc.Callable[[Path], Path],
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Its vetoes need names only, so there is no renewal to go unreported."""
-    repository, candidate = _admitted_candidate(tmp_path)
+    repository = init_repository(tmp_path / "repo")
+    candidate = layout(repository)
     read: list[Path] = []
 
     def refused(path: Path, _limit: int) -> bounded_reads.Evidence:
