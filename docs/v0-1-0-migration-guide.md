@@ -130,7 +130,7 @@ roots.
 A directory removed while the scan ran used to count as an inspection failure,
 so the sweep deleted nothing, on any root, and exited 1. A confirmed removal is
 now counted as `vanished` and the sweep continues, so it can delete on a run
-that earlier versions abandoned. Any other inspection error still stops the
-sweep. The
+that earlier versions abandoned. Other inspection errors stop the sweep as
+before; unreadable fallback evidence still declines only its own candidate. The
 [users' guide](users-guide.md#directories-that-vanish-and-directories-that-cannot-be-read)
 describes the checks and their limits.
