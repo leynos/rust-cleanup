@@ -6,7 +6,7 @@ import pytest
 import pytest_bdd
 
 from rust_cleanup import cli
-from tests.conftest import make_target, recorded_lines
+from tests.conftest import InactiveBuilds, make_target, recorded_lines
 from tests.test_vanished_directories import _remove_once_listed, _tree
 
 pytest_bdd.scenarios("features/vanished_directories.feature")
@@ -24,7 +24,11 @@ def _sweep(
     tuple[int, dict[str, object]]
         The exit status and the completed discovery event.
     """
-    status = cli.main(["--verbose", *map(str, roots)], usage_getter=lambda _: 50.0)
+    status = cli.main(
+        ["--verbose", *map(str, roots)],
+        usage_getter=lambda _: 50.0,
+        active_build_detector=InactiveBuilds(),
+    )
     (finish,) = (
         record
         for record in recorded_lines(capsys.readouterr().err)
