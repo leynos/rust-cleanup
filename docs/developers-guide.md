@@ -625,40 +625,51 @@ Tests script the ports instead of patching module attributes.
   survey-and-decide callable. `fallback_survey.py` performs the single bounded
   walk (`MAX_ENTRIES`), takes Git's view through `fallback.git_view`, finds
   profiles by shape (a directory holding `.fingerprint`, `deps`, or
-  `incremental`, or a per-unit `build`, read by `cargo_units.py`), and returns
-  the observation. It calls `fallback_entries.py`, which reads the structural
-  vetoes of the entries the walk meets. The re-check before deletion reads
-  names and holding markers, and judges the shape of a per-unit `build`, for a
-  candidate that the base rule now accepts. Any other candidate is surveyed
-  again, which may read its records. Its `child_directories` returns the child
-  directories to visit, leaving out holding directories. A symbolic link, an
-  entry on another device, or one that cannot be inspected records a veto and
-  stops the traversal, and it returns `None`. `checker_for(store, *, notices)`
-  composes it with a provenance store. `notices` is required there, as it is in
-  `survey`, `has_fingerprint_record` and `profile_families`, so that no caller
-  drops a report by leaving it out. Discovery applies the fallback only to the
-  base tokens in `cargo_layout.RECONSIDERABLE`, and never surveys a target the
-  base rule accepts.
+  `incremental`, or a per-unit `build`, read by `unit_evidence.py`), and
+  returns the observation. It calls `fallback_entries.py`, which reads the
+  structural vetoes of the entries the walk meets. The re-check before deletion
+  reads names and holding markers, and judges the shape of a per-unit `build`,
+  for a candidate that the base rule now accepts. Any other candidate is
+  surveyed again, which may read its records. Its `child_directories` returns
+  the child directories to visit, leaving out holding directories. A symbolic
+  link, an entry on another device, or one that cannot be inspected records a
+  veto and stops the traversal, and it returns `None`.
+  `checker_for(store, *, notices)` composes it with a provenance store.
+  `notices` is required there, as it is in `survey`, `has_fingerprint_record`
+  and `profile_families`, so that no caller drops a report by leaving it out.
+  Discovery applies the fallback only to the base tokens in
+  `cargo_layout.RECONSIDERABLE`, and never surveys a target the base rule
+  accepts.
 - `cargo_artefacts.py` validates the three artefact families by content, using
   `bounded_reads.py`, the shared no-follow, non-blocking, byte-capped read
   helper. The fallback survey and the provenance store read through the same
   helper. `holds_fingerprint_record` and `holds_rustc_output` judge one
-  directory, and `cargo_units.py` shares them with the survey.
-- `cargo_units.py` reads one profile position in either build layout.
-  `profile_evidence` returns a `ProfileEvidence`: the families validated by
-  content, and whether a per-unit `build` holds something unrecognized, which
-  the fallback reports as `fallback-unrecognized-unit`. Passing `notices=None`
-  judges the shape only: it reads no fingerprint record or output file, though
-  recognizing a holding directory may still read that directory's marker.
-  `judged_names` drops `build` from a directory at or below one build's own
-  files, so nothing there is read as a unit. A `build` is judged only once a
-  `<package>/<hash>` directory exists in it; a `<package>-<hash>` directory
-  beside one may then hold only what the earlier layout writes. The contents of
-  a unit's `out` and `run` are not judged. The re-check before deletion passes
-  `notices=None`, and so reads no evidence file, only for a candidate that the
-  base rule now accepts. For any other it runs the fallback again, which reads
-  records as discovery does: with `O_NOATIME` first, and plainly where that is
-  refused.
+  directory, and `unit_evidence.py` shares them with the survey.
+- `cargo_units.py` says where Cargo's two build layouts put things. It judges
+  names and kinds and opens no evidence file, though recognizing a holding
+  directory may read that directory's marker. `profile_shape` returns a
+  `UnitShape`: a profile's unit directories, or that its per-unit `build` holds
+  something unrecognized, which the fallback reports as
+  `fallback-unrecognized-unit`. `judged_names` drops `build` from a directory
+  at or below one build's own files, so nothing there is read as a unit. A
+  `build` is judged only once a `<package>/<hash>` directory exists in it; a
+  `<package>-<hash>` directory beside one may then hold only what the earlier
+  layout writes. The contents of a unit's `out` and `run` are not judged.
+  `Listing` lists directories within an entry budget. A walk makes one, of
+  `MAX_ENTRIES`, and passes it to every profile it meets, so that nested
+  profiles cannot multiply what is listed ahead of the walk. No directory is
+  listed twice through it, so a tree within `MAX_ENTRIES` never exhausts it.
+- `unit_evidence.py` reads one profile position in either build layout.
+  `profile_evidence` takes the shape from `cargo_units.py` and returns a
+  `ProfileEvidence`: the families validated by content, and whether the shape
+  was unrecognized.
+- `fallback_survey.survey` gathers evidence, and `survey_shape` gathers only
+  what a tree's shape decides, through `profile_shape`. `fallback.shape_reason`
+  turns either observation into a token. The re-check before deletion
+  (`fallback.veto_token`) uses `survey_shape`, and so reads no evidence file,
+  only for a candidate that the base rule now accepts. For any other it runs
+  the fallback again, which reads records as discovery does: with `O_NOATIME`
+  first, and plainly where that is refused.
 - `GitOwnership` (`git_evidence.py`) is the port for the Git adapter. The
   adapter strips Git's repository-redirection variables, resolves `git`
   absolutely with `shutil.which`, and reports an absent Git, a failed query,

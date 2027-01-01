@@ -98,7 +98,7 @@ def test_an_unreadable_profile_container_declines(
     (candidate / "debug" / "deps").mkdir(parents=True)
 
     monkeypatch.setattr(
-        fallback_survey.cargo_units.cargo_artefacts,
+        fallback_survey.unit_evidence.cargo_artefacts,
         "profile_families",
         raises_oserror("cannot inspect profile"),
     )

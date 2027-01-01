@@ -26,10 +26,11 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from rust_cleanup import cargo_units
-from rust_cleanup.cargo_units import profile_evidence
+from rust_cleanup.cargo_units import Listing
 from rust_cleanup.fallback import decline
 from rust_cleanup.fallback_survey import survey
 from rust_cleanup.read_notices import DISCARD
+from rust_cleanup.unit_evidence import profile_evidence
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -162,7 +163,7 @@ def test_a_build_directory_over_the_entry_budget_is_not_listed_further(
         _unit(profile, f"package{number}")
 
     with pytest.raises(OSError, match="budget"):
-        profile_evidence(profile, {"build"}, budget=10, notices=DISCARD)
+        profile_evidence(profile, {"build"}, Listing(10), notices=DISCARD)
 
 
 @pytest.mark.parametrize("folder", ["fingerprint", "out"])
@@ -177,7 +178,7 @@ def test_a_unit_directory_over_the_entry_budget_is_not_read(
         (crowded / f"{number}.d").touch()
 
     with pytest.raises(OSError, match="budget"):
-        profile_evidence(profile, {"build"}, budget=10, notices=DISCARD)
+        profile_evidence(profile, {"build"}, Listing(10), notices=DISCARD)
 
 
 _RECORD = json.dumps(FINGERPRINT_DOCUMENT)
@@ -388,7 +389,7 @@ def test_contents_of_out_never_change_an_earlier_tree_verdict(
 
         judged = verdict()
         with mock.patch.object(
-            cargo_units, "_per_unit", return_value=cargo_units.ProfileEvidence()
+            cargo_units, "profile_shape", return_value=cargo_units.UnitShape()
         ):
             earlier = verdict()
 

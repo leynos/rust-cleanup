@@ -15,7 +15,10 @@ The walk is bounded in two ways. It stops the moment a veto is found, because
 the candidate is declined and further evidence is irrelevant. And it stops
 after :data:`MAX_ENTRIES` entries, so a pathological tree cannot make one sweep
 unbounded; reaching the budget records an unreadable result, which declines the
-candidate.
+candidate. Judging per-unit ``build`` directories lists them a first time,
+ahead of the walk, so the whole walk has one second allowance of the same size
+for that. No directory is listed twice under it, so a tree within the budget
+never exhausts it.
 """
 
 import dataclasses
@@ -24,15 +27,13 @@ import os
 import stat
 import typing as typ
 
-from rust_cleanup import cargo_units
+from rust_cleanup import cargo_units, unit_evidence
 from rust_cleanup.bounded_reads import scan_entries
 from rust_cleanup.fallback import (
-    GIT_IGNORED,
-    OMIT_FALLBACK_UNIT,
+    GIT_ABSENT,
     FallbackObservation,
     decline,
     git_view,
-    veto_reason,
 )
 from rust_cleanup.fallback_entries import child_directories
 from rust_cleanup.fallback_git import QueryFailed, ask_git
@@ -74,6 +75,10 @@ class _Survey:
     unrecognized_unit: bool = False
     families: set[str] = dataclasses.field(default_factory=set)
     entries: int = 0
+    # One for the whole walk, however many profiles it meets.
+    listing: cargo_units.Listing = dataclasses.field(
+        default_factory=lambda: cargo_units.Listing(MAX_ENTRIES)
+    )
     # A walk for the vetoes alone reads names, and no record.
     count_families: bool = True
     notices: TargetNotices = dataclasses.field(kw_only=True)
@@ -137,17 +142,19 @@ def _record_evidence(directory: Path, names: set[str], survey: _Survey) -> None:
     failed, because the fallback is optional evidence for one directory.
     """
     try:
-        evidence = cargo_units.profile_evidence(
-            directory,
-            names,
-            budget=MAX_ENTRIES - survey.entries,
-            notices=survey.notices if survey.count_families else None,
-        )
+        if survey.count_families:
+            evidence = unit_evidence.profile_evidence(
+                directory, names, survey.listing, notices=survey.notices
+            )
+            survey.families.update(evidence.families)
+            unrecognized = evidence.unrecognized
+        else:
+            shape = cargo_units.profile_shape(directory, names, survey.listing)
+            unrecognized = shape.unrecognized
     except OSError:
         survey.unreadable = True
         return
-    survey.families.update(evidence.families)
-    survey.unrecognized_unit |= evidence.unrecognized
+    survey.unrecognized_unit |= unrecognized
 
 
 def _walk(root: Path, device: int, survey: _Survey) -> None:
@@ -273,6 +280,7 @@ def survey(
 
     Examples
     --------
+    >>> from pathlib import Path
     >>> observation = survey(Path("/nonexistent/candidate"), notices=DISCARD)
     >>> observation.git
     'absent'
@@ -342,29 +350,30 @@ def checker_for(
     return check
 
 
-def structural_veto(path: Path) -> str | None:
-    """Return the veto or unit refusal for ``path``, ignoring the evidence count.
+def survey_shape(path: Path) -> FallbackObservation:
+    """Gather the facts about ``path`` that its tree's shape alone decides.
 
-    Reclamation re-applies discovery's rule immediately before deletion. The
-    base classifier checks only the direct children for source markers, so a
-    candidate that gained a cache marker and a *nested* manifest would be
-    accepted by the base rule alone. This walk applies the same recursive vetoes
-    the fallback uses, without the family minimum, so a nested checkout is
-    refused whichever route admitted the candidate. An unrecognized per-unit
-    ``build`` is refused too; the caller never asks about a directory the base
-    rule accepted at discovery.
+    No evidence file is read, so nothing is renewed, and Git is not asked.
+
+    Parameters
+    ----------
+    path : pathlib.Path
+        Candidate about to be deleted.
 
     Returns
     -------
-    str | None
-        The veto or refusal token, or ``None`` when neither applies.
+    FallbackObservation
+        Every veto observed, and whether a per-unit ``build`` is unrecognized.
+        It counts no evidence and says nothing of Git.
+
+    Examples
+    --------
+    >>> from pathlib import Path
+    >>> survey_shape(Path("/nonexistent/candidate")).unreadable
+    True
     """
-    # Vetoes and shape need names only: no record is read, so nothing is renewed.
     accumulator = _Survey(count_families=False, notices=DISCARD)
     device = _device_of(path, accumulator)
     if not accumulator.unreadable:
         _walk(path, device, accumulator)
-    reason = veto_reason(accumulator.observation(GIT_IGNORED))
-    if reason is None and accumulator.unrecognized_unit:
-        return OMIT_FALLBACK_UNIT
-    return reason
+    return accumulator.observation(GIT_ABSENT)

@@ -1,28 +1,22 @@
-"""Read one Cargo profile's evidence, in either build layout.
+"""Say where Cargo's two build layouts put things below a profile's ``build``.
 
-The earlier layout keeps a profile's records in ``.fingerprint``, ``deps`` and
-``incremental``. The per-unit layout keeps each unit's fingerprint and output
-under ``build/<package>/<hash>``. The names prove nothing, so evidence is read
-by content, and a per-unit ``build`` holding anything Cargo would not put there
-declines the candidate.
+This module judges names and kinds only and opens no evidence file.
+:mod:`rust_cleanup.unit_evidence` reads what the units it finds contain.
 
-Nothing below a unit's, or an earlier-layout directory's, contents is read
-this way: a ``build`` found there is whatever a build script made.
-
-``build`` is judged only once it holds at least one ``<package>/<hash>``
-directory, so a tree in the earlier layout, whose ``build`` entries are named
-``<package>-<hash>``, is read as before. Beside a unit, such an entry may hold
-only what that layout puts there. The contents of a unit's ``out`` and
-``run`` are whatever rustc and a build script wrote, and are not judged.
+The per-unit layout keeps each unit's files under ``build/<package>/<hash>``.
+``build`` is judged only once it holds at least one such directory, so a tree
+in the earlier layout, whose ``build`` entries are named ``<package>-<hash>``,
+is read as before. Beside a unit, such an entry may hold only what that layout
+puts there. The contents of a unit's ``out`` and ``run`` are whatever rustc and
+a build script wrote, and are not judged, and a ``build`` found there is not
+Cargo's.
 """
 
-import contextlib
 import dataclasses
 import re
 import stat
 import typing as typ
 
-from rust_cleanup import cargo_artefacts
 from rust_cleanup.bounded_reads import scan_entries
 from rust_cleanup.holding import is_holding
 
@@ -30,10 +24,7 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.bounded_reads import Entry
-    from rust_cleanup.read_notices import TargetNotices
 
-# Containers the earlier layout writes directly inside a profile.
-PROFILE_CONTAINERS = frozenset({".fingerprint", "deps", "incremental"})
 # The per-unit layout's container, and what one of its unit directories holds.
 UNIT_CONTAINER = "build"
 UNIT_ENTRIES = frozenset({"fingerprint", "out", "run"})
@@ -58,24 +49,24 @@ _CONTENTS = re.compile(
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
-class ProfileEvidence:
-    """What one profile position supplies to the fallback.
+class UnitShape:
+    """What a profile's ``build`` looks like by names and kinds.
 
     Attributes
     ----------
-    families : frozenset[str]
-        Artefact families validated by content.
+    units : tuple[pathlib.Path, ...]
+        Its unit directories, when everything in it is where Cargo puts it.
     unrecognized : bool
-        Whether a per-unit ``build`` holds an entry Cargo would not put there.
+        Whether it holds units and also an entry Cargo would not put there.
     """
 
-    families: frozenset[str] = frozenset()
+    units: tuple[Path, ...] = ()
     unrecognized: bool = False
 
 
 @dataclasses.dataclass(slots=True)
-class _Listing:
-    """Lists directories within a shared entry budget.
+class Listing:
+    """Lists directories within one entry budget, shared by all who hold it.
 
     Attributes
     ----------
@@ -98,6 +89,19 @@ class _Listing:
         OSError
             If the directory cannot be listed, or holds more than the budget
             allows, so part of it was never seen.
+
+        Examples
+        --------
+        >>> import tempfile
+        >>> from pathlib import Path
+        >>> root = tempfile.TemporaryDirectory()
+        >>> (Path(root.name) / "out").mkdir()
+        >>> listing = Listing(budget=3)
+        >>> [entry.name for entry in listing.entries(Path(root.name))]
+        ['out']
+        >>> listing.budget
+        2
+        >>> root.cleanup()
         """
         found = scan_entries(directory, limit=self.budget + 1)
         if len(found) > self.budget:
@@ -136,7 +140,7 @@ def _is_earlier_entry(directory: Path, entry: Entry) -> bool:
     return stat.S_ISREG((directory / entry.name).lstat().st_mode)
 
 
-def _units(build: Path, listing: _Listing) -> tuple[list[Path], bool]:
+def _units(build: Path, listing: Listing) -> tuple[list[Path], bool]:
     """Find the unit directories of a ``build``, and any entry out of place.
 
     A directory holding a ``<hash>`` directory is a package's, whatever it is
@@ -158,11 +162,11 @@ def _units(build: Path, listing: _Listing) -> tuple[list[Path], bool]:
     >>> root = tempfile.TemporaryDirectory()
     >>> build = Path(root.name)
     >>> (build / "demo" / "0123456789abcdef").mkdir(parents=True)
-    >>> units, stray = _units(build, _Listing(10))
+    >>> units, stray = _units(build, Listing(10))
     >>> [unit.name for unit in units], stray
     (['0123456789abcdef'], False)
     >>> (build / "notes.txt").touch()
-    >>> _units(build, _Listing(10))[1]
+    >>> _units(build, Listing(10))[1]
     True
     >>> root.cleanup()
     """
@@ -189,7 +193,7 @@ def _units(build: Path, listing: _Listing) -> tuple[list[Path], bool]:
     return units, stray
 
 
-def _is_unit_shaped(unit: Path, listing: _Listing) -> bool:
+def _is_unit_shaped(unit: Path, listing: Listing) -> bool:
     """Return whether a unit directory holds only Cargo's three directories.
 
     Returns
@@ -204,78 +208,16 @@ def _is_unit_shaped(unit: Path, listing: _Listing) -> bool:
     >>> root = tempfile.TemporaryDirectory()
     >>> unit = Path(root.name)
     >>> (unit / "out").mkdir()
-    >>> _is_unit_shaped(unit, _Listing(10))
+    >>> _is_unit_shaped(unit, Listing(10))
     True
     >>> (unit / "notes").mkdir()
-    >>> _is_unit_shaped(unit, _Listing(10))
+    >>> _is_unit_shaped(unit, Listing(10))
     False
     >>> root.cleanup()
     """
     return all(
         entry.is_dir and entry.name in UNIT_ENTRIES for entry in listing.entries(unit)
     )
-
-
-def _unit_families(unit: Path, listing: _Listing, notices: TargetNotices) -> set[str]:
-    """Return the families one unit's fingerprint and output validate.
-
-    Returns
-    -------
-    set[str]
-        The families found, possibly none.
-
-    Examples
-    --------
-    >>> from pathlib import Path
-    >>> from rust_cleanup.read_notices import DISCARD
-    >>> _unit_families(Path("/nonexistent"), _Listing(10), DISCARD)
-    set()
-    """
-    # The readers below list these in full, so the budget is drawn first.
-    for name in ("fingerprint", "out"):
-        with contextlib.suppress(FileNotFoundError):
-            listing.entries(unit / name)
-    found: set[str] = set()
-    if cargo_artefacts.holds_fingerprint_record(unit / "fingerprint", notices=notices):
-        found.add(cargo_artefacts.FAMILY_FINGERPRINT)
-    if cargo_artefacts.holds_rustc_output(unit / "out"):
-        found.add(cargo_artefacts.FAMILY_RUSTC_OUTPUT)
-    return found
-
-
-def _per_unit(
-    build: Path, listing: _Listing, notices: TargetNotices | None
-) -> ProfileEvidence:
-    """Judge a ``build`` directory as the per-unit layout's container.
-
-    Returns
-    -------
-    ProfileEvidence
-        Nothing when it holds no unit directory.
-
-    Examples
-    --------
-    >>> from pathlib import Path
-    >>> _per_unit(Path("/nonexistent/build"), _Listing(10), None).unrecognized
-    False
-    """
-    try:
-        is_directory = stat.S_ISDIR(build.lstat().st_mode)
-    except FileNotFoundError:
-        is_directory = False
-    if not is_directory:
-        return ProfileEvidence()
-    units, stray = _units(build, listing)
-    if not units:
-        return ProfileEvidence()
-    if stray or not all(_is_unit_shaped(unit, listing) for unit in units):
-        return ProfileEvidence(unrecognized=True)
-    if notices is None:
-        return ProfileEvidence()
-    found: set[str] = set()
-    for unit in units:
-        found |= _unit_families(unit, listing, notices)
-    return ProfileEvidence(frozenset(found))
 
 
 def judged_names(parts: tuple[str, ...], names: set[str]) -> set[str]:
@@ -306,14 +248,10 @@ def judged_names(parts: tuple[str, ...], names: set[str]) -> set[str]:
     return names
 
 
-def profile_evidence(
-    directory: Path,
-    names: set[str],
-    *,
-    budget: int,
-    notices: TargetNotices | None,
-) -> ProfileEvidence:
-    """Read what ``directory`` supplies if it is a profile of either layout.
+def profile_shape(directory: Path, names: set[str], listing: Listing) -> UnitShape:
+    """Judge a profile's ``build`` by names and kinds, reading no evidence file.
+
+    Recognizing a holding directory may still read that directory's marker.
 
     Parameters
     ----------
@@ -321,38 +259,35 @@ def profile_evidence(
         Directory in any position below a candidate.
     names : set[str]
         Names of its direct children.
-    budget : int
-        Entries that reading its per-unit ``build`` may list.
-    notices : TargetNotices | None
-        As for :func:`~rust_cleanup.cargo_artefacts.profile_families`, or
-        ``None`` to judge the shape only and read no evidence file.
+    listing : Listing
+        Lists directories, within the budget of the whole walk.
 
     Returns
     -------
-    ProfileEvidence
-        The validated families, and whether its per-unit ``build`` holds
-        something unrecognized.
+    UnitShape
+        Empty when there is no ``build`` or it holds no unit directory.
 
     Raises
     ------
     OSError
-        If a directory that could supply evidence cannot be listed, or the
-        budget runs out.
+        If a directory cannot be listed, or the budget runs out.
 
     Examples
     --------
     >>> from pathlib import Path
-    >>> debug = Path("/nonexistent/debug")
-    >>> profile_evidence(debug, set(), budget=1, notices=None).families
-    frozenset()
-    """  # ruff: ignore[extraneous-docstring-exception] - the reads raise it.
-    units = (
-        _per_unit(directory / UNIT_CONTAINER, _Listing(budget), notices)
-        if UNIT_CONTAINER in names
-        else ProfileEvidence()
-    )
-    if notices is None or PROFILE_CONTAINERS.isdisjoint(names):
-        return units
-    read = cargo_artefacts.profile_families(directory, notices=notices)
-    families = read | units.families
-    return dataclasses.replace(units, families=families)
+    >>> profile_shape(Path("/nonexistent/debug"), {"build"}, Listing(1)).units
+    ()
+    """  # ruff: ignore[extraneous-docstring-exception] - the listings raise it.
+    build = directory / UNIT_CONTAINER
+    if UNIT_CONTAINER not in names:
+        return UnitShape()
+    try:
+        is_directory = stat.S_ISDIR(build.lstat().st_mode)
+    except FileNotFoundError:
+        is_directory = False
+    units, stray = _units(build, listing) if is_directory else ([], False)
+    if not units:
+        return UnitShape()
+    if stray or not all(_is_unit_shaped(unit, listing) for unit in units):
+        return UnitShape(unrecognized=True)
+    return UnitShape(tuple(units))

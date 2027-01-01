@@ -43,8 +43,6 @@ OMIT_FALLBACK_UNREADABLE = "fallback-unreadable"
 OMIT_FALLBACK_FAMILIES = "fallback-insufficient-evidence"
 OMIT_FALLBACK_UNIT = "fallback-unrecognized-unit"
 
-# Every fallback token, so a caller can recognize one without importing each
-# constant.
 TOKENS = frozenset({
     OMIT_FALLBACK_CROSS_DEVICE,
     OMIT_FALLBACK_FAMILIES,
@@ -57,9 +55,8 @@ TOKENS = frozenset({
     OMIT_FALLBACK_UNREADABLE,
 })
 
-# Git's view of the candidate. ``IGNORED`` means the repository ignores the
-# candidate and no tracked file lies beneath it. ``OWNED`` means the candidate
-# itself is tracked or holds a tracked file.
+# Git's view of the candidate: ignored, with no tracked file beneath it; itself
+# tracked or holding a tracked file; or no answer.
 GIT_IGNORED = "ignored"
 GIT_OWNED = "owned"
 GIT_ABSENT = "absent"
@@ -74,11 +71,9 @@ class FallbackObservation:
     git : str
         One of :data:`GIT_IGNORED`, :data:`GIT_OWNED`, or :data:`GIT_ABSENT`.
     has_source_marker : bool
-        Whether a ``Cargo.toml`` or ``Cargo.lock`` lies anywhere beneath the
-        candidate.
+        Whether a ``Cargo.toml`` or ``Cargo.lock`` lies anywhere beneath it.
     has_repository : bool
-        Whether repository metadata (``.git``, ``.hg``, ``.svn``) lies beneath
-        the candidate.
+        Whether repository metadata, such as ``.git``, lies beneath it.
     has_symlink : bool
         Whether any symbolic link lies beneath the candidate.
     has_cross_device : bool
@@ -110,8 +105,7 @@ class FallbackObservation:
         Returns
         -------
         int
-            One unit per validated family, plus one for a matched provenance
-            record.
+            One per validated family, plus one for a matched record.
         """
         return len(self.families) + int(self.record_matched)
 
@@ -120,9 +114,7 @@ def veto_reason(observation: FallbackObservation) -> str | None:
     """Return the first tree-shape veto, or ``None``.
 
     The vetoes are checked in a fixed order, so a directory that fails several
-    records the same reason every run. Git ownership is checked before these,
-    because it is the broadest question: a candidate no repository ignores is
-    not a build directory at all.
+    records the same reason every run.
 
     Parameters
     ----------
@@ -154,6 +146,31 @@ def veto_reason(observation: FallbackObservation) -> str | None:
     return None
 
 
+def shape_reason(observation: FallbackObservation) -> str | None:
+    """Return why the tree's shape refuses the candidate, or ``None``.
+
+    An unrecognized per-unit ``build`` comes after every veto.
+
+    Parameters
+    ----------
+    observation : FallbackObservation
+        Facts one survey gathered.
+
+    Returns
+    -------
+    str | None
+        The veto or refusal token, or ``None`` when neither applies.
+
+    Examples
+    --------
+    >>> shape_reason(FallbackObservation("absent", unrecognized_unit=True))
+    'fallback-unrecognized-unit'
+    """
+    if (reason := veto_reason(observation)) is not None:
+        return reason
+    return OMIT_FALLBACK_UNIT if observation.unrecognized_unit else None
+
+
 def git_reason(observation: FallbackObservation) -> str | None:
     """Return why Git does not vouch for the candidate, or ``None``.
 
@@ -165,9 +182,8 @@ def git_reason(observation: FallbackObservation) -> str | None:
     Returns
     -------
     str | None
-        ``OMIT_FALLBACK_TRACKED`` for an ignored candidate holding a tracked
-        file, ``OMIT_FALLBACK_GIT`` for any other Git answer, otherwise
-        ``None``.
+        ``OMIT_FALLBACK_TRACKED`` for a tracked file, ``OMIT_FALLBACK_GIT`` for
+        any other answer but ignored, otherwise ``None``.
 
     Examples
     --------
@@ -248,17 +264,10 @@ def git_view(
 def decline(observation: FallbackObservation) -> str | None:
     """Return the fixed reason the fallback declines a candidate, or ``None``.
 
-    A candidate is accepted only when Git ignores it, no veto applies, and at
-    least :data:`rust_cleanup.cargo_artefacts.MINIMUM_FAMILIES` evidence units
-    agree.
-
-    The reported reason follows the most useful explanation rather than the
-    cheapest test. A structural veto describes the tree itself and is reported
-    first. The evidence count follows, because "not enough Cargo evidence" is
-    the direct successor of the base rule's ``unmarked-no-evidence`` and the
-    most actionable explanation for an ordinary lookalike. Git's answer is
-    reported last: for a directory outside any repository, losing to "no
-    evidence" costs an operator nothing, because both facts must be fixed.
+    The most useful explanation is reported, not the cheapest test. What the
+    tree's shape refuses comes first. The evidence count follows, as the
+    successor of the base rule's ``unmarked-no-evidence``. Git's answer is last:
+    outside any repository, both facts must be fixed anyway.
 
     Parameters
     ----------
@@ -268,8 +277,7 @@ def decline(observation: FallbackObservation) -> str | None:
     Returns
     -------
     str | None
-        ``None`` when the candidate is accepted as partially cleaned Cargo
-        output, otherwise the fixed token that declined it.
+        ``None`` when it is accepted, otherwise the token that declined it.
 
     Examples
     --------
@@ -283,11 +291,8 @@ def decline(observation: FallbackObservation) -> str | None:
     >>> decline(FallbackObservation("absent", has_symlink=True))
     'fallback-symlink'
     """
-    if (reason := veto_reason(observation)) is not None:
+    if (reason := shape_reason(observation)) is not None:
         return reason
-    # Not a veto on the tree's shape: it refuses only what the fallback admits.
-    if observation.unrecognized_unit:
-        return OMIT_FALLBACK_UNIT
     if observation.evidence_units < MINIMUM_FAMILIES:
         return OMIT_FALLBACK_FAMILIES
     return git_reason(observation)
@@ -330,15 +335,12 @@ class FallbackChecker(typ.Protocol):
         Returns
         -------
         str | None
-            ``None`` when the candidate is accepted as partially cleaned Cargo
-            output, otherwise the fixed token that declined it.
+            ``None`` when it is accepted, otherwise the token that declined it.
         """
 
 
 # What discovery and the re-check accept; after the protocol it names.
 if typ.TYPE_CHECKING:
-    import collections.abc as cabc
-
     type FallbackClassify = cabc.Callable[[Path, FallbackChecker | None], str | None]
 
 
@@ -372,13 +374,10 @@ def fallback_check(path: Path) -> str | None:
 def veto_token(path: Path) -> str | None:
     """Return the tree-shape veto for ``path``, ignoring the evidence count.
 
-    Reclamation re-applies discovery's rule immediately before deletion. The
-    base classifier checks only the direct children for source markers, so a
-    candidate that gained a cache marker and a *nested* manifest would be
-    accepted by the base rule alone. This walk applies the same recursive vetoes
-    the fallback uses, without the family minimum, so a nested checkout is
-    refused whichever route admitted the candidate, as is an unrecognized
-    per-unit ``build``.
+    Reclamation asks immediately before deletion. The base rule checks only the
+    direct children for source markers, so a candidate that gained a cache
+    marker and a *nested* manifest would pass it. This applies the fallback's
+    recursive vetoes too, and refuses an unrecognized per-unit ``build``.
 
     Parameters
     ----------
@@ -392,9 +391,10 @@ def veto_token(path: Path) -> str | None:
 
     Examples
     --------
-    >>> veto_token(Path("/nonexistent/candidate")) is None
-    True
+    >>> from pathlib import Path
+    >>> veto_token(Path("/nonexistent/candidate"))
+    'fallback-unreadable'
     """
     from rust_cleanup import fallback_survey  # deferred: keeps this module value-only.
 
-    return fallback_survey.structural_veto(path)
+    return shape_reason(fallback_survey.survey_shape(path))

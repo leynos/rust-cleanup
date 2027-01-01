@@ -40,6 +40,8 @@ if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
 
+    from rust_cleanup.fallback import FallbackObservation
+
 _EVIDENCE = DeclineReasonChecker(fallback=fallback_check)
 
 
@@ -324,20 +326,20 @@ def test_the_check_of_a_newly_marked_target_reads_no_record(
         return bounded_reads.Evidence(b"", refused=True)
 
     checked: list[Path] = []
-    structural_veto = fallback_survey.structural_veto
+    survey_shape = fallback_survey.survey_shape
 
-    def counted(path: Path) -> str | None:
+    def counted(path: Path) -> FallbackObservation:
         """Note the check before deletion, and make it.
 
         Returns
         -------
-        str | None
-            The veto it found.
+        FallbackObservation
+            What the shape shows.
         """
         checked.append(path)
-        return structural_veto(path)
+        return survey_shape(path)
 
-    monkeypatch.setattr(fallback_survey, "structural_veto", counted)
+    monkeypatch.setattr(fallback_survey, "survey_shape", counted)
 
     def active(_path: Path) -> float:
         """Mark the target once discovery is over, and report old activity.
