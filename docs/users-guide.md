@@ -1150,7 +1150,7 @@ repeated sweep token never reuses a file; a numeric suffix keeps each sweep's
 byte cap independent. Receipts never contain command lines, environment values,
 or exception text. Exported telemetry keeps path-free counters, including
 `protected_lease_held`, `protected_lease_unknown`, and
-`protected_path_replaced`.
+`protected_path_replaced`, and `protected_lease_custody_pending`.
 
 ### Deploy and rehearse
 
@@ -1323,15 +1323,61 @@ The managed launcher has its own reference:
 rust-cleanup-lease [OPTIONS] -- COMMAND [ARG ...]
 ```
 
-| Option            | Purpose                                                                                         |
-| ----------------- | ----------------------------------------------------------------------------------------------- |
-| `--help`, `-h`    | Display the installed launcher's help.                                                          |
-| `--no-wait`       | Refuse when the cleaner holds an exclusive lease instead of waiting.                            |
-| `--print-units`   | Print the resolved lease units and exit without running the command.                            |
-| `--refusal-fd FD` | Write one bounded `refusal=<class>` line to this writable descriptor when the launcher refuses. |
+| Option               | Purpose                                                                                         |
+| -------------------- | ----------------------------------------------------------------------------------------------- |
+| `--help`, `-h`       | Display the installed launcher's help.                                                          |
+| `--lease-handoff v1` | Require the trusted direct adapter custody protocol before writers start.                       |
+| `--no-wait`          | Refuse when the cleaner holds an exclusive lease instead of waiting.                            |
+| `--print-units`      | Print the resolved lease units and exit without running the command.                            |
+| `--refusal-fd FD`    | Write one bounded `refusal=<class>` line to this writable descriptor when the launcher refuses. |
 
 The launcher exits 0 for success, the workload's status when it ran, 2 for a
 refusal before the workload started, and the shell's 126 or 127 statuses for an
 executable that cannot be run or found. A workload status can be 2 as well, so
 use [`--refusal-fd`](#tell-a-refusal-from-the-workloads-status) when a wrapper
 must tell the two apart.
+
+## Trial supervised leases
+
+The experimental `rust-cleanup-lease --lease-handoff v1 -- ADAPTER ...`
+requires a directly invoked adapter and supervisor verified together against
+[the conditional agreement](adr-002-process-lifetime-build-tree-leases.md#addendum-2026-12-27-supervised-lease-custody).
+
+### Pre-fork refusal categories
+
+Before a custodian starts, a refusal reports a bounded category. Fix an
+`invalid-offer` by correcting the inherited lease descriptors. A
+`descriptor-collision` means a control or lock descriptor uses a reserved
+number; arrange non-colliding descriptors. For `descriptor-setup-failed`, check
+whether the adapter descriptor can be made inheritable. For `socketpair-failed`
+or `fork-failed`, inspect process and descriptor resource limits. The
+compatibility category `unavailable` covers older or otherwise unclassified
+startup failures. The message includes no paths or descriptor numbers. Use only
+in isolated tests with a verified pin, a known output tree and contained
+uncached work. Never pass this option to Cargo, a legacy adapter, a shell or a
+shared cache. The launcher cannot identify an incompatible executable.
+Unsupported nesting and unleased fallback are refused.
+
+Upgrade cleaners first so all participants respect pending links. Install the
+matching supervisor and adapter before enabling the option. To roll back, stop
+new launches, drain every writer and verify no pending links remain before
+restoring legacy cleaners. A crash can strand a `.pending` link. Keep cleanup
+blocked even if the kernel lock is released. Wait until an operator verifies
+all associated scopes and writers have ended. Remove only the reviewed pending
+link, never its lock. Legacy process-lifetime leases remain the default for
+participating processes.
+
+An unrecognized scope population record keeps custody and pending links in
+place until the original scope reports verified emptiness. The custodian
+attempts one `scope-unknown` diagnostic per wait. Diagnostic transport failure
+leaves custody intact. An `OSError` from a lifecycle diagnostic also cannot
+prevent removal of that invocation's fences after the original scope is
+verified empty. Scope uncertainty and persistence failures still preserve the
+remaining links for inspection.
+
+A `lease-custody-pending` protection reason means that persistent custody links
+prevent reclamation. It can describe an active custodian or a link left after
+custodian loss. Inspect the private lease registry for `.pending` links. Match
+each link's inode to its `.lock` entry. Verify that every writer has exited and
+that no custodian still owns that invocation before removing only the reviewed
+pending links. Never remove the lock files or registry marker.

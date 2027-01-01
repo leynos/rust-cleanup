@@ -38,6 +38,17 @@ _LOCK_TABLE_FIELDS = 6
 _READ_SIZES = (1 << 16, 3500, 3001, 2503)
 
 
+def is_link_fenced(status: os.stat_result) -> bool:
+    """Report whether a registry lock has a persistent custody fence.
+
+    Returns
+    -------
+    bool
+        Whether an extra hard link must prevent reclamation.
+    """
+    return status.st_nlink > 1
+
+
 def readable_registry(directory: Path) -> bool:
     """Report whether an existing registry can be inspected without writing.
 
@@ -116,9 +127,12 @@ def inspect_lock(lock: Path, identities: frozenset[str] | None) -> LeaseStatus:
     Returns
     -------
     LeaseStatus
-        ``BUSY`` for any shared or exclusive ``flock`` holder, ``ACQUIRED``
-        when the file is absent or unheld, and ``UNKNOWN`` when the entry is
-        unsafe or the lock table cannot be read.
+        A missing lock file yields ``ACQUIRED``. An unsafe entry or an
+        unreadable lock table yields ``UNKNOWN`` for an existing file.
+        With a valid file and readable table, an extra hard link yields
+        ``FENCED`` before checking holders. It takes precedence over
+        ``BUSY`` for a shared or exclusive holder and ``ACQUIRED`` for
+        an unheld file.
     """
     try:
         status = _checked_lock(lock)
@@ -126,6 +140,8 @@ def inspect_lock(lock: Path, identities: frozenset[str] | None) -> LeaseStatus:
         return LeaseStatus.ACQUIRED
     if status is None or identities is None:
         return LeaseStatus.UNKNOWN
+    if is_link_fenced(status):
+        return LeaseStatus.FENCED
     return (
         LeaseStatus.BUSY if str(status.st_ino) in identities else LeaseStatus.ACQUIRED
     )

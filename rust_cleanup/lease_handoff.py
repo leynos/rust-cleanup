@@ -11,6 +11,8 @@ descriptors are refused, and an unrepresentable number is ignored rather than
 aborting the launcher.
 """
 
+import contextlib
+import itertools
 import os
 import stat
 import typing as typ
@@ -32,23 +34,121 @@ _INHERITABLE = True
 _FIRST_LEASE_DESCRIPTOR = 3
 
 
-def inherited_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
-    """Make every lease descriptor inheritable and return its number.
+def prepare_strict_descriptors(leases: cabc.Sequence[Lease]) -> tuple[int, ...] | None:
+    """Withhold aliases, e.g. two leases for one inode offer one descriptor.
+
+    Parameters
+    ----------
+    leases : Sequence[Lease]
+        Acquired leases whose distinct file identities form the strict offer.
 
     Returns
     -------
     tuple[int, ...] | None
-        The descriptor numbers, or ``None`` when the hand-off failed.
+        Distinct descriptors, or no offer after attempting to restore the flags.
     """
+    seen: set[tuple[int, int]] = set()
+
+    def select_distinct(descriptor: int) -> bool:
+        """Select the first descriptor for each device and inode pair.
+
+        Returns
+        -------
+        bool
+            Whether this file identity has not appeared in the current batch.
+        """
+        info = os.fstat(descriptor)
+        identity = (info.st_dev, info.st_ino)
+        if identity in seen:
+            return False
+        seen.add(identity)
+        return True
+
+    # A repeated number must not be judged twice: the second look would turn
+    # off the right already selected for it. Distinct aliases of one file still
+    # go through identity deduplication.
+    numbers = dict.fromkeys(_descriptors_of(leases))
+    return _prepare_inheritance(numbers, select_distinct)
+
+
+def prepare_inherited_descriptors(
+    leases: cabc.Sequence[Lease],
+) -> tuple[int, ...] | None:
+    """Preserve aliases, e.g. both descriptors for a shared inode survive exec.
+
+    Parameters
+    ----------
+    leases : Sequence[Lease]
+        Acquired leases whose entire descriptor batch is inherited.
+
+    Returns
+    -------
+    tuple[int, ...] | None
+        All lease descriptors, or no offer after attempting to restore the flags.
+    """
+    return _prepare_inheritance(_descriptors_of(leases), _select_every_descriptor)
+
+
+inherited_descriptors = prepare_inherited_descriptors
+
+
+def _select_every_descriptor(_descriptor: int) -> bool:
+    """Select an alias unconditionally for legacy inheritance.
+
+    Returns
+    -------
+    bool
+        Always true, without querying file identity.
+    """
+    return True
+
+
+def _descriptors_of(leases: cabc.Sequence[Lease]) -> cabc.Iterator[int]:
+    """Flatten a batch in acquisition order, e.g. two leases on one give repeats.
+
+    Returns
+    -------
+    collections.abc.Iterator[int]
+        Every descriptor number each lease holds.
+    """
+    return itertools.chain.from_iterable(lease.descriptors for lease in leases)
+
+
+def _prepare_inheritance(
+    numbers: cabc.Iterable[int], select: cabc.Callable[[int], bool]
+) -> tuple[int, ...] | None:
+    """Apply selection within one flag transaction, rolling back a failed batch.
+
+    Returns
+    -------
+    tuple[int, ...] | None
+        Selected descriptors, or no offer after attempting to restore the flags.
+    """
+    original: dict[int, bool] = {}
     descriptors: list[int] = []
-    for lease in leases:
-        for descriptor in lease.descriptors:
-            try:
-                os.set_inheritable(descriptor, _INHERITABLE)
-            except OSError:
-                return None
-            descriptors.append(descriptor)
+    for descriptor in numbers:
+        try:
+            if descriptor not in original:
+                original[descriptor] = os.get_inheritable(descriptor)
+            inherited = select(descriptor)
+            os.set_inheritable(descriptor, inherited)
+            if inherited:
+                descriptors.append(descriptor)
+        except OSError:
+            _restore_inheritance(original)
+            return None
     return tuple(descriptors)
+
+
+def _restore_inheritance(original: cabc.Mapping[int, bool]) -> None:
+    """Attempt prior flags on every descriptor preparation inspected.
+
+    For example, a refused first restoration does not hide later attempts.
+    Kernel failures mean a restored flag cannot be guaranteed.
+    """
+    for descriptor, inheritable in original.items():
+        with contextlib.suppress(OSError):
+            os.set_inheritable(descriptor, inheritable)
 
 
 def inherit_descriptors(descriptors: cabc.Iterable[int]) -> bool:

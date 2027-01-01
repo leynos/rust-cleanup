@@ -41,16 +41,16 @@ of an option.
   `cargo_wrapper.py`, `cargo_supervision.py`, `cargo_config.py`,
   `cargo_overrides.py`, `cargo_command.py`, `cargo_workspace.py`,
   `cargo_paths.py`, `cargo_dirs.py`, `lease_policy.py`, `lease_marker.py`,
-  `lease_registry.py`, `lease_inspection.py`, `lease_handle.py`,
-  `lease_sidecar.py`, `private_directory.py`, and `lease_launcher.py` implement
-  process-lifetime build-tree leases and the `rust-cleanup-lease` command;
-  `lease_refusal.py` gives that command its bounded refusal marker for callers
-  that wrap it, `lease_workload.py` execs the wrapped workload, and
-  `lease_streams.py` owns its standard streams; `lease_arguments.py` parses the
-  command line. When the caller asks to run past a refusal, `lease_unleased.py`
-  starts the workload, with `lease_lock_targets.py`, `lease_unleased_locks.py`
-  and `lease_journal.py` naming the trees, holding their locks and recording
-  the run.
+  `lease_registry.py`, `lease_batch.py`, `lease_inspection.py`,
+  `lease_handle.py`, `lease_sidecar.py`, `private_directory.py`, and
+  `lease_launcher.py` implement process-lifetime build-tree leases and the
+  `rust-cleanup-lease` command; `lease_refusal.py` gives that command its
+  bounded refusal marker for callers that wrap it, `lease_workload.py` execs
+  the wrapped workload, and `lease_streams.py` owns its standard streams;
+  `lease_arguments.py` parses the command line. When the caller asks to run
+  past a refusal, `lease_unleased.py` starts the workload, with
+  `lease_lock_targets.py`, `lease_unleased_locks.py` and `lease_journal.py`
+  naming the trees, holding their locks and recording the run.
 - `artefact_contracts.py` and `artefact_vocabulary.py` define the records and
   fixed tokens of the unimplemented combined cleanup. The command uses only
   `TargetInventory`, for a target's activity, with the reason why it lists no
@@ -97,3 +97,13 @@ names; see
 
 Import provenance and validation conventions are recorded in the
 [Developers' guide](developers-guide.md#source-import).
+
+The supervised lease path uses `lease_custody.py` for process supervision,
+`custody_protocol.py` for offer translation, `custody_policy.py` for pure
+compatibility decisions, `custody_arm.py` for arm packet receipt and descriptor
+ownership, `custody_scope.py` for cgroup validation and `custody_fences.py` for
+durable registry interlocks. Kernel operations are provided by
+`custody_environment.py`. `custody_process.py` groups injectable fork, session,
+descriptor-discovery and report operations, while `custody_diagnostics.py`
+records bounded diagnostic categories. `lease_preflight.py` decides whether a
+launch can proceed before refusal markers are written.

@@ -452,3 +452,41 @@ commands that compile nothing now starts with no lease there, when no option,
 variable or configuration names a directory. The set is closed rather than
 inferred: `install` builds in a temporary directory, and an unknown subcommand
 may build.
+
+## Addendum: 2026-12-27 (supervised lease custody)
+
+[Buildlimits RFC 0004](https://github.com/leynos/buildlimits/issues/138) and
+[rust-cleanup issue 70](https://github.com/leynos/rust-cleanup/issues/70)
+define a single-use handoff for a directly invoked, trusted adapter. The
+maintainer jointly ratified the two participants subject to review and
+integration checks on the final pinned revisions. The default launcher protocol
+stays intact.
+
+Only contained, uncached writers qualify. The operator must verify the
+executable and pin both participants. The launcher cannot verify the adapter.
+There is no custody guarantee for detached writers. Custodian death can release
+the kernel lock while a writer survives. In that case the persistent link
+blocks upgraded cleaners only. This is a deletion interlock, not a guarantee
+that the kernel lock survives every writer.
+
+Root and exact-path acquisition can yield several descriptors for one lock.
+Strict offers select one per device and inode before applying the offer bound.
+Aliases stay owned until exec or rollback and cannot enter the workload. Before
+reporting refusal, check marker identity against both protocols' listed
+descriptors, including the control endpoint.
+
+The producer forks before replacing itself. The child retains shared locks
+while the adapter queues. A trusted supervisor places the blocked writer in a
+fresh, contained scope and sends one read-only control-group events handle with
+an `arm` packet. The custodian verifies the populated scope, creates a unique
+hard link to each registry lock, checks inode identity and synchronizes the
+directory before replying `armed`. Only this reply permits execution. A refusal
+or disconnect before arm cannot release a writer.
+
+The custodian removes its own links only on observed emptiness or kernel
+removal of the original group. An unreadable group, failed acknowledgement or
+dead custodian can leave pending links behind. The cleaner checks link counts
+after obtaining exclusive locks, so the fence survives process loss. This
+assumes a trusted supervisor, a private persistent registry supporting hard
+links, no migration or late entrants and no detached writers. The protocol
+conveys neither arbitrary paths nor permission to reclaim by age.

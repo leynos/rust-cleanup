@@ -1,24 +1,15 @@
-"""Owner-controlled lease registry backing process-lifetime build leases.
+"""Owner-controlled registry for process-lifetime build leases.
 
-The registry is a private directory of persistent lock files, one per managed
-reclamation unit, keyed by a digest of the unit's canonical path. It lives
-under the per-user state directory, outside the trees the cleaner deletes.
-Lock files are opened without following links, checked for regular-file kind
-and ownership, and locked with the kernel's ``flock`` primitive. A lock is
-released when the last descriptor referring to its open file description is
-closed, which is what ties protection to process lifetime rather than to a
-timestamp, a PID, or a heartbeat.
+The private per-user registry lives outside reclaimed trees. Persistent lock
+files are keyed by canonical unit-path digests, opened without following links,
+and checked for regular-file kind and ownership before ``flock``. Protection
+lasts until the last descriptor for the open file description closes.
 
-A file is created once and never truncated, unlinked, or rotated while clients
-may use it. A ``.unit`` sidecar records the canonical path the digest stands
-for, so an operator can resolve an identifier without recomputing hashes. A
-versioned marker file makes an incompatible registry visible: participants
-that do not share the same marker content must not operate together.
-
-Shared leases are held by managed builds; the cleaner takes the matching
-exclusive lease without waiting. ``flock`` reports an incompatible holder as
-``EWOULDBLOCK``, and any unsupported or unreadable capability is reported as
-unknown rather than as free, so the cleaner preserves the tree.
+Clients never truncate, rotate or unlink locks. Advisory ``.unit`` sidecars map
+digests to paths. A versioned marker prevents incompatible clients cooperating.
+Builds hold shared leases; cleanup attempts exclusive acquisition without
+waiting. Conflicting holders and durable custody links preserve the tree.
+Unreadable or unsupported capabilities remain unknown rather than free.
 """
 
 import contextlib
@@ -33,6 +24,7 @@ from rust_cleanup.lease_handle import Lease
 from rust_cleanup.lease_identity import canonical_path, reclaim_unit
 from rust_cleanup.lease_inspection import (
     inspect_lock,
+    is_link_fenced,
     lock_table_identities,
     readable_registry,
 )
@@ -68,15 +60,20 @@ __all__ = [
 ]
 
 
-def default_registry_path() -> Path:
+def default_registry_path(environment: cabc.Mapping[str, str] | None = None) -> Path:
     """Return the registry location beside the persisted cleanup state.
+
+    Parameters
+    ----------
+    environment : Mapping[str, str] or None, default=None
+        Where to resolve it from; ``None`` reads the process environment.
 
     Returns
     -------
     pathlib.Path
         A per-user directory outside the default scan roots.
     """
-    return default_state_path().parent / REGISTRY_DIR_NAME
+    return default_state_path(environment).parent / REGISTRY_DIR_NAME
 
 
 class LeaseRegistry:
@@ -132,9 +129,10 @@ class LeaseRegistry:
         Returns
         -------
         LeaseStatus
-            ``ACQUIRED`` when no holder exists, ``BUSY`` when any shared or
-            exclusive holder holds the unit, and ``UNKNOWN`` when the question
-            cannot be answered without writing.
+            Missing registry or lock: ``ACQUIRED``. Unsafe or unreadable
+            evidence, including the lock table: ``UNKNOWN``. Otherwise an
+            extra hard link yields ``FENCED`` before either ``BUSY`` for a
+            shared or exclusive holder or ``ACQUIRED`` for an unheld lock.
         """
         located = self._locate(path)
         if located is None:
@@ -173,8 +171,7 @@ class LeaseRegistry:
     def _lock_table(self) -> frozenset[str] | None:
         """Return the lock-table snapshot for this planning pass.
 
-        Repeated lookups within the same second reuse one read, so a pass
-        over many candidates parses the table once rather than per candidate.
+        One read serves a second of a pass, not one read per candidate.
 
         Returns
         -------
@@ -194,6 +191,9 @@ class LeaseRegistry:
     def try_exclusive(self, path: Path) -> tuple[LeaseStatus, Lease | None]:
         """Take the exclusive lease for ``path`` without waiting.
 
+        May first create the registry and a synced unit sidecar. Publication
+        failures reach the injected ``on_unpublished`` callback.
+
         Parameters
         ----------
         path : pathlib.Path
@@ -211,14 +211,17 @@ class LeaseRegistry:
     ) -> tuple[LeaseStatus, Lease | None]:
         """Take the shared lease for ``path``.
 
+        Registry creation and synced sidecar publication can precede locking.
+        Publication failures reach ``on_unpublished``. Only exclusive cleanup
+        checks persistent fences and reports FENCED.
+
         Parameters
         ----------
         path : pathlib.Path
             Build directory whose managed unit is leased.
         wait : bool, default=True
-            Whether to block until an exclusive holder releases the unit. A
-            managed build waits before touching its tree; a non-blocking
-            caller treats a busy unit as a refusal to start.
+            Wait for an exclusive holder to release the unit, or refuse to
+            start if it is busy.
 
         Returns
         -------
@@ -243,9 +246,8 @@ class LeaseRegistry:
         unit, candidate, registry = located
         if operation == fcntl.LOCK_EX and _inside(registry, candidate):
             # Deleting this candidate would remove the registry, letting a new
-            # inode replace the lock while this descriptor is still held. Only
-            # an exclusive (deletion) acquisition refuses for this reason; a
-            # build legitimately leases ancestors such as the filesystem root.
+            # inode replace the lock while this descriptor is held. Only deletion
+            # refuses for this; a build may lease ancestors such as the root.
             return LeaseStatus.UNKNOWN, None
         targets = (
             (unit,)
@@ -287,12 +289,14 @@ class LeaseRegistry:
             The status and the held descriptors.
         """
         descriptors: list[int] = []
-        for target in targets:
-            descriptor = self._open_lock(target, directory_fd)
-            if descriptor is None:
-                _close_all(descriptors)
-                return LeaseStatus.UNKNOWN, []
-            try:
+        try:
+            for target in targets:
+                descriptor = self._open_lock(target, directory_fd)
+                if descriptor is None:
+                    _close_all(descriptors)
+                    return LeaseStatus.UNKNOWN, []
+                # Held before it is locked, so that any failure releases it.
+                descriptors.append(descriptor)
                 publish_unit(
                     self.directory,
                     target,
@@ -300,15 +304,16 @@ class LeaseRegistry:
                     on_failure=self._on_unpublished,
                 )
                 status = _flock(descriptor, operation, wait=wait)
-            except BaseException:
-                os.close(descriptor)
-                _close_all(descriptors)
-                raise
-            if status is not LeaseStatus.ACQUIRED:
-                os.close(descriptor)
-                _close_all(descriptors)
-                return status, []
-            descriptors.append(descriptor)
+                # Check after locking so a concurrent custodian cannot arm
+                # between the link count sample and exclusive acquisition.
+                if operation == fcntl.LOCK_EX and is_link_fenced(os.fstat(descriptor)):
+                    status = LeaseStatus.FENCED
+                if status is not LeaseStatus.ACQUIRED:
+                    _close_all(descriptors)
+                    return status, []
+        except BaseException:
+            _close_all(descriptors)
+            raise
         return LeaseStatus.ACQUIRED, descriptors
 
     def _locate(self, path: Path) -> tuple[Path, Path, Path] | None:
@@ -331,10 +336,9 @@ class LeaseRegistry:
     def _prepare_registry(self) -> int | None:
         """Create, tighten, and open the private registry.
 
-        The command path may create the directory and marker; the planning
-        query never calls this method. Every entry that follows is created
-        relative to the returned descriptor, so a pathname swap cannot move
-        the registry between validation and use.
+        May create the directory and marker; planning never calls this. Later
+        entries are made relative to the returned descriptor, so a pathname swap
+        cannot move the registry between validation and use.
 
         Returns
         -------

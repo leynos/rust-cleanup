@@ -53,6 +53,7 @@ _LOGGER_NAME = "rust_cleanup"
 pytest_plugins = [
     "cli_support",
     "cmd_mox.pytest_plugin",
+    "custody_support",
     "isolation_support",
     "metrics_support",
     "hypothesis_support",

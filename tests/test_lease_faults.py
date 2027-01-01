@@ -13,8 +13,10 @@ import typing as typ
 from pathlib import Path
 
 import pytest
+from cargo_resolution_support import make_workspace
 from fault_support import refuse_set_inheritable
 from lease_support import make_unit
+from test_lease_workflow_support import launcher_environment
 
 from rust_cleanup import lease_registry
 from rust_cleanup.errors import CleanupError
@@ -246,33 +248,31 @@ def test_a_non_waiting_interrupt_is_busy(
 
 
 def test_a_lease_descriptor_that_cannot_be_inherited_is_refused(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """A workload is not started when its lease cannot be handed over."""
-    from rust_cleanup.lease_launcher import EXIT_REFUSED, _Execution, _run
-    from rust_cleanup.lease_refusal import RefusalChannel
+    from rust_cleanup.lease_launcher import EXIT_REFUSED, main
 
     registry = _registry(tmp_path)
-    unit = make_unit(tmp_path)
-    status, lease = registry.acquire_shared(unit)
-    assert status is LeaseStatus.ACQUIRED, "the first acquisition was not shared"
-    assert lease is not None, "an acquired lease returned no holder"
-    execution = _Execution(
-        command=("true",),
-        units=(unit,),
-        cwd=tmp_path,
-        environment={},
-        registry=None,
-        channel=RefusalChannel(),
-    )
-
+    workspace = make_workspace(tmp_path / "workspace")
+    monkeypatch.chdir(workspace)
+    unit = workspace / "target"
+    environment = launcher_environment(tmp_path, workspace)
     monkeypatch.setattr(os, "set_inheritable", refuse_set_inheritable)
 
-    try:
-        status = _run(execution, [lease], registry.directory)
-        assert status == EXIT_REFUSED, "a failed descriptor hand-off was not refused"
-    finally:
-        lease.release()
+    status = main(
+        ["--", "cargo", "build"],
+        lease_registry=registry,
+        environment=environment,
+    )
+    assert status == EXIT_REFUSED, "a failed descriptor hand-off was not refused"
+    assert "cannot pass the build-tree lease" in capsys.readouterr().err, (
+        "the public launcher must reach descriptor preparation"
+    )
+    exclusive_status, exclusive = registry.try_exclusive(unit)
+    assert exclusive_status is LeaseStatus.ACQUIRED, "refusal releases its lease"
+    assert exclusive is not None, "the released tree is available to the cleaner"
+    exclusive.release()
 
 
 def test_a_later_acquisition_failure_releases_earlier_leases(
@@ -281,7 +281,7 @@ def test_a_later_acquisition_failure_releases_earlier_leases(
     """A partial acquisition is unwound before the exception escapes."""
     from lease_support import GrantedLease
 
-    from rust_cleanup.lease_launcher import _acquire_all
+    from rust_cleanup.lease_batch import acquire_all
 
     class TrackedLease(GrantedLease):
         """A lease that records its release."""
@@ -324,6 +324,46 @@ def test_a_later_acquisition_failure_releases_earlier_leases(
     units = (tmp_path / "a", tmp_path / "b")
 
     with pytest.raises(KeyboardInterrupt):
-        _acquire_all(registry, units, wait=True)
+        acquire_all(registry, units, wait=True)
 
     assert first.released, "the first lease survived a later failure"
+
+
+def test_an_interrupted_second_lock_releases_the_first(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A lock taken for one target is released when opening the next raises."""
+    unit = make_unit(tmp_path)
+    nested = unit / "debug"
+    nested.mkdir(exist_ok=True)
+    registry = _registry(tmp_path)
+    real_open = LeaseRegistry._open_lock
+    opened: list[int | None] = []
+
+    def open_once(target: Path, directory_fd: int) -> int | None:
+        """Open the first lock, then raise as an interrupt would.
+
+        Returns
+        -------
+        int | None
+            The first target's descriptor.
+
+        Raises
+        ------
+        KeyboardInterrupt
+            On the second call.
+        """
+        if opened:
+            raise KeyboardInterrupt
+        opened.append(real_open(target, directory_fd))
+        return opened[0]
+
+    monkeypatch.setattr(LeaseRegistry, "_open_lock", staticmethod(open_once))
+    with pytest.raises(KeyboardInterrupt):
+        registry.acquire_shared(nested)
+    monkeypatch.undo()
+
+    status, exclusive = registry.try_exclusive(unit)
+    assert status is LeaseStatus.ACQUIRED, "the first target's lock survived"
+    assert exclusive is not None, "the released tree is available to the cleaner"
+    exclusive.release()
