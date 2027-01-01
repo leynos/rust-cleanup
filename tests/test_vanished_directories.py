@@ -15,7 +15,7 @@ import pytest
 from rust_cleanup import cli, holding
 from rust_cleanup.discovery import scan_target_dirs
 from rust_cleanup.sweep_discovery import scan_roots
-from tests.conftest import make_target, recorded_lines
+from tests.conftest import InactiveBuilds, make_target, recorded_lines
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
@@ -351,7 +351,11 @@ def test_a_sweep_deletes_past_a_vanished_directory_but_not_an_unreadable_one(
 
         monkeypatch.setattr(os, "scandir", denying)
 
-    status = cli.main(["--verbose", str(root)], usage_getter=lambda _: 50.0)
+    status = cli.main(
+        ["--verbose", str(root)],
+        usage_getter=lambda _: 50.0,
+        active_build_detector=InactiveBuilds(),
+    )
 
     captured = capsys.readouterr()
     finish = next(
