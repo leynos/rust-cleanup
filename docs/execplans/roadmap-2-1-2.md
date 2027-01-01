@@ -507,9 +507,9 @@ Proposed, for approval.
 - (2027-01-01) The desk accepted 572 production, 753 test, 68 documentation and
   14 configuration lines and 32 files on 1 January 2027, before this round, and
   allowed the round's tests and documentation beyond that. It also asked for
-  two duplication exceptions that matched nothing to go. Final totals, counted
-  at commit `2864e332` against main `45644c5e` without the ExecPlans: 576
-  production, 1,025 test, 72 documentation and 8 configuration lines, and 34
+  two duplication exceptions that matched nothing to go. Totals counted at
+  commit `4027325a` against main `45644c5e` without the ExecPlans: 578
+  production, 1,089 test, 76 documentation and 8 configuration lines, and 34
   files. The production lines above the grant are docstrings. Date/Author:
   desk; recorded by the implementer.
 
