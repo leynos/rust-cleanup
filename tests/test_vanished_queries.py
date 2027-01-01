@@ -157,7 +157,7 @@ def test_a_file_lost_before_its_profile_check_is_not_a_vanished_directory(
 
     assert not lost.exists(), "the file must have gone during the scan"
     assert (scan.complete, scan.vanished) == (True, 0), "no directory was lost"
-    assert scan.targets == (), "a lost file is never grounds to accept"
+    assert not scan.targets, "a lost file is never grounds to accept"
     assert [omission.reason for omission in scan.omissions] == ["lookalike"], (
         "the candidate must be judged as usual"
     )
