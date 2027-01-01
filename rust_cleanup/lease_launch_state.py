@@ -14,13 +14,13 @@ from rust_cleanup import (
 )
 from rust_cleanup.custody_policy import OfferKind
 from rust_cleanup.custody_process import PROCESS
+from rust_cleanup.lease_registry import LeaseRegistry, default_registry_path
 
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
 
     from rust_cleanup.custody_diagnostics import CustodyCategory
     from rust_cleanup.lease_refusal import RefusalChannel
-    from rust_cleanup.lease_registry import LeaseRegistry
 
 type CustodianStarter = cabc.Callable[
     [OfferKind, Path, tuple[int, ...]], lease_custody.CustodianStart
@@ -62,3 +62,23 @@ class Execution:
     wait: bool = True
     unleased_journal: Path | None = None
     now: cabc.Callable[[], dt.datetime] = _utc_now
+
+    def lease_registry(self) -> LeaseRegistry:
+        """Return the injected registry, else the supplied environment's own.
+
+        Every path that locks asks here, so that it agrees with the workload,
+        and with any cleaner the workload starts, about where the locks are.
+
+        Returns
+        -------
+        LeaseRegistry
+            The registry to lock in.
+
+        Raises
+        ------
+        CleanupError
+            If no injected registry exists and no home can be found.
+        """  # ruff: ignore[extraneous-docstring-exception] - raised by the XDG lookup.
+        if self.registry is not None:
+            return self.registry
+        return LeaseRegistry(default_registry_path(self.environment))

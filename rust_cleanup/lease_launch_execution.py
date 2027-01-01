@@ -22,7 +22,6 @@ from rust_cleanup.lease_refusal import (
     names_a_lease,
     report_lease_collision,
 )
-from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.lease_revalidation import environment_changed
 from rust_cleanup.lease_workload import start_workload
 from rust_cleanup.reclaim import LeaseStatus
@@ -86,7 +85,7 @@ def _execute(execution: Execution) -> int:
     int
         A refusal or start-failure status. A started workload does not return.
     """
-    registry = execution.registry or LeaseRegistry()
+    registry = execution.lease_registry()
     marker = execution.channel.descriptor
     acquisition = lease_batch.acquire_all(
         registry,

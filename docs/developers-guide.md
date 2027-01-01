@@ -1235,7 +1235,9 @@ Failed cleanup leaves its remaining pending links visible to the cleaner's
 `lease_preflight.inspect_preflight` returns a read-only refusal decision.
 `lease_launcher.main` owns marker reporting. Embedded callers and tests can
 pass an explicit environment and `LaunchDependencies` through the
-`dependencies` parameter. This composes independent custody supervision and
+`dependencies` parameter. The default lease registry is placed by that same
+environment, and an injected registry outranks it; every path that locks asks
+`Execution.lease_registry`. This composes independent custody supervision and
 workload execution callbacks. Both strict and legacy modes use that workload.
 The launcher records the classified `OfferKind` in its execution record and
 binds the process into its starter. The starter consumes that kind, the

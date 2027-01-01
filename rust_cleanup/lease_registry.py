@@ -60,15 +60,20 @@ __all__ = [
 ]
 
 
-def default_registry_path() -> Path:
+def default_registry_path(environment: cabc.Mapping[str, str] | None = None) -> Path:
     """Return the registry location beside the persisted cleanup state.
+
+    Parameters
+    ----------
+    environment : Mapping[str, str] or None, default=None
+        Where to resolve it from; ``None`` reads the process environment.
 
     Returns
     -------
     pathlib.Path
         A per-user directory outside the default scan roots.
     """
-    return default_state_path().parent / REGISTRY_DIR_NAME
+    return default_state_path(environment).parent / REGISTRY_DIR_NAME
 
 
 class LeaseRegistry:
@@ -166,8 +171,7 @@ class LeaseRegistry:
     def _lock_table(self) -> frozenset[str] | None:
         """Return the lock-table snapshot for this planning pass.
 
-        Repeated lookups within the same second reuse one read, so a pass
-        over many candidates parses the table once rather than per candidate.
+        One read serves a second of a pass, not one read per candidate.
 
         Returns
         -------
@@ -187,9 +191,8 @@ class LeaseRegistry:
     def try_exclusive(self, path: Path) -> tuple[LeaseStatus, Lease | None]:
         """Take the exclusive lease for ``path`` without waiting.
 
-        Acquisition may create the registry and publish a synced unit sidecar
-        before locking. Publication failures are reported through the injected
-        ``on_unpublished`` callback.
+        May first create the registry and a synced unit sidecar. Publication
+        failures reach the injected ``on_unpublished`` callback.
 
         Parameters
         ----------
@@ -243,9 +246,8 @@ class LeaseRegistry:
         unit, candidate, registry = located
         if operation == fcntl.LOCK_EX and _inside(registry, candidate):
             # Deleting this candidate would remove the registry, letting a new
-            # inode replace the lock while this descriptor is still held. Only
-            # an exclusive (deletion) acquisition refuses for this reason; a
-            # build legitimately leases ancestors such as the filesystem root.
+            # inode replace the lock while this descriptor is held. Only deletion
+            # refuses for this; a build may lease ancestors such as the root.
             return LeaseStatus.UNKNOWN, None
         targets = (
             (unit,)
@@ -334,10 +336,9 @@ class LeaseRegistry:
     def _prepare_registry(self) -> int | None:
         """Create, tighten, and open the private registry.
 
-        The command path may create the directory and marker; the planning
-        query never calls this method. Every entry that follows is created
-        relative to the returned descriptor, so a pathname swap cannot move
-        the registry between validation and use.
+        May create the directory and marker; planning never calls this. Later
+        entries are made relative to the returned descriptor, so a pathname swap
+        cannot move the registry between validation and use.
 
         Returns
         -------

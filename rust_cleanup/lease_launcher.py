@@ -89,7 +89,8 @@ def main(
         Registry to acquire from. ``None`` selects the default user registry.
     environment : collections.abc.Mapping[str, str] | None, default=None
         Inherited environment to classify and pass on. ``None`` reads
-        :data:`os.environ`.
+        :data:`os.environ`. Its ``XDG_STATE_HOME`` and ``HOME`` also place the
+        default registry.
     dependencies : LaunchDependencies | None, default=None
         Custody process and workload effects. ``None`` selects the real ones.
 

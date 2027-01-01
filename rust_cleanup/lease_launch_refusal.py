@@ -16,7 +16,6 @@ from rust_cleanup.lease_refusal import (
     RefusalChannel,
     RefusalClass,
 )
-from rust_cleanup.lease_registry import LeaseRegistry
 from rust_cleanup.lease_unleased import UnleasedStart, start_unleased
 from rust_cleanup.reclaim import LeaseStatus
 
@@ -54,7 +53,7 @@ def _refuse(
         # Typed so that static analysis can follow the call to the channel.
         channel: RefusalChannel = execution.channel
         return channel.report(refusal, message, EXIT_REFUSED)
-    registry = execution.registry or LeaseRegistry()
+    registry = execution.lease_registry()
     start = UnleasedStart(
         journal,
         Workload(execution.command, execution.environment, execution.cwd),
