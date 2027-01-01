@@ -986,7 +986,9 @@ ignores it. Report a traversal or inspection `OSError` through
 `scan_errors.ScanErrors.record`, which decides between the two; do not catch
 `FileNotFoundError` and ignore it. A helper that inspects below the root takes
 that recorder, or lets the `OSError` propagate, so the class is not lost.
-`causes` holds one class per failure.
+`causes` holds one class per failure. One limit is not covered: `os.walk` reads
+an entry whose kind cannot be asked as a file, and where the filesystem
+supplies the type, only links can meet this.
 
 Keep that distinction when adding discovery code:
 
