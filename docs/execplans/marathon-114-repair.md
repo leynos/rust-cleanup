@@ -356,3 +356,12 @@ flags after each preparation, and failed against a planted fault that only the
 first call showed. The rejected-right close test now covers a failed first
 close as well as a failed second one. The eight ordered gates run on the final
 head, and their results are reported with the pull request.
+
+## Revision 6: qualify the combined runtime
+
+Main gained #163 after the Revision 5 run, so the merged runtime was not the
+qualified one. The branch was rebased onto `1100c337` with unchanged patches,
+and the two checkout and two installed cases passed again from source
+`08d14da9` (runtime tree `d95dc2cf`, wheel SHA256 `3a7fb347`…). The
+[repaired receipt](../design/repaired-producer-custody-2026-12-28.md) has the
+full values. Only documentation follows that source commit.

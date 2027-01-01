@@ -101,5 +101,29 @@ made `uv` write a shell wrapper, which the harness does not accept. The clones
 were moved to a shorter path and the check was left as it was. Native Cargo,
 wider mixed versions, shared cache and detached writers remain unqualified.
 
+## Repeat on the combined runtime, 1 January 2027
+
+The four cases were repeated because the main branch gained the vanished
+directory repair (#163) after the run above, so the merged runtime was no
+longer the qualified one. All four passed.
+
+- Source: `08d14da9b7ed8756521f455fd40c4502fbd681d6`, this branch rebased onto
+  main at `1100c337`. The source of the run above is `a6eba0e0` after that
+  rebase, with an unchanged patch.
+- Runtime tree: `d95dc2cf91f2d518d5c22d301c7b2747f44fdba4`.
+- Wheel SHA256:
+  `3a7fb34762d81deca3bc1ecfa3b0dfc09473a9bebc9562231c3ead5f82505fbc`.
+- Consumer, paired witness, interpreters and kernel: as above.
+
+Only the source pin and the evidence directory changed in the helpers and
+driver. Wrong-source and wrong-wheel controls each refused before any worker
+started. The 14 checkout observations passed the separate validator, with scope
+inodes `23:981628` for normal completion and `23:981789` for loss of both
+owners. The installed cases made the same decisions as above, with 16 pending
+links each. All four case trees were removed and each lane's six transient
+units were absent. The wheel stage is retained. Raw log SHA256: checkout
+`5bbb32b4e0ad26d4bb34031da76e0ab5d1f70d004301d09e52cca54fd5ad323a`, installed
+`bada7c8320b571866f48b49ca3f49a5a82a7f85a95e289ae005e2caf3f59dbed`.
+
 [adapter]:
   https://github.com/leynos/rust-cleanup/pull/125#issuecomment-8156010730
