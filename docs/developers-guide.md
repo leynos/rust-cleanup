@@ -1113,12 +1113,13 @@ contributes to neither count. Send those same counts through `discovery` and
 `CleanupOutcome` even after a failed scan. Avoid inferring completed walks from
 selection totals or scanning again.
 
-Run `.venv/bin/pytest tests/test_root_coverage.py` after `make build`. The
-development group includes pytest-bdd so the feature scenarios exercise the
-real CLI with an isolated home. Its step decorators evaluate annotations at
-runtime, so Ruff treats them accordingly. Vulture recognizes only the fully
-qualified step decorators as runtime entry points to avoid masking unrelated
-functions such as Hypothesis properties using `@given`.
+Run
+`.venv/bin/pytest tests/test_root_coverage.py tests/test_vanished_scenarios.py`
+after `make build`. The development group includes pytest-bdd so the feature
+scenarios exercise the real CLI with an isolated home. Its step decorators
+evaluate annotations at runtime, so Ruff treats them accordingly. Vulture
+recognizes only the fully qualified step decorators as runtime entry points to
+avoid masking unrelated functions such as Hypothesis properties using `@given`.
 
 ### Freeze selected root names
 
