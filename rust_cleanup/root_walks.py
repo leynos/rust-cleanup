@@ -81,7 +81,7 @@ def root_fault(root: Path) -> RootFault | None:
     seen = {own, *above}
     if RootFault.UNINSPECTABLE in seen:
         return RootFault.UNINSPECTABLE
-    if RootFault.MISSING in seen or not stat.S_ISDIR(own):
+    if RootFault.MISSING in seen or isinstance(own, RootFault) or not stat.S_ISDIR(own):
         return RootFault.MISSING
     return None
 
