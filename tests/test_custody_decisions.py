@@ -13,6 +13,7 @@ from unittest import mock
 
 import pytest
 from removal_support import leftover_request, make_target, stop_after_two_moves
+from test_lease_workflow_support import BARRIER_TIMEOUT
 
 from rust_cleanup.custody_policy import OfferKind
 from rust_cleanup.custody_process import CustodyProcess
@@ -101,7 +102,7 @@ def test_real_socket_cannot_replace_stdin(tmp_path: Path) -> None:
     )
     child.start()
     try:
-        child.join(timeout=10)
+        child.join(timeout=BARRIER_TIMEOUT)
         assert child.exitcode == 0, "the isolated refusal must complete cleanly"
     finally:
         if child.is_alive():

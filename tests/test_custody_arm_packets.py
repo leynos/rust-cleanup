@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 from custody_support import track_custody_process
+from test_lease_workflow_support import BARRIER_TIMEOUT
 
 from rust_cleanup import lease_custody
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
@@ -114,7 +115,7 @@ def _rejected_arm(
     peer = started.channel
     assert peer is not None, "custodian starts"
     assert started.failure is None, "successful start has no refusal category"
-    peer.settimeout(3)
+    peer.settimeout(BARRIER_TIMEOUT)
 
     try:
         with peer:

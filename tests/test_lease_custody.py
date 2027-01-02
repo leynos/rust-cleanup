@@ -19,7 +19,11 @@ from cargo_resolution_support import make_workspace
 from custody_support import track_custody_process
 from fault_support import fail_with_os_error
 from hypothesis import strategies as st
-from test_lease_workflow_support import launcher_environment, wait_for
+from test_lease_workflow_support import (
+    BARRIER_TIMEOUT,
+    launcher_environment,
+    wait_for,
+)
 
 from rust_cleanup import custody_protocol, lease_custody
 from rust_cleanup.custody_environment import KERNEL, CustodyEnvironment
@@ -72,7 +76,7 @@ def _offer_peer(
             OfferKind.ABSENT, registry.directory, held.descriptors, process=process
         ).channel
         assert peer is not None, "control socket required"
-        peer.settimeout(10)
+        peer.settimeout(BARRIER_TIMEOUT)
         return peer
 
 
@@ -328,7 +332,7 @@ def test_failed_fork_preserves_marker_and_releases_leases(
         assert category == "fork-failed", "only the failed stage is logged"
         reporting.set()
         if blocked:
-            assert resume.wait(10), "the caller must release the diagnostic"
+            assert resume.wait(BARRIER_TIMEOUT), "the caller must release it"
         else:
             fail_with_os_error("syslog unavailable")()
 
@@ -351,7 +355,12 @@ def test_failed_fork_preserves_marker_and_releases_leases(
             dependencies=LaunchDependencies(process=process),
         )
         try:
-            assert reporting.wait(5), "the fork failure must reach the reporter"
+            # Either ends the wait, so a launcher that never reports fails at once.
+            wait_for(
+                lambda: reporting.is_set() or invocation.done(),
+                "the launcher neither reported nor returned",
+            )
+            assert reporting.is_set(), "the fork failure must reach the reporter"
             if blocked:
                 _assert_released(registry, workspace / "target")
                 assert marker.read_bytes() == marker_line(
@@ -359,7 +368,9 @@ def test_failed_fork_preserves_marker_and_releases_leases(
                 ), "announce before reporting"
         finally:
             resume.set()
-        assert invocation.result(timeout=5) == EXIT_REFUSED, "preserve refusal status"
+        assert invocation.result(timeout=BARRIER_TIMEOUT) == EXIT_REFUSED, (
+            "preserve refusal status"
+        )
         assert marker.read_bytes() == marker_line(RefusalClass.DESCRIPTOR_HANDOFF), (
             "announce exactly once"
         )

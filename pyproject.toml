@@ -784,3 +784,6 @@ reason = "A dataclasses and typing import block with its TYPE_CHECKING imports m
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/read_notices.py::open_failed", "rust_cleanup/read_notices.py::git_failed"]
 reason = "Each is one counter increment, for one method of the notices protocol; a shared helper would say no more."
+[[tool.duplication_gate.allow]]
+members = ["tests/test_lease_companion_systemd.py", "tests/test_lease_exec.py"]
+reason = "The process tests share standard-library and pytest imports only. A common import module would hide which test controls signals. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

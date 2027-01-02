@@ -50,7 +50,10 @@ def _assert_strict_groups(
             identities[info.st_dev, info.st_ino] = [primary, *duplicates]
 
         selected = prepare_strict_descriptors(leases)
+        # Checked after each call: a second could repair the first one's flags.
+        _assert_one_inheritable_per_identity(identities, selected)
         repeated = prepare_strict_descriptors([*leases, *leases])
+        _assert_one_inheritable_per_identity(identities, repeated)
 
         assert selected is not None, "open lock descriptors should be transferable"
         assert repeated == selected, "repeating the input cannot change selected rights"
@@ -58,13 +61,21 @@ def _assert_strict_groups(
         assert {os.fstat(fd).st_ino for fd in selected} == {
             os.fstat(group[0]).st_ino for group in identities.values()
         }, "the selected descriptors cover every identity"
-        for group in identities.values():
-            inheritable = [fd for fd in group if os.get_inheritable(fd)]
-            assert len(inheritable) == 1, "aliases must be closed at exec"
-            assert inheritable[0] in selected, "the selected alias remains inheritable"
     finally:
         for descriptor in descriptors:
             os.close(descriptor)
+
+
+def _assert_one_inheritable_per_identity(
+    identities: dict[tuple[int, int], list[int]], selected: tuple[int, ...] | None
+) -> None:
+    """Require exactly the selected alias of each lock to survive exec."""
+    for group in identities.values():
+        inheritable = [fd for fd in group if os.get_inheritable(fd)]
+        assert len(inheritable) == 1, "aliases must be closed at exec"
+        assert inheritable[0] in (selected or ()), (
+            "the selected alias remains inheritable"
+        )
 
 
 class _TrackedLease:

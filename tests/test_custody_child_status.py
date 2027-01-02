@@ -16,6 +16,7 @@ import pytest
 from custody_support import track_custody_process
 from fault_support import fail_with_os_error
 from lease_support import held_shared_lease
+from test_lease_workflow_support import BARRIER_TIMEOUT
 
 from rust_cleanup import lease_custody
 from rust_cleanup.custody_policy import OfferKind
@@ -89,7 +90,7 @@ def test_child_failure_status_is_nonzero_and_owned(
 
 def _await_report(report_path: Path, category: str) -> None:
     """Wait, within a bound, for the custodian to record one category."""
-    deadline = time.monotonic() + 10
+    deadline = time.monotonic() + BARRIER_TIMEOUT
     while not (report_path.exists() and category in report_path.read_text("utf-8")):
         assert time.monotonic() < deadline, f"custodian never reported {category}"
         time.sleep(0.01)

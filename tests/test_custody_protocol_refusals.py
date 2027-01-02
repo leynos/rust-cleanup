@@ -10,6 +10,7 @@ import socket
 from pathlib import Path
 
 import pytest
+from test_lease_workflow_support import BARRIER_TIMEOUT
 
 from rust_cleanup import custody_arm, lease_custody
 from rust_cleanup.custody_environment import KERNEL
@@ -94,7 +95,7 @@ def test_receive_consumes_one_packet_without_validating_rights() -> None:
     """Raw receipt preserves the first payload and leaves the second queued."""
     sender, receiver = socket.socketpair(type=socket.SOCK_SEQPACKET)
     with sender, receiver:
-        receiver.settimeout(5)
+        receiver.settimeout(BARRIER_TIMEOUT)
         socket.send_fds(sender, [b"bad"], [sender.fileno()])
         sender.sendall(b"next")
         packet, rights, flags = custody_arm._receive_arm(receiver)
@@ -147,18 +148,71 @@ def test_scope_query_failure_closes_the_received_right(
             os.fstat(right)
 
 
+@pytest.mark.parametrize("failing", [0, 1], ids=["first-close", "second-close"])
 def test_close_failure_does_not_strand_the_remaining_right(
-    monkeypatch: pytest.MonkeyPatch,
+    monkeypatch: pytest.MonkeyPatch, failing: int
 ) -> None:
-    """Even a fault on the first close must leave no other rights behind."""
+    """A failed close, first or later, leaves no other right behind it."""
     with socket.socket() as control:
-        first = os.dup(control.fileno())
-        # Cleanup runs in reverse order. A negative descriptor cannot be reused.
-        second = -1
+        held = os.dup(control.fileno())
+        # Rights close in list order. A negative descriptor cannot be reused.
+        rights = [held]
+        rights.insert(failing, -1)
         monkeypatch.setattr(
-            custody_arm, "_receive_arm", lambda _: (b"arm", [first, second], 0)
+            custody_arm, "_receive_arm", lambda _: (b"arm", list(rights), 0)
         )
         with pytest.raises(OSError, match="Bad file descriptor"):
             custody_arm.receive_scope_or_close_rights(control)
         with pytest.raises(OSError, match="Bad file descriptor"):
-            os.fstat(first)
+            os.fstat(held)
+
+
+def test_real_receiver_closes_the_rejected_copy(tmp_path: Path) -> None:
+    """Observe the received right before the kernel adapter rejects its path."""
+    observed: list[int] = []
+
+    def observe_path(descriptor: int) -> Path:
+        """Record the actual received number without changing its path.
+
+        Returns
+        -------
+        pathlib.Path
+            The link that the production validator would see.
+        """
+        observed.append(descriptor)
+        return KERNEL.readlink(descriptor)
+
+    events = tmp_path / "cgroup.events"
+    events.write_bytes(b"populated 1\n")
+    kernel = dc.replace(KERNEL, readlink=observe_path)
+    sender, receiver = socket.socketpair(type=socket.SOCK_SEQPACKET)
+    with sender, receiver, events.open("rb") as stream:
+        socket.send_fds(sender, [b"arm"], [stream.fileno()])
+        assert custody_arm.receive_scope_or_close_rights(receiver, kernel) is None, (
+            "a populated ordinary file cannot stand in for the cgroup"
+        )
+        (received,) = observed
+        assert received != stream.fileno(), "SCM_RIGHTS creates a distinct copy"
+        with pytest.raises(OSError, match="Bad file descriptor"):
+            os.fstat(received)
+        assert stream.read() == b"populated 1\n", "the sender still owns its copy"
+
+
+def test_real_receiver_accepts_its_own_populated_cgroup() -> None:
+    """A genuine v2 events file passes the unchanged scope checks."""
+    entries = Path("/proc/self/cgroup").read_text(encoding="utf-8").splitlines()
+    paths = [Path(line[3:]) for line in entries if line.startswith("0::/")]
+    if not paths or ".." in paths[0].parts:
+        pytest.skip("the process has no visible unified cgroup")
+    events = Path("/sys/fs/cgroup") / paths[0].relative_to("/") / "cgroup.events"
+    if not os.access(events, os.R_OK):
+        pytest.skip("the current cgroup has no readable events file")
+    sender, receiver = socket.socketpair(type=socket.SOCK_SEQPACKET)
+    with sender, receiver, events.open("rb") as stream:
+        socket.send_fds(sender, [b"arm"], [stream.fileno()])
+        received = custody_arm.receive_scope_or_close_rights(receiver)
+        assert received is not None, "a live cgroup must be accepted"
+        with os.fdopen(received, "rb") as accepted:
+            assert os.path.sameopenfile(accepted.fileno(), stream.fileno()), (
+                "the accepted descriptor must still identify the offered cgroup"
+            )
