@@ -612,7 +612,7 @@ post-walk check also failed the yield-time control. The test additions came to
 about 100 lines, over the 75-line limit above, because of the parent case.
 CodeScene and hosted review were still outstanding then.
 
-1 January 2027, CodeScene at `dbcef525` against `main` at `1100c337`:
+1 January 2027, CodeScene at `10b3f05d` against `main` at `f318508e`:
 `cs delta` reports no new issue and two fixed, the large
 `_CleanupSweep.execute` in `sweep.py` and the complex `_finish_one` in
 `leftovers.py`. `cs check` passed on all 37 changed Python files: 32 score
