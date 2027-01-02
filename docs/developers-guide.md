@@ -613,7 +613,16 @@ Tests script the ports instead of patching module attributes.
   `mount_probe.MOUNT_TABLE` at a file written with `tests/mount_support.py`, so
   they mount nothing. The real bind-mount case in
   `tests/test_mount_namespace.py` creates an unprivileged mount namespace and
-  runs only with `RUST_CLEANUP_MOUNT_ACCEPTANCE=1`.
+  runs only with `RUST_CLEANUP_MOUNT_ACCEPTANCE` set, as
+  `make mount-acceptance` sets it. The `mount-acceptance` job of the
+  `mount-witness` workflow is where it runs without anyone asking: it sets the
+  variable to `required`, so that a namespace it cannot make is a failure, and
+  counts two cases run and none skipped. Hosted Ubuntu restricts unprivileged
+  user namespaces through AppArmor, so the job first loads a profile that
+  allows them to `unshare` alone, on a runner that is discarded afterwards. Do
+  not load it on a host that is kept.
+  `tests/test_mount_acceptance_workflow.py` checks the job, and that its path
+  filter covers every module the cases load.
 - `DeletionChecks` (`deletion_checks.py`) runs the ordered post-lease safety
   checks. Its order and fixed rejection reasons are an observable contract: add
   a new check there rather than reordering callers.
