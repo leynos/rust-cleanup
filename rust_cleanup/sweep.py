@@ -100,9 +100,7 @@ def cleanup_scan_roots(
     return sweep.execute()
 
 
-def cleanup_selected_roots(
-    selection: RootSelection, run: CleanupRun
-) -> CleanupOutcome:
+def cleanup_selected_roots(selection: RootSelection, run: CleanupRun) -> CleanupOutcome:
     """Sweep the names selection fixed, refusing one that failed inspection.
 
     Names are checked around the walks and under the lease. A redirect seen

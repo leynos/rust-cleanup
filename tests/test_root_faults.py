@@ -158,9 +158,7 @@ def test_a_name_that_leads_to_itself_has_no_fault(tmp_path: Path) -> None:
     assert root_walks.root_fault(tmp_path) is None, "an ordinary directory is sound"
 
 
-def _failing_lstat(
-    monkeypatch: pytest.MonkeyPatch, refused: Path, code: int
-) -> None:
+def _failing_lstat(monkeypatch: pytest.MonkeyPatch, refused: Path, code: int) -> None:
     """Make every ``lstat`` of ``refused`` raise the error for ``code``."""
     real = Path.lstat
 
@@ -258,9 +256,7 @@ def test_the_refused_target_is_otherwise_deleted(tmp_path: Path) -> None:
 
     cleanup_selected_roots(
         selection,
-        CleanupRun(
-            usage_getter=lambda _: 99.0, active_build_detector=InactiveBuilds()
-        ),
+        CleanupRun(usage_getter=lambda _: 99.0, active_build_detector=InactiveBuilds()),
     )
 
     assert not target.exists(), "the refusal test's target was never at risk"
