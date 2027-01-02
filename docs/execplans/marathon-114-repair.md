@@ -369,3 +369,16 @@ the custody tests change. The first full suite run on the rebased head failed
 because a 5-second wait for the fork-failure report expired on a slow disk; the
 waits of that kind now share the 20-second bound. The runtime, the wheel and
 the companion trial are unchanged.
+
+## Outcome
+
+2 January 2027: #125 merged into main as `f318508e`, after #114 and #140. M1,
+M2, M1r and M2r and Revisions 3 to 6 are complete, so wherever the text above
+speaks of a push, a gate or an assessment still to come, it is history. The
+merged tree equals the last qualified head, `98f83a3a`.
+
+Still open, and outside this plan: carrying these checks into the combined
+successor and repeating matched installed acceptance there; native Cargo, host
+compiler-pool admission, detached or shared-cache work, wider mixed versions,
+many-agent scale and scheduled-cleaner acceptance. The companion consumer's
+pull request, Buildlimits #168, had not merged at this date.
