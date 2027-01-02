@@ -197,7 +197,12 @@ mappings:
     labels: *labels
   - match: "rust_cleanup.*.root_missing"
     name: "rust_cleanup_${1}_root_missing_total"
-    help: "Selected roots removed, replaced or unreachable."
+    help: "Selected roots removed or replaced."
+    honor_labels: true
+    labels: *labels
+  - match: "rust_cleanup.*.root_uninspectable"
+    name: "rust_cleanup_${1}_root_uninspectable_total"
+    help: "Selected roots whose name or parent could not be inspected."
     honor_labels: true
     labels: *labels
   - match: "rust_cleanup.*.root_walk_failed"

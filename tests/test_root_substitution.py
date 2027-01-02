@@ -25,6 +25,7 @@ if typ.TYPE_CHECKING:
 
     from rust_cleanup import CleanupOutcome
     from rust_cleanup.root_coverage import RootFault
+    from rust_cleanup.roots import RootSelection
 
 pytestmark = pytest.mark.usefixtures("isolate_xdg")
 
@@ -115,7 +116,7 @@ def test_selected_root_cannot_be_redirected_to_home(
     walked = _observe_walk(home, monkeypatch)
     refused = mock.Mock(return_value=False)
 
-    def substitute(roots: tuple[Path, ...], run: CleanupRun) -> CleanupOutcome:
+    def substitute(chosen: RootSelection, run: CleanupRun) -> CleanupOutcome:
         """Change only the selected directory after taking the invocation lock.
 
         Returns
@@ -123,7 +124,7 @@ def test_selected_root_cannot_be_redirected_to_home(
         CleanupOutcome
             The original sweep's result with a recording, inert deletion port.
         """
-        assert roots == (root,), roots
+        assert chosen.roots == (root,), chosen
         assert root.resolve(strict=True) == root, root
         link.rename(home.parent / "original")
         link.symlink_to(home, target_is_directory=True)
@@ -134,7 +135,7 @@ def test_selected_root_cannot_be_redirected_to_home(
             identity_getter=lambda _: synthetic_identity(home),
             delete_directory=refused,
         )
-        return real_sweep(roots, private)
+        return real_sweep(chosen, private)
 
     monkeypatch.setattr(cli, "cleanup_selected_roots", substitute)
     status = cli.main(_arguments(home, selection[0], root))

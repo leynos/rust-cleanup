@@ -10,6 +10,8 @@ import dataclasses
 import enum
 import typing as typ
 
+from rust_cleanup.errors import UninspectedSelectionError
+
 if typ.TYPE_CHECKING:
     import collections.abc as cabc
     from pathlib import Path
@@ -42,6 +44,7 @@ class RootFault(enum.StrEnum):
     REDIRECTED = "redirected"
     PARENT_LINKED = "parent-linked"
     MISSING = "missing"
+    UNINSPECTABLE = "uninspectable"
     WALK_FAILED = "walk-failed"
 
 
@@ -99,6 +102,30 @@ def _partition(reasons: tuple[SkipReason, ...]) -> tuple[int, int, int]:
     absent = reasons.count(SkipReason.MISSING)
     redundant = reasons.count(SkipReason.DUPLICATE) + reasons.count(SkipReason.NESTED)
     return absent, len(reasons) - absent - redundant, redundant
+
+
+def require_inspected(selection: RootSelection) -> tuple[Path, ...]:
+    """Give the roots of a selection that may be swept.
+
+    Parameters
+    ----------
+    selection : RootSelection
+        What :func:`rust_cleanup.roots.select_scan_roots` answered.
+
+    Returns
+    -------
+    tuple[pathlib.Path, ...]
+        The selected roots.
+
+    Raises
+    ------
+    UninspectedSelectionError
+        If any root could not be inspected.
+    """
+    if selection.inspection_failed:
+        msg = "refusing to clean up; a scan root could not be inspected"
+        raise UninspectedSelectionError(msg)
+    return selection.roots
 
 
 def selected(selection: RootSelection) -> RootCoverage:

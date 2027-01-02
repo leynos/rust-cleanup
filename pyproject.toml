@@ -797,9 +797,9 @@ members = ["rust_cleanup/sweep_telemetry.py", "tests/test_lease_workflow_support
 reason = "An import block matches by shape alone; the modules share no behaviour. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/leftovers.py::LeftoverRequest", "rust_cleanup/root_coverage.py::RootCoverage"]
-reason = "Unrelated field declarations: a request to finish a stopped removal and the totals of a root selection. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-
-[[tool.duplication_gate.allow]]
 members = ["tests/test_late_scope.py", "tests/test_spread_contracts.py"]
 reason = "An import and marker block matches by shape; the modules share no behaviour. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_vanished_directories.py", "tests/test_root_faults.py"]
+reason = "An import block matches by shape: both drive the command and the sweep's own ports. A shared import module would hide what each exercises. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

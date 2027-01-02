@@ -128,7 +128,7 @@ def make_invoker(
             config_path=path,
             overrides=overrides,
             roots=(
-                tuple(os.path.relpath(r) for r in sweep.call_args.args[0])
+                tuple(os.path.relpath(r) for r in sweep.call_args.args[0].roots)
                 if sweep.called
                 else None
             ),

@@ -117,6 +117,11 @@ does not expand into a wildcard selection.
 | Root cannot be inspected                    | Refuse the sweep.                             |
 | Repeated, nested, or equivalent linked root | Keep the outermost canonical selection once.  |
 
+The command refuses the sweep itself when a root cannot be inspected. A program
+that calls `cleanup_scan_roots` passes bare paths, so if it chose them with
+`select_scan_roots` it must not sweep a selection whose `inspection_failed` is
+set.
+
 A symbolic link supplied as a root can resolve to a directory. Links found
 inside the walk are not traversed for cleanup. The root directory itself is
 never a deletion candidate.
@@ -227,8 +232,12 @@ the `discovery` event by reason, without its path:
   directory, or name the link's destination as the root.
 - `parent-linked` (`root_parent_linked`): a directory above the root has become
   a link. Restore it, or name the root by its new path.
-- `missing` (`root_missing`): the root was removed, replaced by something that
-  is not a directory, or cannot be reached.
+- `missing` (`root_missing`): the root was removed, or replaced by something
+  that is not a directory.
+- `uninspectable` (`root_uninspectable`): the root, or a directory above it,
+  could not be inspected, for example for want of permission or after an I/O
+  error. The root may well still be there. Restore access to it. The failure is
+  counted as `failed_other` in the fields below.
 - `walk-failed` (`root_walk_failed`): the root is in place, but something inside
   it could not be inspected. The failure fields below say why.
 

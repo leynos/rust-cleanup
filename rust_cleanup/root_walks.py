@@ -7,9 +7,10 @@ is made and undone between two looks is not detected.
 """
 
 import collections
+import stat
 import typing as typ
 
-from rust_cleanup import discovery, provenance
+from rust_cleanup import discovery
 from rust_cleanup.root_coverage import RootFault
 
 if typ.TYPE_CHECKING:
@@ -19,6 +20,34 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.reclaim import MountCheck
 
     type RootCheck = cabc.Callable[[Path], RootFault | None]
+
+
+def _mode(path: Path) -> int | RootFault:
+    """Look at one name itself, keeping absence apart from a failed look.
+
+    Returns
+    -------
+    int | RootFault
+        The name's mode, ``missing`` when nothing can be there, or
+        ``uninspectable`` when the filesystem would not say.
+    """
+    try:
+        return path.lstat().st_mode
+    except FileNotFoundError, NotADirectoryError:
+        return RootFault.MISSING
+    except OSError, RuntimeError:
+        return RootFault.UNINSPECTABLE
+
+
+def _is_link(mode: int | RootFault) -> bool:
+    """Whether a look found a symbolic link.
+
+    Returns
+    -------
+    bool
+        ``False`` also when the look found nothing or failed.
+    """
+    return not isinstance(mode, RootFault) and stat.S_ISLNK(mode)
 
 
 def root_fault(root: Path) -> RootFault | None:
@@ -34,20 +63,27 @@ def root_fault(root: Path) -> RootFault | None:
     RootFault | None
         ``None`` when the name is a directory reached through no link at the
         moment of asking. Otherwise the root is a link, one of its parents is,
-        or it is gone: removed, replaced by something else, or unreachable.
+        the name or a parent could not be inspected, or the root is gone:
+        removed, or replaced by something else. A link that was seen is named
+        even when another look failed.
 
     Examples
     --------
     >>> str(root_fault(Path("/nonexistent")))
     'missing'
     """
-    if provenance.resolve_strict(root) == root and root.is_dir():
-        return None
-    if root.is_symlink():
+    own = _mode(root)
+    if _is_link(own):
         return RootFault.REDIRECTED
-    if any(parent.is_symlink() for parent in root.parents):
+    above = [_mode(parent) for parent in root.parents]
+    if any(_is_link(mode) for mode in above):
         return RootFault.PARENT_LINKED
-    return RootFault.MISSING
+    seen = {own, *above}
+    if RootFault.UNINSPECTABLE in seen:
+        return RootFault.UNINSPECTABLE
+    if RootFault.MISSING in seen or not stat.S_ISDIR(own):
+        return RootFault.MISSING
+    return None
 
 
 def _discarded(

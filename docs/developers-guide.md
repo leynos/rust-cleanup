@@ -1098,7 +1098,7 @@ counters `requested_roots`, `roots` (the effective count), `absent_roots`,
 `invalid_roots` and either `deduplicated_roots` or `withheld_roots`. The
 `discovery` event carries `scanned_roots` and `failed_roots`, and one counter
 per reason that occurred: `root_redirected`, `root_parent_linked`,
-`root_missing` and `root_walk_failed`. The reasons are
+`root_missing`, `root_uninspectable` and `root_walk_failed`. The reasons are
 `root_coverage.RootFault`; `DiscoveryScan.root_faults` and
 `CleanupOutcome.root_faults` carry each failed root with its reason, and
 `render.render_root_walks` writes one warning for each. Only the warning names
@@ -1136,15 +1136,24 @@ can therefore observe entries outside the selected root. If the redirection
 persists, the post-walk check rejects the entire result before the next root is
 checked.
 
-Direct callers can pass stable aliases to cleanup_scan_roots. It resolves them
-once before the sweep. After invocation locking the CLI passes the names
-already selected to the internal cleanup_selected_roots entry point. Both
-routes construct one sweep. Repeating resolution at that boundary could follow
-a new alias. The name check in scan_roots defaults to `root_walks.root_fault`,
-applied before, after and across walks. Its type is the `RootCheck` alias in
-`root_walks.py`, a callable from a root path to a `RootFault` or `None`. Only
-synthetic accounting tests should substitute a check for names that do not
-exist.
+`root_walks.root_fault` decides with `lstat` on the root and on each parent, so
+that a refused or failed look is `uninspectable` and never `missing`.
+
+`cleanup_selected_roots` takes the `RootSelection` and, through
+`root_coverage.require_inspected`, raises `UninspectedSelectionError` before
+any walk if a root could not be inspected. The CLI asks the same function
+before it takes the invocation lock, which the sweep itself does not take.
+
+Direct callers can pass stable aliases to cleanup_scan_roots. It takes bare
+paths, so a caller that selected them must refuse a selection whose
+`inspection_failed` is set. It resolves them once before the sweep. After
+invocation locking the CLI passes the selection to the internal
+cleanup_selected_roots entry point. Both routes construct one sweep. Repeating
+resolution at that boundary could follow a new alias. The name check in
+scan_roots defaults to `root_walks.root_fault`, applied before, after and
+across walks. Its type is the `RootCheck` alias in `root_walks.py`, a callable
+from a root path to a `RootFault` or `None`. Only synthetic accounting tests
+should substitute a check for names that do not exist.
 
 ### Generated redirection checks
 

@@ -85,7 +85,7 @@ def _run_with_recorded_roots(
         ) as sweep,
     ):
         status = cli.main(argv)
-    roots = sweep.call_args.args[0] if sweep.called else ()
+    roots = sweep.call_args.args[0].roots if sweep.called else ()
     return status, roots, lock
 
 
@@ -319,8 +319,9 @@ class TestScanRootSelection:
         assert not roots, f"an empty configured list scanned roots: {roots!r}"
         lock.assert_called_once()
 
+    @pytest.mark.parametrize("argv", [[], ["--dry-run"]], ids=["sweep", "dry-run"])
     def test_an_uninspectable_root_refuses_to_clean_up(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], argv: list[str]
     ) -> None:
         """A root whose status cannot be read aborts instead of narrowing.
 
@@ -340,7 +341,7 @@ class TestScanRootSelection:
             mock.patch.object(cli, "advisory_lock", lock),
             mock.patch.object(cli, "cleanup_selected_roots") as sweep,
         ):
-            status = cli.main([])
+            status = cli.main(argv)
 
         captured = capsys.readouterr()
         assert status == 1, "an uninspectable root should return status one"

@@ -1,8 +1,7 @@
 """Compose and sequence one pressure-aware cleanup sweep.
 
-Candidates are discovered once, then decided per backing filesystem. Pressure
-policy, planning and ordered deletion stay in ``pressure``, ``planning`` and
-``reclamation``; this entry point wires missing adapters for ``CleanupOutcome``.
+Candidates are discovered once, then decided per backing filesystem. Other
+modules own pressure, planning and deletion; this entry point wires adapters.
 """
 
 import functools
@@ -42,6 +41,7 @@ from rust_cleanup.read_notices import ReadNotices
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.removal import delete_directory, delete_leftover
+from rust_cleanup.root_coverage import require_inspected
 from rust_cleanup.run import CleanupRun, chosen
 from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_enrolment import Enrolment
@@ -73,6 +73,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.observability import EventPort
     from rust_cleanup.pressure import FilesystemIdentity
     from rust_cleanup.reclaim import TargetCandidate
+    from rust_cleanup.roots import RootSelection
 
 
 def cleanup_scan_roots(
@@ -80,48 +81,47 @@ def cleanup_scan_roots(
 ) -> CleanupOutcome:
     """Apply one pressure-aware sweep across every selected scan root.
 
-    Their candidates are aggregated under one lock and one planning pass.
-    Selection handles a missing root; no roots is a valid request.
+    Their candidates share one lock and one planning pass; no roots is valid.
 
     Parameters
     ----------
     roots : collections.abc.Sequence[pathlib.Path]
-        Scan roots, including stable aliases resolved once here.
+        Scan roots, with stable aliases resolved once here. A caller that
+        selected them must refuse a selection with ``inspection_failed`` set.
     run : CleanupRun | None, default=None
         Sweep options and injected adapters. ``None`` uses a default run.
 
     Returns
     -------
     CleanupOutcome
-        Aggregate counts, mode decisions, per-target records, and
-        unresolved-pressure status.
+        Counts, mode decisions, target records and unresolved-pressure status.
     """
-    selected = tuple(path.resolve() for path in roots)
-    return cleanup_selected_roots(selected, run or CleanupRun())
+    sweep = _CleanupSweep(tuple(p.resolve() for p in roots), run or CleanupRun())
+    return sweep.execute()
 
 
 def cleanup_selected_roots(
-    roots: cabc.Sequence[Path], run: CleanupRun
+    selection: RootSelection, run: CleanupRun
 ) -> CleanupOutcome:
-    """Sweep the names selection fixed, checking that each still leads to itself.
+    """Sweep the names selection fixed, refusing one that failed inspection.
 
-    Names are looked at before and after each walk, after all of them, and under
-    the lease. A redirect that a check sees fails the sweep or keeps the target;
-    one made and undone between two checks is not detected.
+    Names are checked around the walks and under the lease. A redirect seen
+    fails the sweep or keeps the target; one undone between checks is missed.
 
     Parameters
     ----------
-    roots : collections.abc.Sequence[pathlib.Path]
-        Canonical names fixed at selection; none is resolved again.
+    selection : RootSelection
+        Its canonical names are fixed; none is resolved again.
     run : CleanupRun
         Sweep options and injected adapters.
 
     Returns
     -------
     CleanupOutcome
-        One aggregate result. For example, a redirected root fails discovery.
+        One aggregate result; a failed inspection of the selection raises
+        ``UninspectedSelectionError`` instead, before any walk.
     """
-    sweep = _CleanupSweep(roots, run)
+    sweep = _CleanupSweep(require_inspected(selection), run)
     return sweep.execute()
 
 

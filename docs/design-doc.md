@@ -167,18 +167,20 @@ withhold all usable defaults and refuse the sweep.
 
 A canonical root selected before locking remains the boundary through
 discovery, identification and removal. `sweep.cleanup_selected_roots` is that
-selected-root boundary: it takes the names as given and never resolves them
-again. `cleanup_scan_roots` resolves aliases once and then calls it. The
-`root_coverage` module counts what selection accepted and declined. A changed
-name cannot delegate its authority to a new destination. Check the roots again
-before crediting completed scans. Discard a redirected walk and abandon the
-incomplete sweep. Revalidate canonical target and holding paths under the lease
-even when the same inode is reachable elsewhere in the selected set. This
-covers persistent changes at those observations. It cannot exclude a
-substitution and restoration between checks or a race after the final check. A
-pending child lookup during a pathname walk can read through a changed parent.
-Rejecting the observations prevents their use for reclamation. It cannot undo
-reads that occurred before the change was detected.
+selected-root boundary: it takes the selection, refuses one whose inspection
+failed before any walk, and never resolves the names again.
+`cleanup_scan_roots` takes bare paths and resolves aliases once; its caller
+must refuse a failed inspection itself. The `root_coverage` module counts what
+selection accepted and declined. A changed name cannot delegate its authority
+to a new destination. Check the roots again before crediting completed scans.
+Discard a redirected walk and abandon the incomplete sweep. Revalidate
+canonical target and holding paths under the lease even when the same inode is
+reachable elsewhere in the selected set. This covers persistent changes at
+those observations. It cannot exclude a substitution and restoration between
+checks or a race after the final check. A pending child lookup during a
+pathname walk can read through a changed parent. Rejecting the observations
+prevents their use for reclamation. It cannot undo reads that occurred before
+the change was detected.
 
 Selection authorizes a canonical directory name. It does not capture the
 identity of a directory before it is first scanned. An ordinary directory
@@ -559,12 +561,12 @@ pressure-mode plan failed to establish recovery, not that every mounted
 filesystem was measured.[^cli]
 
 `cleanup_scan_roots(roots, run)` is the importable sweep boundary. Its caller
-supplies already validated, unnested roots; the CLI's outer invocation lock is
-not acquired by this library function. `CleanupOutcome` contains aggregate
-counts, per-filesystem diagnostics, omissions, and unresolved-pressure status.
-Its `deleted` count means planned deletions during a dry run. The historical
-`rust_cleanup.cleanup` facade and two-value outcome unpacking remain
-compatibility surfaces.[^sweep]
+supplies already validated, unnested roots, having refused any selection whose
+inspection failed; the CLI's outer invocation lock is not acquired by this
+library function. `CleanupOutcome` contains aggregate counts, per-filesystem
+diagnostics, omissions, and unresolved-pressure status. Its `deleted` count
+means planned deletions during a dry run. The historical `rust_cleanup.cleanup`
+facade and two-value outcome unpacking remain compatibility surfaces.[^sweep]
 
 ### 7.2 Files and configuration
 

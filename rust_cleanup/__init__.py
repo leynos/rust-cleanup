@@ -5,6 +5,10 @@ provides the command-line entry point, :mod:`rust_cleanup.locking` serializes
 overlapping invocations, and :mod:`rust_cleanup.sweep` coordinates discovery,
 planning, and reclamation. This module re-exports the stable API those modules
 and the compatibility facade expose.
+
+:func:`cleanup_scan_roots` takes bare paths. A caller that chose them with
+:func:`rust_cleanup.roots.select_scan_roots` must not sweep a selection whose
+``inspection_failed`` is set.
 """
 
 from rust_cleanup.cli import UNRESOLVED_PRESSURE_EXIT_STATUS, main

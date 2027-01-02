@@ -21,7 +21,7 @@ from pathlib import Path
 from rust_cleanup import render, root_coverage
 from rust_cleanup.config import CleanupConfig, ConfigError
 from rust_cleanup.config_loading import default_home, load_config
-from rust_cleanup.errors import CleanupError
+from rust_cleanup.errors import CleanupError, UninspectedSelectionError
 from rust_cleanup.locking import advisory_lock, lock_path
 from rust_cleanup.metrics import configured_event_sink, resolve_endpoint
 from rust_cleanup.observability import (
@@ -65,7 +65,7 @@ def _report_error(error: object) -> None:
 
 
 def _run_cleanup(
-    roots: tuple[Path, ...], run: CleanupRun, events: EventPort, *, verbose: bool
+    selection: RootSelection, run: CleanupRun, events: EventPort, *, verbose: bool
 ) -> int:
     """Run one locked multi-root cleanup sweep and report its outcome.
 
@@ -84,7 +84,7 @@ def _run_cleanup(
                 print("rust-cleanup: another invocation already holds the lock")
                 return 0
             events.emit("lock", "finish", outcome="acquired", correlation=correlation)
-            outcome = cleanup_selected_roots(roots, run)
+            outcome = cleanup_selected_roots(selection, run)
     except (CleanupError, OSError) as error:
         _report_error(error)
         return 1
@@ -190,17 +190,19 @@ def _resolve_request(
 def _run_selected(
     selection: RootSelection, run: CleanupRun, events: EventPort, *, verbose: bool
 ) -> int:
-    """Require a reliable boundary before acquiring the lock.
+    """Ask whether the selection may be swept before contending for the lock.
 
     Returns
     -------
     int
         The sweep status, or 1 if a root could not be inspected.
     """
-    if selection.inspection_failed:
-        _report_error("refusing to clean up; a scan root could not be inspected")
+    try:
+        root_coverage.require_inspected(selection)
+    except UninspectedSelectionError as error:
+        _report_error(error)
         return 1
-    return _run_cleanup(selection.roots, run, events, verbose=verbose)
+    return _run_cleanup(selection, run, events, verbose=verbose)
 
 
 def _enrol_trusted_output(args: CliArguments) -> int:

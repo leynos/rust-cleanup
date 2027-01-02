@@ -620,6 +620,15 @@ CodeScene and hosted review were still outstanding then.
 `cli_support.py` 9.59 and `leftovers.py` 9.84, and `telemetry_vocabulary.py`
 has no score. The CodeScene item is closed.
 
+2 January 2027, two review checks on the published head, both upheld. A root
+that could not be inspected was reported as `missing`; `root_fault` now decides
+with `lstat` and answers `uninspectable`, counted as `root_uninspectable`. The
+refusal to sweep a selection whose inspection failed lived only in the CLI;
+`cleanup_selected_roots` now takes the `RootSelection` and raises
+`UninspectedSelectionError` before any walk, and the CLI asks the same question
+before it takes the lock. Message and status are unchanged. The tests failed
+first. The witness runs recorded above predate this change to `rust_cleanup/`.
+
 1 January 2027: the desk approves the test-size overrun recorded above as an
 exception to the 75-line tolerance.
 
