@@ -81,7 +81,7 @@ def cleanup_scan_roots(
 ) -> CleanupOutcome:
     """Apply one pressure-aware sweep across every selected scan root.
 
-    Their candidates share one lock and one planning pass; no roots is valid.
+    One planning pass; the caller takes the invocation lock. No roots is valid.
 
     Parameters
     ----------

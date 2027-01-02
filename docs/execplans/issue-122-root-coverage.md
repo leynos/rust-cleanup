@@ -629,6 +629,40 @@ refusal to sweep a selection whose inspection failed lived only in the CLI;
 before it takes the lock. Message and status are unchanged. The tests failed
 first. The witness runs recorded above predate this change to `rust_cleanup/`.
 
+2 January 2027, parked. Both checks were raised again against `c0dc24e4`, with
+two wrong sentences from the plan assessment. Only the sentences are corrected:
+`cleanup_scan_roots` takes no invocation lock, and the walk check uses `lstat`.
+
+Decision of 2 January 2027, on the uninspected selection, not yet built.
+`cleanup_scan_roots` stays public with bare paths, which callers may choose
+themselves. A `RootSelection` whose `inspection_failed` is set must not hand
+out its roots: one guarded accessor raises `UninspectedSelectionError`, and
+accounting reads a separately named field. `require_inspected` becomes that
+accessor or goes. `cleanup_selected_roots` is exported and named first.
+
+Remaining, none started:
+
+- [ ] The guarded accessor and export above, with tests: reading a failed
+  selection raises; the library entry refuses before any walk; a sound
+  selection gives its roots; caller-supplied paths are swept as given. Report
+  first if a caller makes this shape wrong.
+- [ ] Move `FAULT_COUNTERS` and `fault_counts` to the telemetry vocabulary,
+  names and exporter mapping unchanged. `RootFault` stays in the domain.
+- [ ] Give the domain error a typed cause and word the message at the CLI, both
+  unchanged for the operator. Move `split_unsafe_defaults` to `roots.py`,
+  within 400 lines.
+- [ ] Replace `RootCoverage.withheld: int | None` with explicit selected and
+  refused cases; output and event fields unchanged.
+- [ ] Test that `select_scan_roots` and `root_fault` leave contents, modes and
+  modification times unchanged.
+- [ ] Run `cs delta origin/main HEAD` on the new head and record it here.
+- [ ] Repeat the installed-wheel and timer runs (five built-in roots, configured
+  pair, empty list) on the final code head, in a disposable home.
+
+Next step: the first item, failing test first; then one Dakar review after the
+first five, short gates and the chosen tests, before the full run and the
+installed-wheel runs.
+
 1 January 2027: the desk approves the test-size overrun recorded above as an
 exception to the 75-line tolerance.
 

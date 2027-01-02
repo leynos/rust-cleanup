@@ -1124,17 +1124,17 @@ avoid masking unrelated functions such as Hypothesis properties using `@given`.
 ### Freeze selected root names
 
 Pass only absolute canonical roots from selection to the sweep. The private
-checked scan in sweep_discovery uses the existing strict resolver to check each
-name around its walk. It checks the set again before aggregating results
-because a later walk can invalidate an earlier root. This adds root metadata
-reads and no new directory traversal. Never promote a changed target or holding
-name to its replacement destination, even within another selected root.
-Identification and the live scope check must retain the original name. These
-checks cannot detect a swap restored between observations. A concurrent rename
-after a directory yield may redirect a pending child lookup. The pathname walk
-can therefore observe entries outside the selected root. If the redirection
-persists, the post-walk check rejects the entire result before the next root is
-checked.
+checked scan in sweep_discovery uses `root_walks.root_fault`, an `lstat` of the
+name and of each parent, to check each name around its walk. It checks the set
+again before aggregating results because a later walk can invalidate an earlier
+root. This adds root metadata reads and no new directory traversal. Never
+promote a changed target or holding name to its replacement destination, even
+within another selected root. Identification and the live scope check must
+retain the original name. These checks cannot detect a swap restored between
+observations. A concurrent rename after a directory yield may redirect a
+pending child lookup. The pathname walk can therefore observe entries outside
+the selected root. If the redirection persists, the post-walk check rejects the
+entire result before the next root is checked.
 
 `root_walks.root_fault` decides with `lstat` on the root and on each parent, so
 that a refused or failed look is `uninspectable` and never `missing`.
