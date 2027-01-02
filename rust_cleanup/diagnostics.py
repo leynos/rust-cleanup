@@ -27,6 +27,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.discovery import Omission
     from rust_cleanup.pressure import FilesystemIdentity, Mode
     from rust_cleanup.reclaim import TargetCandidate
+    from rust_cleanup.root_coverage import RootFault
 
 
 @dataclasses.dataclass(frozen=True, slots=True)
@@ -203,13 +204,19 @@ class CleanupOutcome:
     discovery_failed : bool
         Whether an incomplete directory scan ended the sweep before it acted.
     roots : tuple[pathlib.Path, ...]
-        Effective scan roots this sweep walked.
+        Effective scan roots selected for this sweep.
+    scanned_roots : int
+        Completed root walks, excluding holding directories left unentered.
+    failed_roots : int
+        How many root walks had at least one failed inspection.
     leftovers : LeftoverReport
         What became of the holding directories of stopped removals.
     omitted : int
         Candidates discovery declined, with reasons in ``omissions``.
     omissions : tuple[Omission, ...]
         Each declined candidate and its fixed reason token.
+    root_faults : tuple[tuple[pathlib.Path, RootFault], ...]
+        The selected roots not completely walked, each with its reason.
     """
 
     scanned: int
@@ -220,6 +227,9 @@ class CleanupOutcome:
     roots: tuple[Path, ...] = ()
     omissions: tuple[Omission, ...] = ()
     leftovers: LeftoverReport = dataclasses.field(default_factory=LeftoverReport)
+    failed_roots: int = 0
+    scanned_roots: int = 0
+    root_faults: tuple[tuple[Path, RootFault], ...] = ()
 
     @property
     def omitted(self) -> int:

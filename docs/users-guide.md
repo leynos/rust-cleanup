@@ -80,9 +80,9 @@ rust-cleanup --verbose .
 ```
 
 With no positional roots, the command uses `[scan].roots` from configuration,
-or the built-in `~/.lody/repos` and `~/Projects` roots when no list is
-configured. A supplied root list replaces the configured roots for that
-invocation.
+or the built-in `~/.lody/repos`, `~/Projects`, `~/scratch`, `~/worktrees` and
+`~/work` roots when no list is configured. A supplied root list replaces the
+configured roots for that invocation.
 
 The cleaner permanently removes accepted directory trees. It provides no
 recycle bin or undo. Run it as the account that owns the disposable output;
@@ -109,17 +109,56 @@ reject relative paths, empty expressions, and another user's home shorthand.
 There is no shell evaluation: `/srv/$WORK` keeps `$WORK` literally, and `*`
 does not expand into a wildcard selection.
 
-| Root condition                              | Behaviour                                    |
-| ------------------------------------------- | -------------------------------------------- |
-| Explicit path missing or not a directory    | Fail with status 1.                          |
-| Configured path missing or not a directory  | Report and skip it; scan the other roots.    |
-| Built-in default missing                    | Skip it; report it only with `--verbose`.    |
-| Root cannot be inspected                    | Refuse the sweep.                            |
-| Repeated, nested, or equivalent linked root | Keep the outermost canonical selection once. |
+| Root condition                              | Behaviour                                     |
+| ------------------------------------------- | --------------------------------------------- |
+| Explicit path missing or not a directory    | Fail with status 1.                           |
+| Configured path missing or not a directory  | Report and skip it; scan the other roots.     |
+| Built-in default missing                    | Count it as absent. Name it with `--verbose`. |
+| Root cannot be inspected                    | Refuse the sweep.                             |
+| Repeated, nested, or equivalent linked root | Keep the outermost canonical selection once.  |
+
+The command refuses the sweep itself when a root cannot be inspected. A program
+that calls `cleanup_scan_roots` passes bare paths, so if it chose them with
+`select_scan_roots` it must not sweep a selection whose `inspection_failed` is
+set.
 
 A symbolic link supplied as a root can resolve to a directory. Links found
 inside the walk are not traversed for cleanup. The root directory itself is
 never a deletion candidate.
+
+An alias from a default to the whole home or one of its ancestors is invalid.
+Before upgrading, preview the expanded fallback. To keep the earlier scope, set
+`roots = ["~/.lody/repos", "~/Projects"]` under `[scan]`.
+
+Read the two `Scan roots` lines on standard error together. For example, a host
+missing one default could report:
+
+```plaintext
+Scan roots origin=builtin requested=5 effective=4 absent=1 invalid=0 deduplicated=0
+Scan roots scanned=4 failed=0
+```
+
+The first line and `root_selection` event describe the selected list. The
+origin is `builtin`, `config` or `cli`. An invalid positional root stops the
+command at the first error. The summary counts that entry as absent or invalid
+and reports the rest as withheld, even if earlier entries were valid.
+
+The second line and `discovery` event count successful and failed walks
+separately. A selected root that is itself a recognized
+[holding directory](#stopped-removals) contributes to neither count. Discovery
+leaves it untouched. A holding directory inside a root does not prevent the
+surrounding walk from completing. If lock contention prevents discovery, there
+is no second line. Any incomplete walk prevents removal and returns status 1.
+Status 3 continues to indicate unresolved pressure.
+
+For managed installations, check the rendered configuration before relying on
+the fallback. The
+[role at df12-ansible #130](https://github.com/leynos/df12-ansible/pull/130)
+leaves management off by default and supplies two entries when enabled without
+an override. Set `rust_cleanup_scan_roots` explicitly to all five entries when
+enabling management to match the fallback, as a site override does. Disabling
+management leaves existing settings intact. After rollout, check the scheduled
+invocation's origin and coverage in the journal.
 
 ## Recognize disposable output
 
@@ -184,6 +223,23 @@ root that is away when the walk fails on a path and when that path is looked at
 again, and back before the root is looked at, makes the path count as removed.
 The sweep then misses whatever is below it, for that run only: nothing extra is
 deleted, and the next sweep sees it.
+
+Each selected root that was not completely walked is named on standard error, as
+`Warning: scan root PATH was not completely walked (REASON)`, and counted in
+the `discovery` event by reason, without its path:
+
+- `redirected` (`root_redirected`): the root has become a link. Restore the
+  directory, or name the link's destination as the root.
+- `parent-linked` (`root_parent_linked`): a directory above the root has become
+  a link. Restore it, or name the root by its new path.
+- `missing` (`root_missing`): the root was removed, or replaced by something
+  that is not a directory.
+- `uninspectable` (`root_uninspectable`): the root, or a directory above it,
+  could not be inspected, for example for want of permission or after an I/O
+  error. The root may well still be there. Restore access to it. The failure is
+  counted as `failed_other` in the fields below.
+- `walk-failed` (`root_walk_failed`): the root is in place, but something inside
+  it could not be inspected. The failure fields below say why.
 
 The `discovery` event's `vanished` field counts the removed paths. A symbolic
 link to a directory counts too if it is removed before the scan can inspect it:
@@ -1460,3 +1516,8 @@ custodian loss. Inspect the private lease registry for `.pending` links. Match
 each link's inode to its `.lock` entry. Verify that every writer has exited and
 that no custodian still owns that invocation before removing only the reviewed
 pending links. Never remove the lock files or registry marker.
+
+If a selected directory or one of its parents becomes a symbolic link to
+another location during discovery, a detected change makes the sweep
+incomplete. Restore the selected directory and run a fresh preview. Stable
+aliases are still resolved when the command selects roots.

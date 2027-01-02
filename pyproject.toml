@@ -32,6 +32,7 @@ dev = [
     "cmd-mox>=0.2.0,<0.3",
     "crosshair-tool==0.0.118",
     "z3-solver==5.5.0.0",
+    "pytest-bdd>=9.0.1",
 ]
 
 [tool.ruff]
@@ -105,6 +106,10 @@ extend-ignore = [
 # CrossHair silently skips a contract whose annotations are imported only for
 # type checking, so harnesses import them at run time.
 "tests/contracts/*.py" = ["TC001", "TC002", "TC003"]
+
+[tool.ruff.lint.flake8-type-checking]
+# pytest-bdd inspects step annotations at runtime on Python 3.14.
+runtime-evaluated-decorators = ["pytest_bdd.given", "pytest_bdd.when", "pytest_bdd.then"]
 
 [tool.ruff.lint.flake8-import-conventions]
 # Declare the banned `from` imports.
@@ -359,7 +364,8 @@ ignore_names = [
     "active_build_detector", "usage_getter", "identity_getter", "events",
     "correlation",
 ]
-ignore_decorators = ["@rule", "@initialize"]
+# pytest-bdd registers these step functions during module import.
+ignore_decorators = ["@rule", "@initialize", "@pytest_bdd.given", "@pytest_bdd.when", "@pytest_bdd.then"]
 min_confidence = 60
 
 [tool.mutmut]
@@ -709,8 +715,8 @@ reason = "The refused-query and non-ext cases assert distinct fail-closed outcom
 members = ["tests/fallback_support.py", "tests/test_fallback_sweep.py"]
 reason = "The shared helper and one ad-hoc mutation both call shutil.rmtree on the fingerprint container; the overlap is a single library call, not duplicated logic. Imported locations: tests/fallback_support.py:170, tests/test_fallback_sweep.py:159. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/sweep_enrolment.py", "rust_cleanup/diagnostics.py"]
-reason = "Both modules open with a dataclasses/typing import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Imported locations: rust_cleanup/sweep_enrolment.py:17-24, rust_cleanup/diagnostics.py:24-29. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+members = ["rust_cleanup/sweep_enrolment.py", "rust_cleanup/diagnostics.py", "rust_cleanup/render.py"]
+reason = "These modules import the sweep types for annotation only; the overlap is imports, not shared logic. Imported locations: rust_cleanup/sweep_enrolment.py:17-24, rust_cleanup/diagnostics.py:24-29. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 
 [[tool.duplication_gate.allow]]
 members = ["tests/test_sweep_reporting.py", "tests/test_metrics_sweep.py"]
@@ -730,9 +736,6 @@ reason = "Several metrics cases call the shared arrange_stale_target helper; nos
 [[tool.duplication_gate.allow]]
 members = ["tests/test_provenance.py", "rust_cleanup/provenance_store.py"]
 reason = "A test file and a runtime module share an import block for the provenance identity and record types; the overlap is imports, not shared logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
-members = ["rust_cleanup/sweep_enrolment.py", "tests/test_sweep_enrolment.py", "rust_cleanup/diagnostics.py"]
-reason = "Three modules share a dataclasses/typing import block and a TYPE_CHECKING collections.abc import; the overlap is imports, not shared logic. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
 [[tool.duplication_gate.allow]]
 members = ["rust_cleanup/artefact_contracts.py", "rust_cleanup/artefact_vocabulary.py", "rust_cleanup/sweep_enrolment.py", "rust_cleanup/lease_unleased.py", "rust_cleanup/diagnostics.py", "tests/test_sweep_enrolment.py"]
 reason = "A module's collections, dataclasses and typing import block with its TYPE_CHECKING imports matches by shape alone; the modules share no behaviour. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
@@ -779,11 +782,24 @@ reason = "An import and marker block matches by shape; each module arms the same
 members = ["scripts/contract_search.py::_commands", "scripts/contract_search.py::search_harness"]
 reason = "One builds a harness's commands and the other runs them; the match is their shared shape of a pair of a mapping and what goes with it, not shared behaviour."
 [[tool.duplication_gate.allow]]
-members = ["rust_cleanup/sweep_enrolment.py", "tests/test_lease_workflow_support.py", "rust_cleanup/diagnostics.py", "rust_cleanup/fallback_survey.py", "tests/test_workload_baseline.py"]
-reason = "A dataclasses and typing import block with its TYPE_CHECKING imports matches by shape alone; the modules share no behaviour. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
-[[tool.duplication_gate.allow]]
 members = ["rust_cleanup/read_notices.py::open_failed", "rust_cleanup/read_notices.py::git_failed"]
 reason = "Each is one counter increment, for one method of the notices protocol; a shared helper would say no more."
 [[tool.duplication_gate.allow]]
 members = ["tests/test_lease_companion_systemd.py", "tests/test_lease_exec.py"]
 reason = "The process tests share standard-library and pytest imports only. A common import module would hide which test controls signals. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_vanished_directories.py::test_a_sweep_deletes_past_a_vanished_directory_but_not_an_unreadable_one", "tests/test_root_faults.py::test_a_failed_root_is_named_with_its_reason"]
+reason = "Both run the command and read its discovery event; one states what may be deleted and the other how a failed root is reported. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["rust_cleanup/sweep_telemetry.py", "tests/test_lease_workflow_support.py", "rust_cleanup/fallback_survey.py", "tests/test_workload_baseline.py"]
+reason = "An import block matches by shape alone; the modules share no behaviour. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_late_scope.py", "tests/test_spread_contracts.py"]
+reason = "An import and marker block matches by shape; the modules share no behaviour. Follow-up: docs/developers-guide.md#import-duplication-follow-up."
+
+[[tool.duplication_gate.allow]]
+members = ["tests/test_vanished_directories.py", "tests/test_root_faults.py"]
+reason = "An import block matches by shape: both drive the command and the sweep's own ports. A shared import module would hide what each exercises. Follow-up: docs/developers-guide.md#import-duplication-follow-up."

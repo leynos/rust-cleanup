@@ -39,6 +39,11 @@ _DIAGNOSTICS_LOGGER = logging.getLogger(f"{_LIVE_LOGGER_NAME}.diagnostics")
 FIELDS = COUNTER_FIELDS | TOKEN_FIELDS | BOOLEAN_FIELDS
 _TOKEN = re.compile(r"\A[a-z][a-z0-9_]{0,31}\Z")
 _MAX_COUNTER = 10**12
+_VOCABULARIES = {
+    "mode": MODES,
+    "origin": frozenset({"builtin", "config", "cli"}),
+    "outcome": OUTCOMES,
+}
 
 
 def new_correlation() -> str:
@@ -193,10 +198,9 @@ def _bounded_text(name: str, value: object) -> tuple[bool, object]:
     """
     if not isinstance(value, str):
         return _rejected("dropping non-text telemetry field %s", name)
-    if name == "outcome" and value not in OUTCOMES:
-        return _rejected("dropping telemetry outcome %s outside the vocabulary", name)
-    if name == "mode" and value not in MODES:
-        return _rejected("dropping telemetry mode %s outside the vocabulary", name)
+    vocabulary = _VOCABULARIES.get(name)
+    if vocabulary is not None and value not in vocabulary:
+        return _rejected("dropping telemetry %s outside the vocabulary", name)
     if _TOKEN.fullmatch(value):
         return True, value
     return _rejected("dropping unbounded telemetry field %s", name)

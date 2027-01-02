@@ -18,6 +18,7 @@ import typing as typ
 
 if typ.TYPE_CHECKING:
     from rust_cleanup.diagnostics import CleanupOutcome, FilesystemDiagnostics
+    from rust_cleanup.root_coverage import RootCoverage
     from rust_cleanup.roots import RootSelection
     from rust_cleanup.run import CleanupRun
 
@@ -238,6 +239,54 @@ def render_omission_summary(outcome: CleanupOutcome, *, verbose: bool) -> None:
         f"scan root(s); {outcome.omitted} candidate(s) were not treated as "
         f"build output{hint}"
     )
+
+
+def render_root_selection(coverage: RootCoverage) -> None:
+    """Show the pre-lock scope, including withheld roots on explicit refusal.
+
+    Parameters
+    ----------
+    coverage : RootCoverage
+        Counts and origin determined by selection before any root is walked.
+
+    Examples
+    --------
+    For an empty configured list, ``render_root_selection(coverage)`` reports
+    ``origin=config requested=0 effective=0`` on standard error.
+    """
+    detail = (
+        f"deduplicated={coverage.deduplicated}"
+        if coverage.withheld is None
+        else f"withheld={coverage.withheld}"
+    )
+    print(
+        f"Scan roots origin={coverage.origin} requested={coverage.requested} "
+        f"effective={coverage.effective} absent={coverage.absent} "
+        f"invalid={coverage.invalid} {detail}",
+        file=sys.stderr,
+    )
+
+
+def render_root_walks(outcome: CleanupOutcome) -> None:
+    """Show observed walks, for example zero for a lone holding directory.
+
+    Parameters
+    ----------
+    outcome : CleanupOutcome
+        The completed sweep, including successful and failed root walks.
+
+    Examples
+    --------
+    For a lone holding directory, ``render_root_walks(outcome)`` reports
+    ``Scan roots scanned=0 failed=0`` on standard error.
+    """
+    print(
+        f"Scan roots scanned={outcome.scanned_roots} failed={outcome.failed_roots}",
+        file=sys.stderr,
+    )
+    for root, fault in outcome.root_faults:
+        line = f"Warning: scan root {root} was not completely walked ({fault})"
+        print(shown(line, sys.stderr), file=sys.stderr)
 
 
 def render_skipped_roots(selection: RootSelection, *, verbose: bool) -> None:

@@ -75,7 +75,7 @@ def test_cli_records_lock_contention_without_starting_cleanup(
             "advisory_lock",
             return_value=contextlib.nullcontext(enter_result=False),
         ),
-        mock.patch.object(cli, "cleanup_scan_roots") as cleanup_targets,
+        mock.patch.object(cli, "cleanup_selected_roots") as cleanup_targets,
     ):
         status = cli.main(["--config", str(tmp_path / "missing.toml"), str(tmp_path)])
     captured = capsys.readouterr()
@@ -102,7 +102,7 @@ def test_cli_records_lock_acquisition(
         mock.patch.object(
             cli, "advisory_lock", return_value=contextlib.nullcontext(enter_result=True)
         ),
-        mock.patch.object(cli, "cleanup_scan_roots", return_value=outcome),
+        mock.patch.object(cli, "cleanup_selected_roots", return_value=outcome),
     ):
         status = cli.main(["--config", str(tmp_path / "missing.toml"), str(tmp_path)])
     captured = capsys.readouterr()

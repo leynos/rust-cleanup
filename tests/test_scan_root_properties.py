@@ -124,6 +124,14 @@ def _select(home: Path, paths: cabc.Sequence[Path]) -> RootSelection:
     declared=[_Declaration(("b",)), _Declaration(("a", "a", "a")), _Declaration(("a",))]
 )
 @example(declared=[_Declaration(("ab",)), _Declaration(("a",))])
+# One alias declared twice, then the directory it names: both repeats.
+@example(
+    declared=[
+        _Declaration(("a",), is_link=True),
+        _Declaration(("a",), is_link=True),
+        _Declaration(("a",)),
+    ]
+)
 @given(declared=_declarations())
 @settings(max_examples=100)
 def test_selection_accounts_for_every_declaration_in_first_declared_order(
@@ -146,6 +154,9 @@ def test_selection_accounts_for_every_declaration_in_first_declared_order(
         assert again.roots == selection.roots, "selecting the survivors changed them"
         assert not again.skipped, "a surviving root was skipped the second time"
         assert explicit.roots == selection.roots, "explicit roots selected differently"
+        assert explicit.skipped == selection.skipped, (
+            "explicit entries lost during deduplication"
+        )
         _selection_partition(selection, canonical)
     _declaration_classes(declared)
 

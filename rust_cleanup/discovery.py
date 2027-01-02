@@ -56,6 +56,7 @@ if typ.TYPE_CHECKING:
     from pathlib import Path
 
     from rust_cleanup.reclaim import MountCheck
+    from rust_cleanup.root_coverage import RootFault
     from rust_cleanup.scan_errors import Probes
 
 SKIP_DIRS = frozenset({
@@ -113,6 +114,12 @@ class DiscoveryScan:
         nothing to delete or protect, so they do not make the scan incomplete.
     causes : collections.Counter[str]
         The failures counted by class, such as ``denied``, without paths.
+    scanned_roots : int
+        Completed root walks, excluding holding directories left unentered.
+    failed_roots : int
+        In a combined scan, how many individual walks failed.
+    root_faults : tuple[tuple[pathlib.Path, RootFault], ...]
+        The selected roots not completely walked, each with its reason.
     """
 
     targets: tuple[Path, ...]
@@ -124,6 +131,9 @@ class DiscoveryScan:
     causes: collections.Counter[str] = dataclasses.field(
         default_factory=collections.Counter
     )
+    failed_roots: int = 0
+    scanned_roots: int = 0
+    root_faults: tuple[tuple[Path, RootFault], ...] = ()
 
     @property
     def complete(self) -> bool:

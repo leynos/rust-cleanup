@@ -18,10 +18,10 @@ import sys
 import typing as typ
 from pathlib import Path
 
-from rust_cleanup import render
+from rust_cleanup import render, root_coverage
 from rust_cleanup.config import CleanupConfig, ConfigError
 from rust_cleanup.config_loading import default_home, load_config
-from rust_cleanup.errors import CleanupError
+from rust_cleanup.errors import CleanupError, UninspectedSelectionError
 from rust_cleanup.locking import advisory_lock, lock_path
 from rust_cleanup.metrics import configured_event_sink, resolve_endpoint
 from rust_cleanup.observability import (
@@ -37,7 +37,7 @@ from rust_cleanup.roots import (
     validate_explicit_roots,
 )
 from rust_cleanup.run import CleanupRun
-from rust_cleanup.sweep import cleanup_scan_roots
+from rust_cleanup.sweep import cleanup_selected_roots
 from rust_cleanup.timing import Span
 from rust_cleanup.trust_output import trust_output
 
@@ -64,34 +64,8 @@ def _report_error(error: object) -> None:
     print(f"Error: {render.shown(error, sys.stderr)}", file=sys.stderr)
 
 
-def _load_cli_config(
-    config_path: Path | None,
-    cli_overrides: cabc.Mapping[str, object],
-) -> CleanupConfig | None:
-    """Load CLI configuration, reporting validation errors consistently.
-
-    Resolving the default path can fail before any file is read: an unusable
-    ``HOME`` with no account entry leaves no directory to place the file in.
-    That is reported like any other configuration problem rather than escaping
-    as a traceback, so the same status covers both halves of the lookup.
-
-    Returns
-    -------
-    CleanupConfig | None
-        The effective configuration, or ``None`` after reporting an error.
-    """
-    try:
-        return load_config(config_path, cli_overrides)
-    except ConfigError as error:
-        _report_error(f"invalid rust-cleanup configuration: {error}")
-        return None
-    except CleanupError as error:
-        _report_error(error)
-        return None
-
-
 def _run_cleanup(
-    roots: tuple[Path, ...], run: CleanupRun, events: EventPort, *, verbose: bool
+    selection: RootSelection, run: CleanupRun, events: EventPort, *, verbose: bool
 ) -> int:
     """Run one locked multi-root cleanup sweep and report its outcome.
 
@@ -100,7 +74,6 @@ def _run_cleanup(
     int
         The CLI status for lock contention, failure, or pressure outcome.
     """
-    run = dataclasses.replace(run, events=events)
     correlation = run.correlation
     try:
         with advisory_lock(lock_path()) as acquired:
@@ -111,10 +84,11 @@ def _run_cleanup(
                 print("rust-cleanup: another invocation already holds the lock")
                 return 0
             events.emit("lock", "finish", outcome="acquired", correlation=correlation)
-            outcome = cleanup_scan_roots(roots, run)
+            outcome = cleanup_selected_roots(selection, run)
     except (CleanupError, OSError) as error:
         _report_error(error)
         return 1
+    render.render_root_walks(outcome)
     if outcome.discovery_failed:
         print(
             "Error: refusing to clean up; the directory scan was incomplete",
@@ -158,47 +132,100 @@ def _dispatch(
     """
     try:
         explicit = validate_explicit_roots(tuple(Path(path) for path in args.paths))
+        if args.trust_output:
+            return _enrol_trusted_output(args)
+        config, selection = _resolve_request(args, explicit)
+    except ScanRootError as error:
+        _report_error(error)
+        _report_selection(
+            root_coverage.refused(len(args.paths), error.reason), events, correlation
+        )
+        return 1
+    except ConfigError as error:
+        _report_error(f"invalid rust-cleanup configuration: {error}")
+        return 2
+    except CleanupError as error:
+        _report_error(error)
+        return 2
+    _report_selection(root_coverage.selected(selection), events, correlation)
+    render.render_skipped_roots(selection, verbose=args.verbose)
+    run = CleanupRun(
+        config=config,
+        dry_run=args.dry_run,
+        correlation=correlation,
+        events=events,
+        usage_getter=host.usage_getter,
+        active_build_detector=host.active_build_detector,
+    )
+    return _run_selected(selection, run, events, verbose=args.verbose)
+
+
+def _resolve_request(
+    args: CliArguments, explicit: tuple[Path, ...]
+) -> tuple[CleanupConfig, RootSelection]:
+    """Read the configuration and choose the scope, writing nothing.
+
+    Resolving the default configuration path can fail before any file is read:
+    an unusable ``HOME`` with no account entry leaves no directory to place the
+    file in. That is a ``CleanupError`` like any other configuration problem.
+
+    Returns
+    -------
+    tuple[CleanupConfig, RootSelection]
+        The effective configuration and the roots to sweep.
+
+    Raises
+    ------
+    CleanupError
+        If the configuration cannot be located, read or accepted.
+    """  # ruff: ignore[extraneous-docstring-exception] - load_config raises it.
+    from rust_cleanup.cli_arguments import loader_values
+
+    config = load_config(args.config, loader_values(args.overrides))
+    return config, select_scan_roots(
+        explicit=explicit, configured=config.scan.roots, home=default_home
+    )
+
+
+def _run_selected(
+    selection: RootSelection, run: CleanupRun, events: EventPort, *, verbose: bool
+) -> int:
+    """Ask whether the selection may be swept before contending for the lock.
+
+    Returns
+    -------
+    int
+        The sweep status, or 1 if a root could not be inspected.
+    """
+    try:
+        root_coverage.require_inspected(selection)
+    except UninspectedSelectionError as error:
+        _report_error(error)
+        return 1
+    return _run_cleanup(selection, run, events, verbose=verbose)
+
+
+def _enrol_trusted_output(args: CliArguments) -> int:
+    """Write a provenance record for each ``--trust-output`` path, and stop.
+
+    Parameters
+    ----------
+    args : CliArguments
+        Parsed arguments, whose sweep options may conflict with enrolment.
+
+    Returns
+    -------
+    int
+        The enrolment status, ``1`` when a named path cannot be used, or ``2``
+        when a sweep option was also given.
+    """
+    try:
         trusted = validate_explicit_roots(
             tuple(Path(path) for path in args.trust_output)
         )
     except ScanRootError as error:
         _report_error(error)
         return 1
-    if trusted:
-        return _trust_output_or_conflict(args, trusted)
-    from rust_cleanup.cli_arguments import loader_values
-
-    config = _load_cli_config(args.config, loader_values(args.overrides))
-    if config is None:
-        return 2
-    selection = _select_roots(args, explicit, config)
-    if isinstance(selection, int):
-        return selection
-    run = CleanupRun(
-        config=config,
-        dry_run=args.dry_run,
-        correlation=correlation,
-        usage_getter=host.usage_getter,
-        active_build_detector=host.active_build_detector,
-    )
-    return _run_cleanup(selection.roots, run, events, verbose=args.verbose)
-
-
-def _trust_output_or_conflict(args: CliArguments, trusted: tuple[Path, ...]) -> int:
-    """Record ``trusted`` or report a conflicting sweep argument.
-
-    Parameters
-    ----------
-    args : CliArguments
-        Parsed arguments, whose sweep options may conflict with enrolment.
-    trusted : tuple[pathlib.Path, ...]
-        Validated paths to record.
-
-    Returns
-    -------
-    int
-        The enrolment status, or ``2`` when a sweep option was also given.
-    """
     conflict = _trust_output_conflict(args)
     if conflict is not None:
         print(f"Error: {conflict}", file=sys.stderr)
@@ -228,39 +255,35 @@ def _trust_output_conflict(args: CliArguments) -> str | None:
     return None
 
 
-def _select_roots(
-    args: CliArguments, explicit: tuple[Path, ...], config: CleanupConfig
-) -> RootSelection | int:
-    """Select the scan roots or report the status that stops the invocation.
+def _report_selection(
+    coverage: root_coverage.RootCoverage, events: EventPort, correlation: str
+) -> None:
+    """Report the same evidence through both adapters, even on refusal."""
+    _emit_selection(coverage, events, correlation)
+    render.render_root_selection(coverage)
 
-    Selection reads ``[scan].roots`` from the already-loaded configuration. An
-    uninspectable root ends the invocation before the lock is taken or anything
-    is deleted.
 
-    Returns
-    -------
-    RootSelection | int
-        The selected roots, or the status the command must return.
-    """
-    try:
-        selection = select_scan_roots(
-            explicit=explicit,
-            configured=config.scan.roots,
-            home=default_home,
-        )
-    except CleanupError as error:
-        _report_error(error)
-        return 2
-    render.render_skipped_roots(selection, verbose=args.verbose)
-    if selection.inspection_failed:
-        # A root whose status could not be read leaves the scan incomplete;
-        # treating it as merely absent would narrow the sweep without saying so.
-        print(
-            "Error: refusing to clean up; a scan root could not be inspected",
-            file=sys.stderr,
-        )
-        return 1
-    return selection
+def _emit_selection(
+    coverage: root_coverage.RootCoverage, events: EventPort, correlation: str
+) -> None:
+    """Emit bounded fields for one selection, for example a rejected argument."""
+    detail = (
+        {"deduplicated_roots": coverage.deduplicated}
+        if coverage.withheld is None
+        else {"withheld_roots": coverage.withheld}
+    )
+    events.emit(
+        "root_selection",
+        "finish",
+        correlation=correlation,
+        origin=coverage.origin.value,
+        outcome="failed" if coverage.failed else "complete",
+        requested_roots=coverage.requested,
+        roots=coverage.effective,
+        absent_roots=coverage.absent,
+        invalid_roots=coverage.invalid,
+        **detail,
+    )
 
 
 def main(

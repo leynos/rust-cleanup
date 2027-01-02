@@ -8,3 +8,10 @@ importing each other.
 
 class CleanupError(Exception):
     """Raised when a cleanup operation cannot proceed safely."""
+
+
+class UninspectedSelectionError(CleanupError):
+    """Raised instead of sweeping when a scan root could not be inspected.
+
+    Sweeping the roots that could be read would narrow the scope unasked.
+    """

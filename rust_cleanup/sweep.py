@@ -1,9 +1,7 @@
 """Compose and sequence one pressure-aware cleanup sweep.
 
-Candidates are discovered once, then decided per backing filesystem before
-reclamation. Pressure policy, planning queries and ordered deletion remain in
-``pressure``, ``planning`` and ``reclamation``. This library entry point wires
-missing adapters and returns ``CleanupOutcome`` for callers to render.
+Candidates are discovered once, then decided per backing filesystem. Other
+modules own pressure, planning and deletion; this entry point wires adapters.
 """
 
 import functools
@@ -43,6 +41,7 @@ from rust_cleanup.read_notices import ReadNotices
 from rust_cleanup.receipts import RECEIPT_DIR_NAME, LocalReceipts
 from rust_cleanup.reclamation import Reclaimer
 from rust_cleanup.removal import delete_directory, delete_leftover
+from rust_cleanup.root_coverage import require_inspected
 from rust_cleanup.run import CleanupRun, chosen
 from rust_cleanup.state import StateStore
 from rust_cleanup.sweep_enrolment import Enrolment
@@ -74,6 +73,7 @@ if typ.TYPE_CHECKING:
     from rust_cleanup.observability import EventPort
     from rust_cleanup.pressure import FilesystemIdentity
     from rust_cleanup.reclaim import TargetCandidate
+    from rust_cleanup.roots import RootSelection
 
 
 def cleanup_scan_roots(
@@ -81,26 +81,45 @@ def cleanup_scan_roots(
 ) -> CleanupOutcome:
     """Apply one pressure-aware sweep across every selected scan root.
 
-    The roots are scanned together and their candidates aggregated, so one
-    invocation takes one lock and performs one planning and reclamation pass.
-    A scan root that is missing is handled by selection rather than here; an
-    empty sequence is a valid request to scan nothing.
+    One planning pass; the caller takes the invocation lock. No roots is valid.
 
     Parameters
     ----------
     roots : collections.abc.Sequence[pathlib.Path]
-        Effective scan roots, already validated and free of nesting.
-
+        Scan roots, with stable aliases resolved once here. A caller that
+        selected them must refuse a selection with ``inspection_failed`` set.
     run : CleanupRun | None, default=None
         Sweep options and injected adapters. ``None`` uses a default run.
 
     Returns
     -------
     CleanupOutcome
-        Aggregate counts, mode decisions, per-target records, and
-        unresolved-pressure status.
+        Counts, mode decisions, target records and unresolved-pressure status.
     """
-    sweep = _CleanupSweep(roots, run or CleanupRun())
+    sweep = _CleanupSweep(tuple(p.resolve() for p in roots), run or CleanupRun())
+    return sweep.execute()
+
+
+def cleanup_selected_roots(selection: RootSelection, run: CleanupRun) -> CleanupOutcome:
+    """Sweep the names selection fixed, refusing one that failed inspection.
+
+    Names are checked around the walks and under the lease. A redirect seen
+    fails the sweep or keeps the target; one undone between checks is missed.
+
+    Parameters
+    ----------
+    selection : RootSelection
+        Its canonical names are fixed; none is resolved again.
+    run : CleanupRun
+        Sweep options and injected adapters.
+
+    Returns
+    -------
+    CleanupOutcome
+        One aggregate result; a failed inspection of the selection raises
+        ``UninspectedSelectionError`` instead, before any walk.
+    """
+    sweep = _CleanupSweep(require_inspected(selection), run)
     return sweep.execute()
 
 
@@ -147,10 +166,7 @@ class _CleanupSweep:
         self._adopt_state_siblings(run)
 
     def _adopt_state_siblings(self, run: CleanupRun) -> None:
-        """Adopt the ports that live beside the persisted mode state.
-
-        The provenance store and receipt sink follow an injected state store.
-        """
+        """Adopt the ports that follow an injected state store."""
         state_directory = self.store.path.parent
         self.notices = ReadNotices()
         self.provenance = run.provenance or ProvenanceStore(
@@ -203,7 +219,7 @@ class _CleanupSweep:
             lock_probe=self.lock_probe,
             lease_guard=self.lease_guard,
             path_identity=run.file_identity or path_identity,
-            roots=tuple(root.resolve(strict=False) for root in self.roots),
+            roots=self.roots,
             evidence=run.evidence
             or DeclineReasonChecker(
                 fallback=self.fallback_checker, base_accepted=base_accepted
@@ -222,9 +238,8 @@ class _CleanupSweep:
     def execute(self) -> CleanupOutcome:
         """Discover all candidates and process each backing filesystem.
 
-        An incomplete scan ends the sweep before anything is deleted or
-        persisted: a target list the sweep cannot trust must not drive
-        destructive or durable steps.
+        An incomplete scan prevents reclamation and mode saving. Mount omission
+        receipts may exist by then; they grant no authority to reclaim a path.
 
         Returns
         -------
@@ -235,9 +250,8 @@ class _CleanupSweep:
         self.events.emit(
             "sweep", "start", dry_run=self.run.dry_run, correlation=self.correlation
         )
-        # Fallible I/O belongs to the run, not to constructing the sweep: the
-        # build snapshot, persisted state, and their adapters are established
-        # here so a constructor cannot fail with process or state reads.
+        # Fallible I/O belongs to the run: the build snapshot and persisted
+        # state are read here so a constructor cannot fail on either.
         self.detector = inspect_active_builds(self.run, self.trace)
         load_state(self.store, self.trace)
         scan = scan_every_root(
@@ -256,11 +270,8 @@ class _CleanupSweep:
         targets, unresolved, escaped = sweep_discovery.identify_in_roots(
             scan.targets, self.roots, self.identity_getter, warn=self.warn
         )
-        # Record each verified target before planning. This writes provenance
-        # records, so it is an explicit step in the command sequence rather than
-        # a side effect hidden inside resolution.
+        # Enrolment writes provenance, so it is no side effect of resolution.
         self.enrolment.enrol_targets(targets, exempt)
-        unidentified = len(unresolved)
         try:
             # Before planning, so usage is read with that space already freed.
             self.leftovers = sweep_leftovers(
@@ -282,12 +293,21 @@ class _CleanupSweep:
                 unresolved_pressure=any(not item.exit_reached for item in diagnostics),
                 filesystems=tuple(diagnostics),
                 roots=self.roots,
+                scanned_roots=scan.scanned_roots,
+                root_faults=scan.root_faults,
                 omissions=(*scan.omissions, *escaped),
                 leftovers=self.leftovers,
             )
         finally:
             close_receipts(self.receipts, owned=self._owns_receipts)
             self._report_notices()
+        self._report_finish(outcome, span, unidentified=len(unresolved))
+        return outcome
+
+    def _report_finish(
+        self, outcome: CleanupOutcome, span: Span, *, unidentified: int
+    ) -> None:
+        """Record how a sweep that reached planning ended."""
         self.events.emit(
             "sweep",
             "finish",
@@ -296,13 +316,12 @@ class _CleanupSweep:
             duration_ms=span.close(),
             scanned=outcome.scanned,
             deleted=outcome.deleted,
-            filesystems=len(diagnostics),
+            filesystems=len(outcome.filesystems),
             unidentified=unidentified,
             omitted=outcome.omitted,
             roots=len(self.roots),
             correlation=self.correlation,
         )
-        return outcome
 
     def _report_notices(self) -> None:
         """Report what the fallback's reads and queries could not do."""

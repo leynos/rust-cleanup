@@ -126,6 +126,8 @@ def test_the_inventory_lists_every_generated_property() -> None:
         if isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef)
         and any(
             ast.unparse(mark).partition("(")[0].endswith("given")
+            # A pytest-bdd step shares the name and generates nothing.
+            and not ast.unparse(mark).startswith("pytest_bdd.")
             for mark in node.decorator_list
         )
     ]

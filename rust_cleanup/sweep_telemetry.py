@@ -15,7 +15,7 @@ import dataclasses
 import logging
 import typing as typ
 
-from rust_cleanup import discovery, event_vocabulary, sweep_discovery
+from rust_cleanup import discovery, event_vocabulary, root_coverage, sweep_discovery
 from rust_cleanup.diagnostics import (
     PROTECT_MOUNT_POINT,
     PROTECT_MOUNT_UNKNOWN,
@@ -325,11 +325,14 @@ def scan_every_root(
         scanned=len(combined.targets),
         failed=combined.failures,
         vanished=combined.vanished,
+        failed_roots=combined.failed_roots,
+        scanned_roots=combined.scanned_roots,
         omitted=len(combined.omissions),
         roots=len(roots),
         duration_ms=span.close(),
         correlation=trace.correlation,
         **event_vocabulary.cause_counts(combined.causes),
+        **root_coverage.fault_counts(combined.root_faults),
     )
     return combined
 
@@ -342,8 +345,9 @@ def abandon_sweep(
 ) -> CleanupOutcome:
     """Return an unresolved outcome for a scan that could not be completed.
 
-    Nothing is deleted and no state is persisted, because reclamation decisions
-    taken on a partial scan could preserve or remove the wrong targets.
+    Neither reclamation nor a mode save follows an incomplete scan. Mount
+    omission receipts and their bounded retention may precede abandonment.
+    These records grant no reclamation authority.
 
     Parameters
     ----------
@@ -367,6 +371,9 @@ def abandon_sweep(
         unresolved_pressure=True,
         filesystems=(),
         discovery_failed=True,
+        failed_roots=scan.failed_roots,
+        root_faults=scan.root_faults,
+        scanned_roots=scan.scanned_roots,
         roots=tuple(roots),
         omissions=scan.omissions,
     )

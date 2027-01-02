@@ -132,8 +132,9 @@ same inode number, can go unseen.
 
 Configuration precedence is command-line retention options over TOML values
 over built-in defaults. Root selection separately chooses positional CLI paths
-over `[scan].roots` over `~/.lody/repos` and `~/Projects`. A configured list
-replaces the defaults, including when it is empty. The validated
+over `[scan].roots` over `~/.lody/repos`, `~/Projects`, `~/scratch`,
+`~/worktrees` and `~/work`. A configured list replaces the defaults, including
+when it is empty. The validated
 [configuration example](../examples/config.toml) records the default settings.
 The complete operator reference belongs in the [users' guide](users-guide.md).
 
@@ -145,11 +146,48 @@ collapses duplicate and nested roots to avoid repeated walks.[^roots]
 
 An explicit missing or non-directory root fails the command. A configured
 missing or non-directory root is reported and skipped. Missing built-in
-defaults are reported only with verbose output. Inspection failures, including
-an unreadable root or a symbolic link loop, fail the selection or scan rather
-than silently narrowing it. Explicit status reads preserve that distinction
-under Python 3.14, whose path predicates suppress operating-system
-errors.[^pathlib]
+defaults are counted on every run. Only verbose output names them. A default
+resolving to the home or an ancestor is invalid, because it would extend the
+sweep to unrelated files. Inspection failures, including an unreadable root or
+a symbolic link loop, fail the selection or scan rather than silently narrowing
+it. Explicit status reads preserve that distinction under Python 3.14, whose
+path predicates suppress operating-system errors.[^pathlib]
+
+The CLI emits one bounded `root_selection` record before taking the lock. For a
+completed selection the effective, absent, invalid and deduplicated counts
+partition requested entries. An explicit rejection ends validation immediately
+and classifies just the offending entry. All other arguments are withheld from
+use and the effective count is zero. The single discovery pass counts
+incomplete roots separately from failed inspections. A root with two failures
+counts once as failed. A selected holding directory is left unentered without
+an inspection failure. It contributes to neither walk count. A refused lock
+produces no discovery record. Classify each built-in alias to home or an
+ancestor as unsafe before deduplication. If the strict home check fails,
+withhold all usable defaults and refuse the sweep.
+
+A canonical root selected before locking remains the boundary through
+discovery, identification and removal. `sweep.cleanup_selected_roots` is that
+selected-root boundary: it takes the selection, refuses one whose inspection
+failed before any walk, and never resolves the names again.
+`cleanup_scan_roots` takes bare paths and resolves aliases once; its caller
+must refuse a failed inspection itself. The `root_coverage` module counts what
+selection accepted and declined. A changed name cannot delegate its authority
+to a new destination. Check the roots again before crediting completed scans.
+Discard a redirected walk and abandon the incomplete sweep. Revalidate
+canonical target and holding paths under the lease even when the same inode is
+reachable elsewhere in the selected set. This covers persistent changes at
+those observations. It cannot exclude a substitution and restoration between
+checks or a race after the final check. A pending child lookup during a
+pathname walk can read through a changed parent. Rejecting the observations
+prevents their use for reclamation. It cannot undo reads that occurred before
+the change was detected.
+
+Selection authorizes a canonical directory name. It does not capture the
+identity of a directory before it is first scanned. An ordinary directory
+created at that same name before discovery is subject to the same discovery
+rules. Once a candidate identity is recorded, replacing it invalidates the
+operation. A surviving inode reached through a different canonical path is also
+insufficient.
 
 Discovery considers directories named `target` and directories containing
 `.rustc_info.json`. It does not treat every marked cache as Rust output. A
@@ -523,12 +561,12 @@ pressure-mode plan failed to establish recovery, not that every mounted
 filesystem was measured.[^cli]
 
 `cleanup_scan_roots(roots, run)` is the importable sweep boundary. Its caller
-supplies already validated, unnested roots; the CLI's outer invocation lock is
-not acquired by this library function. `CleanupOutcome` contains aggregate
-counts, per-filesystem diagnostics, omissions, and unresolved-pressure status.
-Its `deleted` count means planned deletions during a dry run. The historical
-`rust_cleanup.cleanup` facade and two-value outcome unpacking remain
-compatibility surfaces.[^sweep]
+supplies already validated, unnested roots, having refused any selection whose
+inspection failed; the CLI's outer invocation lock is not acquired by this
+library function. `CleanupOutcome` contains aggregate counts, per-filesystem
+diagnostics, omissions, and unresolved-pressure status. Its `deleted` count
+means planned deletions during a dry run. The historical `rust_cleanup.cleanup`
+facade and two-value outcome unpacking remain compatibility surfaces.[^sweep]
 
 ### 7.2 Files and configuration
 

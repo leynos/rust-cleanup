@@ -1,0 +1,28 @@
+{
+  "source": "46933a6c967a2d68c2f10f698c4377bbefd8b970",
+  "runtime": "693b81e7ee4ab76885118b76b156fee2d2e8e2c8",
+  "wheel_sha256": "ea92487f2923434774aa8941d6c3189e05ce849c8af6518b720138219228905c",
+  "platform": "Linux 6.6.87.2-microsoft-standard-WSL2 x86_64",
+  "mount": "157 autofs rw,relatime,fd=61,pgrp=1,timeout=0,minproto=5,maxproto=5,direct,pipe_ino=5544\n678 xfs    rw,relatime,attr2,inode64,logbufs=8,logbsize=32k,noquota",
+  "checks": [
+    "fallback 5 passed",
+    "configured 2 passed",
+    "empty 0 passed"
+  ],
+  "evidence_sha256": {
+    "fallback.err": "4de334e51eedc34ca222d7813979a88237a9c821e9ede4b8d6e123711f4865b1",
+    "configured.err": "6c55b709831ca0554e3228ea22b83709522f830a365f97280781446fe5ae3e6b",
+    "empty.err": "9e148898128cc2aebf4a11bf48b8e3df42a9d7ee383a8e8c1e578f8654aed521"
+  },
+  "command": [
+    "rust-cleanup",
+    "--dry-run"
+  ],
+  "service": "not executed after restart; user manager inactive",
+  "scope": "five roots, configured replacement, empty roots, fixture bytes preserved",
+  "stage_identity": [
+    2113,
+    2721611473
+  ],
+  "stage_absent": true
+}

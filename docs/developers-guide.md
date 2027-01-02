@@ -1053,9 +1053,117 @@ The destructive path already follows this rule. `sweep_discovery.scan_roots`
 aggregates per-root scans, `sweep_telemetry.scan_every_root` reports the
 outcome and failure count on the discovery telemetry event, and
 `sweep_telemetry.abandon_sweep` returns an unresolved outcome for an incomplete
-scan before anything is deleted or persisted. Keep the abandonment test in
+scan before reclamation or a mode save. Mount omission receipts can already
+have been written under the retention policy in design section 12.4. These
+receipts grant no deletion authority. Keep the abandonment test in
 `tests/test_observability_sweep.py` and the CLI refusal test in
 `tests/test_cli_rendering.py` passing whenever this boundary changes.
+
+Use `root_coverage.selected` and `root_coverage.refused` to project the typed
+selection evidence into the same bounded counts for both output formats. These
+pure functions share the classification of skipped roots and explicit errors.
+No existing selection helper handled both. Keep this projection independent of
+lock acquisition, traversal and output. Report only the first explicit error
+and withhold the remaining arguments. The `_dispatch` boundary catches both
+initial validation and a subsequent selection error. Trust-output validation
+keeps its own error path. The `origin` token stays out of metric labels.
+
+The types that carry this evidence live in `rust_cleanup/root_coverage.py`.
+`Origin` names the source of the scope: `builtin`, `config` or `cli`.
+`SkipReason` is the bounded cause of an exclusion: `missing`, `not-directory`,
+`duplicate`, `nested`, `unreadable` or `unsafe-default`. `ScanRootError` takes
+a keyword-only `reason: SkipReason`, which defaults to `unreadable`, and
+`SkippedRoot.reason` is a `SkipReason`. Both functions return a `RootCoverage`
+record:
+
+| Field          | Meaning                                                    |
+| -------------- | ---------------------------------------------------------- |
+| `origin`       | The `Origin` of the requested paths                        |
+| `requested`    | Entries the operator or the defaults asked for             |
+| `effective`    | Roots that would be walked                                 |
+| `absent`       | Entries that do not exist                                  |
+| `invalid`      | Entries that cannot be used, for any other reason          |
+| `deduplicated` | Duplicate or nested entries                                |
+| `failed`       | Whether the selection refuses the run                      |
+| `withheld`     | Arguments left unexamined by a rejection, otherwise `None` |
+
+`render.render_root_selection(coverage)` writes one line to standard error:
+`Scan roots origin=… requested=… effective=… absent=… invalid=…`, ending in
+`deduplicated=…`, or in `withheld=…` after a rejection.
+`render.render_root_walks(outcome)` writes `Scan roots scanned=… failed=…` to
+standard error after a sweep returns.
+
+The CLI publishes the same selection as a `root_selection` event, with the
+counters `requested_roots`, `roots` (the effective count), `absent_roots`,
+`invalid_roots` and either `deduplicated_roots` or `withheld_roots`. The
+`discovery` event carries `scanned_roots` and `failed_roots`, and one counter
+per reason that occurred: `root_redirected`, `root_parent_linked`,
+`root_missing`, `root_uninspectable` and `root_walk_failed`. The reasons are
+`root_coverage.RootFault`; `DiscoveryScan.root_faults` and
+`CleanupOutcome.root_faults` carry each failed root with its reason, and
+`render.render_root_walks` writes one warning for each. Only the warning names
+a path. These names belong to the record vocabulary described under
+[Metrics export](#metrics-export), so change `event_vocabulary.py` and
+`tests/telemetry_vocabulary.py` together.
+
+Only discovery can establish whether a walk occurred. Count successful and
+failed walks in `sweep_discovery.scan_roots` using the existing per-root
+inspection and holding evidence. A holding directory selected as a root
+contributes to neither count. Send those same counts through `discovery` and
+`CleanupOutcome` even after a failed scan. Avoid inferring completed walks from
+selection totals or scanning again.
+
+Run
+`.venv/bin/pytest tests/test_root_coverage.py tests/test_vanished_scenarios.py`
+after `make build`. The development group includes pytest-bdd so the feature
+scenarios exercise the real CLI with an isolated home. Its step decorators
+evaluate annotations at runtime, so Ruff treats them accordingly. Vulture
+recognizes only the fully qualified step decorators as runtime entry points to
+avoid masking unrelated functions such as Hypothesis properties using `@given`.
+
+### Freeze selected root names
+
+Pass only absolute canonical roots from selection to the sweep. The private
+checked scan in sweep_discovery uses `root_walks.root_fault`, an `lstat` of the
+name and of each parent, to check each name around its walk. It checks the set
+again before aggregating results because a later walk can invalidate an earlier
+root. This adds root metadata reads and no new directory traversal. Never
+promote a changed target or holding name to its replacement destination, even
+within another selected root. Identification and the live scope check must
+retain the original name. These checks cannot detect a swap restored between
+observations. A concurrent rename after a directory yield may redirect a
+pending child lookup. The pathname walk can therefore observe entries outside
+the selected root. If the redirection persists, the post-walk check rejects the
+entire result before the next root is checked.
+
+`root_walks.root_fault` decides with `lstat` on the root and on each parent, so
+that a refused or failed look is `uninspectable` and never `missing`.
+
+`cleanup_selected_roots` takes the `RootSelection` and, through
+`root_coverage.require_inspected`, raises `UninspectedSelectionError` before
+any walk if a root could not be inspected. The CLI asks the same function
+before it takes the invocation lock, which the sweep itself does not take.
+
+Direct callers can pass stable aliases to cleanup_scan_roots. It takes bare
+paths, so a caller that selected them must refuse a selection whose
+`inspection_failed` is set. It resolves them once before the sweep. After
+invocation locking the CLI passes the selection to the internal
+cleanup_selected_roots entry point. Both routes construct one sweep. Repeating
+resolution at that boundary could follow a new alias. The name check in
+scan_roots defaults to `root_walks.root_fault`, applied before, after and
+across walks. Its type is the `RootCheck` alias in `root_walks.py`, a callable
+from a root path to a `RootFault` or `None`. Only synthetic accounting tests
+should substitute a check for names that do not exist.
+
+### Generated redirection checks
+
+Run both generated histories in `tests/test_root_substitution.py` with the
+named examples in `tests/test_late_scope.py`. The first changes a selected
+parent before, at the end of, or after its walk. Only unchanged roots
+contribute candidates. The latter reuses the real exclusive lease and the
+stopped-removal fixture. Every move must preserve the contents and every
+restoration must allow another attempt. The final stable sweep must reclaim the
+original. These histories do not model a change reversed between checks.
 
 ## Build-tree leases
 

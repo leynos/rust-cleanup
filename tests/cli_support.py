@@ -113,7 +113,7 @@ def make_invoker(
                 return_value=contextlib.nullcontext(enter_result=True),
             ),
             mock.patch.object(
-                cli, "cleanup_scan_roots", return_value=_EMPTY_SWEEP
+                cli, "cleanup_selected_roots", return_value=_EMPTY_SWEEP
             ) as sweep,
             mock.patch.object(render_module, "render_outcome") as render,
         ):
@@ -128,7 +128,7 @@ def make_invoker(
             config_path=path,
             overrides=overrides,
             roots=(
-                tuple(os.path.relpath(r) for r in sweep.call_args.args[0])
+                tuple(os.path.relpath(r) for r in sweep.call_args.args[0].roots)
                 if sweep.called
                 else None
             ),
